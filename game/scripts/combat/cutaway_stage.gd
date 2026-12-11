@@ -1,0 +1,428 @@
+class_name CutawayStage
+extends CanvasLayer
+## 2.5D Side-Angle Cinematic Battle Cutaway (640x480)
+## Renders 3-layer Cyber-Kampong Ayer parallax, 96x96 layered modular mechs,
+## Skill Chain cut-ins, pixelfx VFX sheets, hit-stop, pixel screen shake, and counters.
+
+signal sequence_finished
+
+const PALETTE_SHADER: Shader = preload("res://shaders/mech_palette_swap.gdshader")
+
+var _root: Node2D
+var _stage_shake: Node2D
+var _bg_sky: Sprite2D
+var _bg_mid: Sprite2D
+var _bg_ground: Sprite2D
+var _vfx_layer: Node2D
+var _left_mech: Node2D
+var _right_mech: Node2D
+var _left_mat: ShaderMaterial
+var _right_mat: ShaderMaterial
+
+var _ui_panel: Control
+var _lbl_left: Label
+var _lbl_right: Label
+var _banner_bg: ColorRect
+var _banner_lbl: Label
+var _banner_portrait: TextureRect
+var _prompt_lbl: Label
+
+var _skip_requested: bool = false
+var _is_playing: bool = false
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	layer = 20
+	visible = false
+	_rng.randomize()
+	_build_stage()
+
+
+func _build_stage() -> void:
+	_root = Node2D.new()
+	_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_root)
+
+	_stage_shake = Node2D.new()
+	_root.add_child(_stage_shake)
+
+	# 3-layer dynamic district parallax backdrop (320x194 scaled 2x nearest -> 640x388)
+	_bg_sky = Sprite2D.new()
+	_bg_sky.centered = false
+	_bg_sky.position = Vector2(0, 48)
+	_bg_sky.scale = Vector2(2, 2)
+	_stage_shake.add_child(_bg_sky)
+
+	_bg_mid = Sprite2D.new()
+	_bg_mid.centered = false
+	_bg_mid.position = Vector2(0, 48)
+	_bg_mid.scale = Vector2(2, 2)
+	_stage_shake.add_child(_bg_mid)
+
+	_bg_ground = Sprite2D.new()
+	_bg_ground.centered = false
+	_bg_ground.position = Vector2(0, 344)
+	_bg_ground.scale = Vector2(2, 2)
+	_stage_shake.add_child(_bg_ground)
+	set_district_backdrop("BRUNEI_MUARA")
+
+	# Left & Right 96x96 modular mech rigs
+	_left_mat = ShaderMaterial.new()
+	_left_mat.shader = PALETTE_SHADER
+	_right_mat = ShaderMaterial.new()
+	_right_mat.shader = PALETTE_SHADER
+
+	_left_mech = Node2D.new()
+	_left_mech.position = Vector2(180, 316)
+	_stage_shake.add_child(_left_mech)
+
+	_right_mech = Node2D.new()
+	_right_mech.position = Vector2(460, 316)
+	_stage_shake.add_child(_right_mech)
+
+	_vfx_layer = Node2D.new()
+	_stage_shake.add_child(_vfx_layer)
+
+	# Crisp 640x480 Top/Bottom Telemetry Chrome
+	_ui_panel = Control.new()
+	_ui_panel.size = Vector2(640, 480)
+	add_child(_ui_panel)
+
+	var top_bar := ColorRect.new()
+	top_bar.color = Color("#0B1220")
+	top_bar.size = Vector2(640, 48)
+	_ui_panel.add_child(top_bar)
+
+	var top_border := ColorRect.new()
+	top_border.color = Color("#E6B84C")
+	top_border.position = Vector2(0, 47)
+	top_border.size = Vector2(640, 1)
+	_ui_panel.add_child(top_border)
+
+	_lbl_left = _make_label(Vector2(10, 6), Vector2(304, 38), Color("#4CE0D2"), 11)
+	_ui_panel.add_child(_lbl_left)
+
+	_lbl_right = _make_label(Vector2(326, 6), Vector2(304, 38), Color("#F4A261"), 11)
+	_lbl_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ui_panel.add_child(_lbl_right)
+
+	# Dynamic Skill Chain / Counter Cut-in Banner
+	_banner_bg = ColorRect.new()
+	_banner_bg.color = Color(0.043, 0.071, 0.125, 0.92)
+	_banner_bg.position = Vector2(0, 54)
+	_banner_bg.size = Vector2(640, 34)
+	_banner_bg.visible = false
+	_ui_panel.add_child(_banner_bg)
+
+	var b_line := ColorRect.new()
+	b_line.color = Color("#E6B84C")
+	b_line.size = Vector2(640, 2)
+	_banner_bg.add_child(b_line)
+
+	_banner_portrait = TextureRect.new()
+	_banner_portrait.position = Vector2(12, 2)
+	_banner_portrait.size = Vector2(30, 30)
+	_banner_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banner_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_banner_bg.add_child(_banner_portrait)
+
+	_banner_lbl = _make_label(Vector2(50, 7), Vector2(578, 22), Color("#FFF0B3"), 13)
+	_banner_bg.add_child(_banner_lbl)
+
+	# Bottom control hint bar
+	var bot_bar := ColorRect.new()
+	bot_bar.color = Color("#0B1220")
+	bot_bar.position = Vector2(0, 440)
+	bot_bar.size = Vector2(640, 40)
+	_ui_panel.add_child(bot_bar)
+
+	var bot_border := ColorRect.new()
+	bot_border.color = Color("#4CE0D2")
+	bot_border.position = Vector2(0, 440)
+	bot_border.size = Vector2(640, 1)
+	_ui_panel.add_child(bot_border)
+
+	_prompt_lbl = _make_label(Vector2(12, 450), Vector2(616, 20), Color("#94A3B8"), 11)
+	_prompt_lbl.text = "[HOLD A / Z] 2x Fast-Forward    [Y / V] Skip Cutaway"
+	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ui_panel.add_child(_prompt_lbl)
+
+
+func set_district_backdrop(district: String) -> void:
+	var prefix := "kampong_ayer"
+	match district:
+		"TUTONG": prefix = "tutong"
+		"BELAIT": prefix = "belait"
+		"TEMBURONG": prefix = "temburong"
+	_bg_sky.texture = load("res://assets/backdrops/%s_sky.png" % prefix)
+	_bg_mid.texture = load("res://assets/backdrops/%s_mid.png" % prefix)
+	_bg_ground.texture = load("res://assets/backdrops/%s_ground.png" % prefix)
+
+
+func _make_label(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = sz
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", fsize)
+	return l
+
+
+func _input(event: InputEvent) -> void:
+	if not _is_playing:
+		return
+	if event.is_action_pressed("btn_y"):
+		_skip_requested = true
+
+
+func play_exchange(
+	attacker: MechUnit, defender: MechUnit, weapon: WeaponData,
+	atk_result: Dictionary, counter_weapon: WeaponData, counter_result: Dictionary,
+	counter_ap_spent: int
+) -> void:
+	var cmode := String(SaveMgr.settings.get("cutaway_mode", "FULL"))
+	if cmode == "SKIP":
+		AudioMgr.play_sfx(weapon.sfx_fire)
+		await get_tree().create_timer(0.18).timeout
+		sequence_finished.emit()
+		return
+
+	_is_playing = true
+	_skip_requested = false
+	visible = true
+	AudioMgr.duck_bgm(true)
+
+	# Rebuild 96x96 modular cutaway sprites for both combatants
+	_build_cutaway_rig(_left_mech, _left_mat, attacker, false)
+	_build_cutaway_rig(_right_mech, _right_mat, defender, true)
+	_left_mech.position = Vector2(180, 316)
+	_right_mech.position = Vector2(460, 316)
+	_banner_bg.visible = false
+	_update_telemetry(attacker, defender)
+
+	await _wait(0.22)
+	# 1. Attacker volley
+	await _animate_volley(attacker, defender, weapon, atk_result, true)
+	_update_telemetry(attacker, defender)
+
+	# 2. Defender counter-attack if executed
+	if not counter_result.is_empty() and counter_weapon != null and not _skip_requested:
+		await _show_banner(defender, "COUNTER-ATTACK!  (-%d AP)" % counter_ap_spent, Color("#F4A261"))
+		AudioMgr.play_sfx("sfx_ui_tab")
+		await _wait(0.22)
+		await _animate_volley(defender, attacker, counter_weapon, counter_result, false)
+		_update_telemetry(attacker, defender)
+
+	await _wait(0.32)
+	_banner_bg.visible = false
+	visible = false
+	_is_playing = false
+	AudioMgr.duck_bgm(false)
+	sequence_finished.emit()
+
+
+func _animate_volley(
+	actor: MechUnit, target: MechUnit, weapon: WeaponData, res: Dictionary, actor_on_left: bool
+) -> void:
+	if _skip_requested:
+		return
+	var actor_node := _left_mech if actor_on_left else _right_mech
+	var target_node := _right_mech if actor_on_left else _left_mech
+	var target_mat := _right_mat if actor_on_left else _left_mat
+	var dir := 1.0 if actor_on_left else -1.0
+
+	# Skill Chain Cut-In Banner
+	var skills: Array = res.get("triggered_skills", [])
+	if not skills.is_empty():
+		var chain_txt := " >> " + " -> ".join(skills) + (" (CHAIN x%d!)" % skills.size() if skills.size() > 1 else "!")
+		await _show_banner(actor, chain_txt, Color("#FFF0B3"))
+		AudioMgr.play_sfx("sfx_ui_skill_chain", 0.02, float(skills.size() - 1) * 0.12)
+		VfxMgr.spawn_one_shot(_vfx_layer, "energy_core", actor_node.position + Vector2(0, -16), Vector2(1.4, 1.4), not actor_on_left, _speed())
+		await _wait(0.35)
+
+	# Melee lunge or ranged recoil
+	var orig_pos := actor_node.position
+	if weapon.family == WeaponData.Family.MELEE:
+		var tw := create_tween()
+		tw.tween_property(actor_node, "position", target_node.position - Vector2(dir * 72, 0), 0.16 / _speed())
+		await tw.finished
+
+	var hits: Array = res.get("hit_events", [])
+	var max_visual_hits := mini(hits.size(), 6)
+	for i in range(max_visual_hits):
+		if _skip_requested:
+			break
+		var ev: Dictionary = hits[i]
+		AudioMgr.play_sfx(weapon.sfx_fire)
+		# Muzzle or slash VFX
+		var muzzle_pos := actor_node.position + Vector2(dir * 42, -16)
+		if weapon.family == WeaponData.Family.MELEE:
+			VfxMgr.spawn_one_shot(_vfx_layer, "double_slash", target_node.position + Vector2(-dir * 12, -14), Vector2(1.6, 1.6), not actor_on_left, _speed())
+		elif weapon.family == WeaponData.Family.EMP:
+			VfxMgr.spawn_one_shot(_vfx_layer, "emp_blast", target_node.position + Vector2(0, -16), Vector2(1.5, 1.5), false, _speed())
+		else:
+			VfxMgr.spawn_one_shot(_vfx_layer, weapon.vfx_muzzle, muzzle_pos, Vector2(1.4, 1.4), not actor_on_left, _speed())
+			var tracer := "plasma_shot" if weapon.sfx_fire == "sfx_wpn_plasma_invader" else "bullet_tracer"
+			VfxMgr.spawn_one_shot(_vfx_layer, tracer, (muzzle_pos + target_node.position) * 0.5 + Vector2(0, -10), Vector2(1.6, 1.6), not actor_on_left, _speed())
+
+		# Actor recoil nudge
+		actor_node.position.x -= dir * 4.0
+		await _wait(0.08)
+		actor_node.position.x += dir * 4.0
+
+		var impact_pos := target_node.position + Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-34, 4))
+		if bool(ev.get("hit", false)):
+			var dmg: int = int(ev.get("dmg", 0))
+			var is_hex := bool(ev.get("hex_hit", false))
+			var shielded := bool(ev.get("shielded", false))
+			if is_hex:
+				AudioMgr.play_sfx("sfx_hit_shield_shatter" if bool(ev.get("hex_shattered", false)) else "sfx_hit_shield_metal")
+				VfxMgr.spawn_one_shot(_vfx_layer, "force_field", target_node.position + Vector2(0, -16), Vector2(1.6, 1.6), false, _speed())
+				_spawn_popup(impact_pos, "HEX SHATTER!" if bool(ev.get("hex_shattered", false)) else "HEX -%d" % dmg, Color("#A855F7"))
+			elif shielded:
+				AudioMgr.play_sfx("sfx_hit_shield_metal")
+				VfxMgr.spawn_one_shot(_vfx_layer, "bullet_impact", impact_pos, Vector2(1.3, 1.3), false, _speed())
+				_spawn_popup(impact_pos, "SHIELD -%d" % dmg, Color("#4CE0D2"))
+			else:
+				AudioMgr.play_sfx("sfx_hit_armor")
+				VfxMgr.spawn_one_shot(_vfx_layer, weapon.vfx_impact, impact_pos, Vector2(1.4, 1.4), false, _speed())
+				var p_lbl := String(ev.get("part", "")).to_upper()
+				_spawn_popup(impact_pos, "-%d %s" % [dmg, p_lbl], Color("#FFD166"))
+
+			# Hit flash + integer shake + brief hit-stop
+			target_mat.set_shader_parameter("hit_flash", 1.0)
+			_shake_stage(4 if weapon.family == WeaponData.Family.MELEE else 2)
+			await _wait(0.07)
+			target_mat.set_shader_parameter("hit_flash", 0.0)
+		else:
+			AudioMgr.play_sfx("sfx_hit_miss_whiz")
+			_spawn_popup(impact_pos, "MISS", Color("#94A3B8"))
+			await _wait(0.08)
+
+	# Return melee attacker
+	if weapon.family == WeaponData.Family.MELEE and not _skip_requested:
+		var tw2 := create_tween()
+		tw2.tween_property(actor_node, "position", orig_pos, 0.16 / _speed())
+		await tw2.finished
+
+	# Part breaks / AP drain / Ejection / Destruction drama
+	var broken: Array = res.get("broken_parts", [])
+	for bp in broken:
+		AudioMgr.play_sfx("sfx_part_break")
+		VfxMgr.spawn_one_shot(_vfx_layer, "small_explosion", target_node.position + Vector2(0, -16), Vector2(1.6, 1.6), false, _speed())
+		_spawn_popup(target_node.position + Vector2(0, -52), "%s DESTROYED!" % String(bp).to_upper(), Color("#E63946"))
+		_shake_stage(5)
+		await _wait(0.24)
+
+	if int(res.get("ap_drained", 0)) > 0:
+		_spawn_popup(target_node.position + Vector2(0, -68), "EMP -%d AP!" % int(res["ap_drained"]), Color("#6FFFE9"))
+
+	if bool(res.get("pilot_ejected", false)):
+		AudioMgr.play_sfx("sfx_pilot_eject")
+		VfxMgr.spawn_one_shot(_vfx_layer, "jetpack", target_node.position + Vector2(0, -40), Vector2(1.6, 1.6), false, _speed())
+		await _show_banner(target, "PILOT EJECTED!  INTACT FRAME READY FOR SALVAGE!", Color("#E6B84C"))
+		await _wait(0.45)
+
+	if bool(res.get("target_destroyed", false)):
+		AudioMgr.play_sfx("sfx_mech_explode")
+		VfxMgr.spawn_one_shot(_vfx_layer, "big_explosion", target_node.position + Vector2(0, -18), Vector2(1.8, 1.8), false, _speed())
+		_shake_stage(6)
+		target_node.visible = false
+		await _wait(0.48)
+
+
+func _build_cutaway_rig(container: Node2D, mat: ShaderMaterial, unit: MechUnit, flip_h: bool) -> void:
+	for c in container.get_children():
+		c.queue_free()
+	container.visible = true
+	FactionPalette.apply_to_material(mat, unit.palette_key)
+	mat.set_shader_parameter("hit_flash", 0.0)
+	mat.set_shader_parameter("emp_glitch", 0.65 if unit.emp_jam_turns > 0 else 0.0)
+	mat.set_shader_parameter("dim_factor", 1.0)
+
+	var layers: Array[String] = []
+	if unit.is_part_broken("l_arm"):
+		layers.append("arm_broken")
+	elif unit.has_shield:
+		layers.append("arm_shield")
+	elif unit.l_weapon != null:
+		layers.append(unit.l_weapon.arm_sprite_key)
+
+	layers.append("legs_broken" if unit.is_part_broken("legs") else unit.legs_sprite_key)
+	layers.append("backpack_std")
+	layers.append(unit.body_sprite_key)
+
+	if unit.is_part_broken("r_arm"):
+		layers.append("arm_broken")
+	elif unit.r_weapon != null:
+		layers.append(unit.r_weapon.arm_sprite_key)
+
+	for key in layers:
+		var path := "res://assets/sprites/%s_96.png" % key
+		if not ResourceLoader.exists(path):
+			continue
+		var s := Sprite2D.new()
+		s.texture = load(path)
+		s.material = mat
+		s.flip_h = flip_h
+		s.scale = Vector2(1.35, 1.35)
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		container.add_child(s)
+
+
+func _show_banner(unit: MechUnit, msg: String, col: Color) -> void:
+	_banner_bg.visible = true
+	_banner_lbl.text = "%s // %s" % [unit.callsign, msg]
+	_banner_lbl.add_theme_color_override("font_color", col)
+	if ResourceLoader.exists(unit.portrait_path):
+		_banner_portrait.texture = load(unit.portrait_path)
+
+
+func _update_telemetry(left_u: MechUnit, right_u: MechUnit) -> void:
+	_lbl_left.text = "%s  AP:%d\nBDY:%d  LA:%d  RA:%d  LG:%d" % [
+		left_u.callsign, left_u.current_ap,
+		left_u.parts["body"]["hp"], left_u.parts["l_arm"]["hp"],
+		left_u.parts["r_arm"]["hp"], left_u.parts["legs"]["hp"]
+	]
+	var hex_str := " [HEX:%d]" % right_u.hex_shield_hp if right_u.hex_shield_hp > 0 else ""
+	_lbl_right.text = "%s%s  AP:%d\nBDY:%d  LA:%d  RA:%d  LG:%d" % [
+		right_u.callsign, hex_str, right_u.current_ap,
+		right_u.parts["body"]["hp"], right_u.parts["l_arm"]["hp"],
+		right_u.parts["r_arm"]["hp"], right_u.parts["legs"]["hp"]
+	]
+
+
+func _spawn_popup(pos: Vector2, text: String, col: Color) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = (pos - Vector2(36, 12)).round()
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color("#0B1220"))
+	lbl.add_theme_constant_override("outline_size", 3)
+	lbl.add_theme_font_size_override("font_size", 12)
+	_vfx_layer.add_child(lbl)
+	var tw := create_tween()
+	tw.tween_property(lbl, "position:y", lbl.position.y - 22.0, 0.55 / _speed())
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.55 / _speed())
+	tw.finished.connect(lbl.queue_free)
+
+
+func _shake_stage(amp: int) -> void:
+	var tw := create_tween()
+	for _i in range(4):
+		var ox := _rng.randi_range(-amp, amp)
+		var oy := _rng.randi_range(-amp, amp)
+		tw.tween_property(_stage_shake, "position", Vector2(ox, oy), 0.03)
+	tw.tween_property(_stage_shake, "position", Vector2.ZERO, 0.03)
+
+
+func _speed() -> float:
+	var base := 2.0 if String(SaveMgr.settings.get("cutaway_mode", "FULL")) == "FAST" else 1.0
+	return maxf(base, 2.0 if Input.is_action_pressed("btn_a") else base)
+
+
+func _wait(sec: float) -> void:
+	if _skip_requested:
+		return
+	await get_tree().create_timer(sec / _speed()).timeout

@@ -1,0 +1,357 @@
+class_name HangarScreen
+extends Control
+## Mobile Hangar & Modular Mech Garage (640x480 D-Pad-Native):
+## Live 96x96 modular palette-swapped mech preview, Equip/Shop tabs, real-time Weight <= Output check.
+
+const PALETTE_SHADER: Shader = preload("res://shaders/mech_palette_swap.gdshader")
+
+var pilot_idx: int = 0
+var tab_mode: int = 0  # 0=EQUIP, 1=CORE SKILLS, 2=SHOP
+var row_idx: int = 0
+var notice: String = "Pak Cik Latif: Swap parts, slot Core Skills, or tune reactors!"
+
+const SKILL_IDS: Array[String] = ["over", "armb", "legsw", "corep", "dtap", "seject", "empsurge", "ehold"]
+
+var _top_lbl: Label
+var _list_lbl: Label
+var _stats_lbl: Label
+var _prompt_lbl: Label
+var _preview_root: Node2D
+var _shader_mat: ShaderMaterial
+
+
+func _ready() -> void:
+	size = Vector2(640, 480)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	AudioMgr.play_bgm("bgm_hub_bnet")
+	_build_ui()
+	_refresh()
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("#0B1220")
+	bg.size = Vector2(640, 480)
+	add_child(bg)
+
+	var top := ColorRect.new()
+	top.color = Color("#162238")
+	top.size = Vector2(640, 32)
+	add_child(top)
+	_top_lbl = _lbl(Vector2(12, 7), Vector2(616, 20), Color("#E6B84C"), 12)
+	add_child(_top_lbl)
+
+	# Left Panel: Equip / Shop List
+	var lp := _panel(Vector2(10, 42), Vector2(334, 404), Color("#4CE0D2"))
+	add_child(lp)
+	_list_lbl = _lbl(Vector2(10, 10), Vector2(314, 384), Color("#F1F5F9"), 10)
+	_list_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lp.add_child(_list_lbl)
+
+	# Right Panel: Live 96x96 Modular Mech Preview + Weight/Output Telemetry
+	var rp := _panel(Vector2(354, 42), Vector2(276, 404), Color("#E6B84C"))
+	add_child(rp)
+
+	var stage_bg := ColorRect.new()
+	stage_bg.color = Color("#09111D")
+	stage_bg.position = Vector2(12, 12)
+	stage_bg.size = Vector2(252, 152)
+	rp.add_child(stage_bg)
+
+	_shader_mat = ShaderMaterial.new()
+	_shader_mat.shader = PALETTE_SHADER
+	_preview_root = Node2D.new()
+	_preview_root.position = Vector2(138, 92)
+	rp.add_child(_preview_root)
+
+	_stats_lbl = _lbl(Vector2(12, 174), Vector2(252, 222), Color("#F1F5F9"), 10)
+	_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	rp.add_child(_stats_lbl)
+
+	var bot := ColorRect.new()
+	bot.color = Color("#080D17")
+	bot.position = Vector2(0, 456)
+	bot.size = Vector2(640, 24)
+	add_child(bot)
+	_prompt_lbl = _lbl(Vector2(12, 460), Vector2(616, 18), Color("#94A3B8"), 10)
+	add_child(_prompt_lbl)
+
+
+func _panel(pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = Color(0.06, 0.10, 0.17, 0.96)
+	r.position = pos
+	r.size = sz
+	for rect in [Rect2(0, 0, sz.x, 1), Rect2(0, sz.y - 1, sz.x, 1), Rect2(0, 0, 1, sz.y), Rect2(sz.x - 1, 0, 1, sz.y)]:
+		var l := ColorRect.new()
+		l.color = col
+		l.position = rect.position
+		l.size = rect.size
+		r.add_child(l)
+	return r
+
+
+func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = sz
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", fsize)
+	return l
+
+
+func _current_pilot() -> Dictionary:
+	var pid := GameState.unlocked_pilots[pilot_idx % GameState.unlocked_pilots.size()]
+	return GameState.squad_roster[pid]
+
+
+func _rebuild_preview(p: Dictionary) -> void:
+	for c in _preview_root.get_children():
+		c.queue_free()
+	FactionPalette.apply_to_material(_shader_mat, String(p["palette"]))
+	var wpns := CampaignDatabase.get_weapons()
+	var layers: Array[String] = []
+	if bool(p["shield"]):
+		layers.append("arm_shield")
+	elif wpns.has(String(p["l_wpn"])):
+		layers.append((wpns[String(p["l_wpn"])] as WeaponData).arm_sprite_key)
+	layers.append(String(p["legs_key"]))
+	layers.append("backpack_std")
+	layers.append(String(p["body_key"]))
+	if wpns.has(String(p["r_wpn"])):
+		layers.append((wpns[String(p["r_wpn"])] as WeaponData).arm_sprite_key)
+
+	for key in layers:
+		var path := "res://assets/sprites/%s_96.png" % key
+		if not ResourceLoader.exists(path):
+			continue
+		var s := Sprite2D.new()
+		s.texture = load(path)
+		s.material = _shader_mat
+		s.scale = Vector2(1.4, 1.4)
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_preview_root.add_child(s)
+
+
+func _refresh() -> void:
+	var p := _current_pilot()
+	var wpns := CampaignDatabase.get_weapons()
+	var w := GameState.calc_loadout_weight(p)
+	var out: int = int(p["output"])
+	var light := " [LIGHT +5%EVA +1AP]" if float(w) <= float(out) * 0.85 else ""
+
+	var tab_names: Array[String] = ["EQUIP", "CORE SKILLS", "SHOP"]
+	var next_tab: String = tab_names[(tab_mode + 1) % 3]
+	_top_lbl.text = "MOBILE HANGAR [%s]  |  %s  |  %d BND-C  |  [Y] -> %s" % [
+		tab_names[tab_mode], String(p["callsign"]), GameState.credits, next_tab
+	]
+
+	_rebuild_preview(p)
+
+	var rw_name := (wpns[String(p["r_wpn"])] as WeaponData).display_name if wpns.has(String(p["r_wpn"])) else "NONE"
+	var lw_name := (wpns[String(p["l_wpn"])] as WeaponData).display_name if wpns.has(String(p["l_wpn"])) else "NONE"
+	var max_slots := 6 if bool(GameState.story_flags.get("choir_handshake", false)) else 4
+	var cur_sk: Array = p.get("skills", [])
+	_stats_lbl.text = "FRAME: %s\nWEIGHT / OUTPUT: %d / %d%s\nMAX AP: %d   EVADE: %d%%\nBODY HP: %d   ARMOR: %d\nLEGS: %s  |  SKILLS: %d/%d\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s\n\n%s" % [
+		String(p["mech"]), w, out, light, int(p["max_ap"]), int(p["evade"]),
+		int(p["body_hp"]), int(p["armor"]), String(p["leg_class"]), cur_sk.size(), max_slots,
+		rw_name, lw_name, "EQUIPPED" if bool(p["shield"]) else "OFF", notice
+	]
+
+	if tab_mode == 0:
+		var slots := [
+			"R-ARM WEAPON:  < %s >" % rw_name,
+			"L-ARM WEAPON:  < %s >" % lw_name,
+			"LEGS MODULE:   < %s >" % String(p["leg_class"]),
+			"BUCKLER SHIELD: < %s >" % ("ON" if bool(p["shield"]) else "OFF"),
+			"OPEN CORE COMPUTER SKILLS ->",
+		]
+		var lines: PackedStringArray = ["EQUIP LOADOUT (L1/R1 SWITCH PILOT):", ""]
+		for i in range(slots.size()):
+			lines.append((">> " if i == row_idx else "   ") + slots[i])
+		lines.append("")
+		lines.append("OWNED WEAPONS (%d):" % GameState.weapon_inventory.size())
+		var wn: PackedStringArray = []
+		for wid in GameState.weapon_inventory:
+			if wpns.has(wid):
+				wn.append((wpns[wid] as WeaponData).display_name)
+		lines.append(", ".join(wn))
+		_list_lbl.text = "\n".join(lines)
+		_prompt_lbl.text = "[Up/Down] Slot  [Left/Right/A] Cycle  [L1/R1] Pilot  [Y] Skills/Shop  [B] Hub"
+	elif tab_mode == 1:
+		var sk_db := CampaignDatabase.get_skills()
+		var lines: PackedStringArray = ["CORE COMPUTER SKILLS (%d / %d SLOTS):" % [cur_sk.size(), max_slots], ""]
+		for i in range(SKILL_IDS.size()):
+			var sid := SKILL_IDS[i]
+			var sd: SkillData = sk_db[sid]
+			var eq := "[ON] " if sid in cur_sk else "[  ] "
+			lines.append(("> " if i == row_idx else "  ") + eq + "%s (%d%%)" % [sd.display_name, int(sd.trigger_rate * 100)])
+		lines.append("")
+		lines.append("TIP: Unlock WAWAS5 in B-NET to expand Core Computer from 4 -> 6 slots!")
+		_list_lbl.text = "\n".join(lines)
+		_prompt_lbl.text = "[Up/Down] Skill  [A / Z] Toggle Slot  [L1/R1] Pilot  [Y] Shop  [B] Hub"
+	else:
+		var shop := CampaignDatabase.get_shop_catalog()
+		var lines: PackedStringArray = ["BENGKEL AYER SHOP & TUNING:", ""]
+		for i in range(shop.size()):
+			var it: Dictionary = shop[i]
+			var owned := (String(it["kind"]) == "WEAPON" and String(it["id"]) in GameState.weapon_inventory)
+			var tag := " [OWNED]" if owned else " (%d)" % int(it["price"])
+			lines.append(("> " if i == row_idx else "  ") + String(it["name"]) + tag)
+		var sel: Dictionary = shop[row_idx % shop.size()]
+		lines.append("")
+		lines.append("INFO: " + String(sel["desc"]))
+		_list_lbl.text = "\n".join(lines)
+		_prompt_lbl.text = "[Up/Down] Item  [A / Z] Purchase  [L1/R1] Pilot  [Y] Equip  [B] Hub"
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("btn_b"):
+		AudioMgr.play_ui("sfx_ui_cancel")
+		SceneRouter.goto("hub")
+		return
+	if event.is_action_pressed("btn_l1") or event.is_action_pressed("btn_r1"):
+		var step := 1 if event.is_action_pressed("btn_r1") else -1
+		pilot_idx = (pilot_idx + step + GameState.unlocked_pilots.size()) % GameState.unlocked_pilots.size()
+		AudioMgr.play_ui("sfx_ui_tab")
+		_refresh()
+		return
+	if event.is_action_pressed("btn_y"):
+		tab_mode = (tab_mode + 1) % 3
+		row_idx = 0
+		AudioMgr.play_ui("sfx_ui_tab")
+		_refresh()
+		return
+
+	if tab_mode == 0:
+		if event.is_action_pressed("move_up"):
+			row_idx = (row_idx - 1 + 5) % 5
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("move_down"):
+			row_idx = (row_idx + 1) % 5
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("move_right") or event.is_action_pressed("move_left") or event.is_action_pressed("btn_a"):
+			var delta := -1 if event.is_action_pressed("move_left") else 1
+			_cycle_equip(delta)
+	elif tab_mode == 1:
+		if event.is_action_pressed("move_up"):
+			row_idx = (row_idx - 1 + SKILL_IDS.size()) % SKILL_IDS.size()
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("move_down"):
+			row_idx = (row_idx + 1) % SKILL_IDS.size()
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("btn_a"):
+			toggle_skill_slot(SKILL_IDS[row_idx])
+	else:
+		var shop := CampaignDatabase.get_shop_catalog()
+		if event.is_action_pressed("move_up"):
+			row_idx = (row_idx - 1 + shop.size()) % shop.size()
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("move_down"):
+			row_idx = (row_idx + 1) % shop.size()
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("btn_a"):
+			_buy_shop_item(shop[row_idx])
+
+
+func toggle_skill_slot(sid: String) -> bool:
+	var p := _current_pilot()
+	var max_slots := 6 if bool(GameState.story_flags.get("choir_handshake", false)) else 4
+	var cur: Array = p.get("skills", [])
+	if sid in cur:
+		cur.erase(sid)
+		p["skills"] = cur
+		notice = "Removed skill [%s] from Core Computer." % sid.to_upper()
+		AudioMgr.play_ui("sfx_ui_cancel")
+		_refresh()
+		return true
+	if cur.size() >= max_slots:
+		notice = "Core Computer FULL (%d/%d)! Remove a skill first." % [cur.size(), max_slots]
+		AudioMgr.play_ui("sfx_ui_error")
+		_refresh()
+		return false
+	cur.append(sid)
+	p["skills"] = cur
+	notice = "Slotted skill [%s] (%d/%d)!" % [sid.to_upper(), cur.size(), max_slots]
+	AudioMgr.play_sfx("sfx_hangar_equip")
+	_refresh()
+	return true
+
+
+func _cycle_equip(delta: int) -> void:
+	var p := _current_pilot()
+	if row_idx == 4:
+		tab_mode = 1
+		row_idx = 0
+		AudioMgr.play_ui("sfx_ui_tab")
+		_refresh()
+		return
+
+	var backup := p.duplicate(true)
+	if row_idx == 0 or row_idx == 1:
+		var field := "r_wpn" if row_idx == 0 else "l_wpn"
+		var inv := GameState.weapon_inventory
+		var cur := inv.find(String(p[field]))
+		var nxt := (cur + delta + inv.size()) % inv.size()
+		p[field] = inv[nxt]
+	elif row_idx == 2:
+		var classes := ["BIPED", "HOVER", "HEAVY"]
+		var keys := ["legs_biped", "legs_hover", "legs_heavy"]
+		var cur := classes.find(String(p["leg_class"]))
+		var nxt := (cur + delta + classes.size()) % classes.size()
+		p["leg_class"] = classes[nxt]
+		p["legs_key"] = keys[nxt]
+		p["evade"] = 22 if nxt == 1 else (8 if nxt == 2 else 14)
+	elif row_idx == 3:
+		p["shield"] = not bool(p["shield"])
+
+	if GameState.calc_loadout_weight(p) > int(p["output"]):
+		# Reject overweight build cleanly!
+		for k in backup.keys():
+			p[k] = backup[k]
+		notice = "OVERWEIGHT! Exceeds Output (%d). Tune Reactor in Shop!" % int(p["output"])
+		AudioMgr.play_ui("sfx_ui_error")
+	else:
+		notice = "Part mounted cleanly!"
+		AudioMgr.play_sfx("sfx_hangar_equip")
+	_refresh()
+
+
+func _buy_shop_item(it: Dictionary) -> void:
+	var price: int = int(it["price"])
+	var kind := String(it["kind"])
+	var iid := String(it["id"])
+	if kind == "WEAPON" and iid in GameState.weapon_inventory:
+		notice = "Already in Hangar inventory!"
+		AudioMgr.play_ui("sfx_ui_error")
+		_refresh()
+		return
+	if GameState.credits < price:
+		notice = "Insufficient BND-C (Need %d)!" % price
+		AudioMgr.play_ui("sfx_ui_error")
+		_refresh()
+		return
+
+	GameState.credits -= price
+	var p := _current_pilot()
+	if kind == "WEAPON":
+		GameState.weapon_inventory.append(iid)
+		notice = "Purchased %s! Switch to Equip tab." % String(it["name"])
+	elif kind == "LEGS":
+		if not (iid in GameState.leg_inventory):
+			GameState.leg_inventory.append(iid)
+		notice = "Purchased %s!" % String(it["name"])
+	elif iid == "upg_output":
+		p["output"] = int(p["output"]) + 15
+		notice = "%s Output increased to %d!" % [String(p["callsign"]), int(p["output"])]
+	elif iid == "upg_ap":
+		p["max_ap"] = mini(24, int(p["max_ap"]) + 2)
+		notice = "%s Max AP increased to %d!" % [String(p["callsign"]), int(p["max_ap"])]
+	AudioMgr.play_ui("sfx_bnet_unlock")
+	_refresh()

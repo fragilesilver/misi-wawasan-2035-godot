@@ -1,0 +1,58 @@
+# Misi Wawasan 2035
+
+An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (2035)**, engineered natively for **Allwinner H700 Linux handhelds** (Anbernic RG35XX series / muOS / PortMaster) at crisp **`640×480`** resolution and **`<300 MB` RAM** (`~112 MB` total process `VmRSS` measured).
+
+---
+
+## Highlights
+
+- **Four Bruneian Districts:** Handcrafted 2.5D isometric tactical maps across **Brunei-Muara** (Cyber-Kampong Ayer, SOAS Bridge, Bandar Core, Muara Port), **Tutong** (Tasek Merimbun Mist Basin, Bukit Ambog Solar Terraces, Mangroves), **Belait** (Seria Energy Corridor with destructible 3×3 Hydrogen Pipelines, Champion-IX Offshore Rig), and **Temburong** (Ulu Temburong Canopy Skybridges, Bio-Dome Sector 4).
+- **Front Mission 3-Inspired Tactical Core (100% Clean-Room Original):**
+  - **Modular 4-Part Keris Frames** (`Body`, `L-Arm`, `R-Arm`, `Legs` + `Backpack` + `Core Computer`) with independent part HP, destruction states, and `Weight ≤ Output` loadouts.
+  - **AP & Distance-Scaled Counter Economy** (`3 AP` close, `2 AP` mid, `1 AP` long, `+2 AP` penalty under `EMP_JAM`) with transparent target & move-AP preview HUD.
+  - **Five Weapon Families** (Melee / Vibro-Keris, Assault / Shotgun, Railgun, Indirect Missiles, and Tech / EMP) + **Battle Skill Chains**, **Forced Pilot Ejection**, and **Field Capture Salvage**.
+  - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets and 3-layer district parallax backdrops (`FULL` / `FAST 2×` / `SKIP` options).
+- **Dual-Route Campaign (33 Total Missions):** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with Dual Endings & New Game+, plus **7 Side Operations (`S1–S7`)** and **3 VR Combat Simulator Trials**.
+- **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (`SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + Core Computer Skill Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
+
+---
+
+## Download & Install (Allwinner H700 / PortMaster)
+
+1. Download **`Misi_Wawasan_2035_PortMaster.zip`** from the [Releases](../../releases) tab.
+2. Extract it into your PortMaster `ports/` directory (e.g., `/roms/ports/` or `/mnt/mmc/ports/` on muOS) so `Misi Wawasan 2035.sh` and `misiwawasan2035/` sit side-by-side.
+3. Ensure PortMaster's **`godot_4.4.1.squashfs`** and **`weston_pkg_0.2.squashfs`** runtimes are installed in PortMaster Runtime Manager.
+
+---
+
+## Run Locally (Desktop Linux / Godot 4.4)
+
+```bash
+# Run from source:
+godot4 --path game
+
+# Or run the packed archive directly:
+godot4 --main-pack path/to/game.pck
+```
+
+### Controls (Gamepad / Keyboard Mirror)
+| Action | Gamepad | Keyboard |
+|---|---|---|
+| Move Cursor / Menus | D-Pad | Arrow Keys / `WASD` |
+| Confirm / Select / Hold 2× Cutaway | `A` (South) | `Z` / `Enter` |
+| Cancel / Undo Move | `B` (East) | `X` / `Esc` |
+| Full Unit Inspection (Coating & Skills) | `X` (North) | `C` |
+| Enemy Threat Overlay / Skip Cutaway / Hangar Tab | `Y` (West) | `V` |
+| Cycle Ready Units / Tabs | `L1` / `R1` | `Q` / `E` |
+| Tactical Command / Quick-Suspend / Skip Briefing | `Start` | `Space` |
+| Toggle Live RAM/FPS Telemetry vs. Minimap | `Select` | `Tab` |
+
+---
+
+## Documentation & Build Scripts
+
+- Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
+- Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
+- Automated headless Godot 4.4 verification suites (`47/47` checks passing):
+  - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
+  - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

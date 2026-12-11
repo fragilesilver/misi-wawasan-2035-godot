@@ -1,0 +1,401 @@
+class_name CampaignHub
+extends Control
+## Mobile Hangar Command Hub (640x480 D-Pad-Native):
+## - Deploy Next Main Mission (or FM3-style Route Split Choice / Finale Ending Choice!)
+## - Side Operations Board (S1-S7), Mobile Hangar, B-NET 2035 Terminal, 10-Slot Save/Load.
+
+enum Mode { MAIN, SIDE_OPS, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
+
+var mode: Mode = Mode.MAIN
+var menu_idx: int = 0
+var sub_idx: int = 0
+
+var _top_lbl: Label
+var _left_lbl: Label
+var _right_lbl: Label
+var _portrait: TextureRect
+var _prompt_lbl: Label
+var _flash_msg: String = ""
+
+const MAIN_ITEMS: Array[Dictionary] = [
+	{"id": "NEXT", "label": "DEPLOY NEXT OPERATION"},
+	{"id": "SIDE", "label": "OPTIONAL SIDE OPERATIONS"},
+	{"id": "HANGAR", "label": "MOBILE HANGAR (EQUIP / SKILLS / SHOP)"},
+	{"id": "BNET", "label": "B-NET 2035 TERMINAL"},
+	{"id": "BANTER", "label": "TEH TARIK LOUNGE (SQUAD TALK)"},
+	{"id": "OPTIONS", "label": "OPTIONS (CUTAWAY / AUDIO)"},
+	{"id": "SAVE", "label": "SAVE CAMPAIGN (10 SLOTS)"},
+	{"id": "TITLE", "label": "RETURN TO TITLE SCREEN"},
+]
+
+const BANTER_TOPICS: Array[Dictionary] = [
+	{"who": "SGT. NURA // PELANDUK-2", "p": "portrait_nura", "title": "Ambuyat & Cacah Debate",
+	 "body": "Nura: 'After we chase these Signal Ghosts out of Brunei Bay, first round of ambuyat at Tamu Kianggeh is on Hadi!'\n\nSurya: 'Only if you promise tempoyak AND binjai sauce. And don't spill teh tarik on your hover thrusters again.'\n\nHadi: 'Deal. Just keep your legs intact until then.'"},
+	{"who": "CPL. SURYA // HELANG-3", "p": "portrait_surya", "title": "Night Shift on Seria Rigs",
+	 "body": "Surya: 'Ten years running heavy cranes on Champion Offshore taught me one rule: respect the wind, respect your weight-to-output margin, and never trust a Meridian contractor smiling during an audit.'\n\nHadi: 'Good thing you're watching our flank, bang.'"},
+	{"who": "DR. MEI-LING // BAYU-4", "p": "portrait_meiling", "title": "The Signal in the Rainforest",
+	 "body": "Mei-Ling: 'Listen to the telemetry recordings from Tasek Merimbun... The Hantu Isyarat aren't broadcasting static. It's rhythmic—almost like they're trying to harmonize with B-NET.'\n\nNura: 'Well, they have a terrible way of saying salam!'"},
+	{"who": "LT. HADI // ENGGANG-1", "p": "portrait_hadi", "title": "Wawasan 2035 Promise",
+	 "body": "Hadi: 'I joined ITP to build disaster-response frames that kept Kampong Ayer dry during monsoons, not fight a shadow war.'\n\nCol. Rashid (over comms): 'Peace is built by the people willing to guard it quietly, Lieutenant. Brunei is counting on Enggang.'"},
+	{"who": "CAPT. ISKANDAR / AWANG ZAKI", "p": "portrait_iskandar", "title": "District Pride (Belait & Temburong)",
+	 "body": "Iskandar: 'Whether we're holding steel decks off Belait or elevated walkways over Ulu Temburong's canopy, every district of Brunei Darussalam is worth fighting for.'\n\nZaki: 'From golden domes to emerald trees—nobody takes our home.'"},
+]
+
+
+func _ready() -> void:
+	size = Vector2(640, 480)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	AudioMgr.play_bgm("bgm_hub_bnet")
+	_build_ui()
+
+	if GameState.current_mission_id == "ROUTE_SPLIT":
+		mode = Mode.ROUTE_SPLIT
+		sub_idx = 0
+	elif GameState.current_mission_id == "FINALE_CHOICE":
+		mode = Mode.FINALE_CHOICE
+		sub_idx = 0
+	_refresh()
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("#0B1220")
+	bg.size = Vector2(640, 480)
+	add_child(bg)
+
+	var top := ColorRect.new()
+	top.color = Color("#162238")
+	top.size = Vector2(640, 32)
+	add_child(top)
+	_line(top, Vector2(0, 31), Vector2(640, 1), Color("#E6B84C"))
+	_top_lbl = _lbl(Vector2(12, 7), Vector2(616, 20), Color("#E6B84C"), 12)
+	add_child(_top_lbl)
+
+	# Left Menu Panel
+	var lp := _panel(Vector2(10, 42), Vector2(286, 404), Color("#4CE0D2"))
+	add_child(lp)
+	_left_lbl = _lbl(Vector2(12, 12), Vector2(262, 380), Color("#F1F5F9"), 11)
+	_left_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lp.add_child(_left_lbl)
+
+	# Right Intel / Briefing Panel
+	var rp := _panel(Vector2(306, 42), Vector2(324, 404), Color("#E6B84C"))
+	add_child(rp)
+
+	_portrait = TextureRect.new()
+	_portrait.position = Vector2(12, 12)
+	_portrait.size = Vector2(84, 98)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
+	rp.add_child(_portrait)
+
+	_right_lbl = _lbl(Vector2(12, 118), Vector2(300, 276), Color("#F1F5F9"), 11)
+	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	rp.add_child(_right_lbl)
+
+	# Bottom prompt strip
+	var bot := ColorRect.new()
+	bot.color = Color("#080D17")
+	bot.position = Vector2(0, 456)
+	bot.size = Vector2(640, 24)
+	add_child(bot)
+	_prompt_lbl = _lbl(Vector2(12, 460), Vector2(616, 18), Color("#94A3B8"), 10)
+	add_child(_prompt_lbl)
+
+
+func _panel(pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = Color(0.06, 0.10, 0.17, 0.96)
+	r.position = pos
+	r.size = sz
+	_line(r, Vector2(0, 0), Vector2(sz.x, 1), col)
+	_line(r, Vector2(0, sz.y - 1), Vector2(sz.x, 1), col)
+	_line(r, Vector2(0, 0), Vector2(1, sz.y), col)
+	_line(r, Vector2(sz.x - 1, 0), Vector2(1, sz.y), col)
+	return r
+
+
+func _line(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> void:
+	var c := ColorRect.new()
+	c.color = col
+	c.position = pos
+	c.size = sz
+	parent.add_child(c)
+
+
+func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = sz
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", fsize)
+	return l
+
+
+func _refresh() -> void:
+	var rt_name := "ACT I: SHARED" if GameState.route == "SHARED" else ("ROUTE A: PERISAI DAULAT" if GameState.route == "ROUTE_A" else "ROUTE B: GEMA RIMBA")
+	_top_lbl.text = "MOBILE HANGAR HUB  |  %s  |  %d BND-C  |  SALVAGE: %d" % [rt_name, GameState.credits, GameState.total_salvaged]
+
+	match mode:
+		Mode.MAIN:
+			var lines: PackedStringArray = ["COMMAND DECK:", ""]
+			for i in range(MAIN_ITEMS.size()):
+				var pre := ">> " if i == menu_idx else "   "
+				lines.append(pre + String(MAIN_ITEMS[i]["label"]))
+			if not _flash_msg.is_empty():
+				lines.append("")
+				lines.append(_flash_msg)
+			_left_lbl.text = "\n".join(lines)
+
+			var nxt := CampaignDatabase.get_mission(GameState.current_mission_id)
+			var pilots_txt := ", ".join(GameState.unlocked_pilots).to_upper()
+			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
+			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s\nWEATHER: %s\nREWARD: %d BND-C\n\nACTIVE SQUAD:\n%s\n\nCOMPLETED: %d Missions\nB-NET VAULTS: %d / 7" % [
+				String(nxt["title"]), String(nxt["district"]), String(nxt["weather"]),
+				int(nxt["reward"]), pilots_txt, GameState.completed_missions.size(),
+				GameState.bnet_unlocked_vaults.size()
+			]
+			_prompt_lbl.text = "[D-Pad] Select    [A / Z] Open    [B / X] Clear Notice"
+
+		Mode.SIDE_OPS:
+			var lines: PackedStringArray = ["OPTIONAL SIDE OPERATIONS:", ""]
+			for i in range(GameState.unlocked_side_ops.size()):
+				var sid := GameState.unlocked_side_ops[i]
+				var m := CampaignDatabase.get_mission(sid)
+				var done := " [CLEAR]" if sid in GameState.completed_missions else ""
+				lines.append((">> " if i == sub_idx else "   ") + String(m["title"]) + done)
+			_left_lbl.text = "\n".join(lines)
+			var cur_m := CampaignDatabase.get_mission(GameState.unlocked_side_ops[sub_idx])
+			_right_lbl.text = "%s\n\nDISTRICT: %s\nWEATHER: %s\nPAYOUT: %d BND-C\n\n%s" % [
+				String(cur_m["title"]), String(cur_m["district"]), String(cur_m["weather"]),
+				int(cur_m["reward"]), String(cur_m["intro"][0]["t"])
+			]
+			_prompt_lbl.text = "[D-Pad] Choose Side Op    [A / Z] Deploy    [B / X] Back"
+
+		Mode.BANTER:
+			var lines: PackedStringArray = ["TEH TARIK LOUNGE — SQUAD BANTER:", ""]
+			for i in range(BANTER_TOPICS.size()):
+				lines.append((">> " if i == sub_idx else "   ") + String(BANTER_TOPICS[i]["title"]))
+			_left_lbl.text = "\n".join(lines)
+			var bt: Dictionary = BANTER_TOPICS[sub_idx]
+			_portrait.texture = load("res://assets/portraits/%s.png" % String(bt["p"]))
+			_right_lbl.text = "%s\n--------------------------------\n\n%s" % [String(bt["who"]), String(bt["body"])]
+			_prompt_lbl.text = "[Up / Down] Choose Conversation    [B / X] Back to Hub"
+
+		Mode.OPTIONS:
+			var cm := String(SaveMgr.settings.get("cutaway_mode", "FULL"))
+			var bv := int(round(float(SaveMgr.settings.get("bgm_volume", 1.0)) * 100))
+			var sv := int(round(float(SaveMgr.settings.get("sfx_volume", 1.0)) * 100))
+			var rows := [
+				"BATTLE CUTAWAYS:  < %s >" % cm,
+				"BGM VOLUME:       < %d%% >" % bv,
+				"SFX VOLUME:       < %d%% >" % sv,
+			]
+			var lines: PackedStringArray = ["SYSTEM OPTIONS (SAVED AUTOMATICALLY):", ""]
+			for i in range(rows.size()):
+				lines.append((">> " if i == sub_idx else "   ") + rows[i])
+			_left_lbl.text = "\n".join(lines)
+			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
+			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• FULL: Classic 2.5D animated combat cutaways.\n• FAST: Permanent 2x cutaway pacing.\n• SKIP: Instant on-map combat resolution for rapid farming.\n\nAll settings persist cleanly in user://saves/settings.json."
+			_prompt_lbl.text = "[Up/Down] Setting   [Left/Right/A] Change   [B / X] Save & Back"
+
+		Mode.SAVE_SLOTS:
+			var lines: PackedStringArray = ["SAVE CAMPAIGN (10 SLOTS):", ""]
+			for s in range(1, SaveMgr.MAX_SLOTS + 1):
+				lines.append(("> " if s == sub_idx + 1 else "  ") + SaveMgr.get_slot_summary(s))
+			_left_lbl.text = "\n".join(lines)
+			_right_lbl.text = "H700 PORTABLE SAVE SYSTEM\n\nEach slot stores complete Route A/B state, squad loadouts, credits, B-NET vault codes, and mission progress (<32 KB JSON).\n\n" + _flash_msg
+			_prompt_lbl.text = "[D-Pad] Slot    [A / Z] Save Here    [B / X] Back"
+
+		Mode.ROUTE_SPLIT:
+			_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
+			_left_lbl.text = "⚡ CRITICAL DECISION (END OF ACT I)\n\n" + (">> " if sub_idx == 0 else "   ") + "ROUTE A: PERISAI DAULAT\n   (Defend Tutong & Belait Fusion Spine)\n\n" + (">> " if sub_idx == 1 else "   ") + "ROUTE B: GEMA RIMBA\n   (Escort Dr. Mei-Ling to Temburong)"
+			if sub_idx == 0:
+				_right_lbl.text = "ROUTE A — PERISAI DAULAT (SOVEREIGN SHIELD)\n\nJoin Col. Rashid & recruit Capt. Iskandar (Harimau-5).\n\nConfront Meridian Dynamics (Vespera Vance) across Tutong Solar Terraces, Seria Energy Corridor, and Champion-IX Offshore Rig!"
+			else:
+				_right_lbl.text = "ROUTE B — GEMA RIMBA (CANOPY ECHO)\n\nEscort Dr. Mei-Ling & recruit Ranger Awang Zaki (Rimba-6).\n\nInvestigate the Quiet Tide across Ulu Temburong Canopy Array, Tasek Merimbun Mist Basin, and Bio-Dome Sector 4!"
+			_prompt_lbl.text = "[Up / Down] Compare Routes    [A / Z] Commit Route Decision"
+
+		Mode.FINALE_CHOICE:
+			_portrait.texture = load("res://assets/portraits/portrait_meiling.png")
+			var has_key := bool(GameState.story_flags.get("choir_handshake", false))
+			_left_lbl.text = "DAWN OF 2035 — FINAL CHOICE\n\n" + (">> " if sub_idx == 0 else "   ") + "ENDING 1: SOVEREIGN SILENCE\n   (Purge & Seal the Subsea Tether)\n\n" + (">> " if sub_idx == 1 else "   ") + "ENDING 2: HARMONIC WAWASAN\n   (Establish Stewardship Accord)" + (" [TRUE!]" if has_key else "")
+			if sub_idx == 0:
+				_right_lbl.text = "SOVEREIGN SILENCE\n\nSever the subsea resonance tether permanently so neither Meridian Dynamics nor ancient intelligences can ever dictate Brunei's destiny. Pure sovereign independence."
+			else:
+				_right_lbl.text = "HARMONIC WAWASAN\n\nBroadcast Dr. Mei-Ling's peaceful harmonic handshake to calm the Sentinel Archive, placing the subsea clean-energy spine under Brunei's ecological stewardship."
+			_prompt_lbl.text = "[Up / Down] Choose Destiny    [A / Z] Confirm Ending"
+
+		Mode.ENDING_VIEW:
+			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
+			_left_lbl.text = "CAMPAIGN COMPLETE!\n\nENDING UNLOCKED:\n%s\n\nMISSIONS CLEARED: %d\nINTACT SALVAGE: %d\nB-NET VAULTS: %d / 7\n\nPress [A] to begin NEW GAME+ (carry over credits, weapons & B-NET unlocks to experience the Alternate Route!)" % [
+				GameState.ending_achieved, GameState.completed_missions.size(),
+				GameState.total_salvaged, GameState.bnet_unlocked_vaults.size()
+			]
+			_right_lbl.text = "THANK YOU FOR PLAYING\nMISI WAWASAN 2035!\n\nAs the golden sunrise illuminates Bandar Seri Begawan, Kampong Ayer, and the emerald canopy of Temburong, Squadron Enggang stands watch over a peaceful 2035."
+			_prompt_lbl.text = "[A / Z] Start New Game+ (Alternate Route)    [B / X] Title Screen"
+
+
+func _input(event: InputEvent) -> void:
+	match mode:
+		Mode.MAIN:
+			if event.is_action_pressed("move_up"):
+				menu_idx = (menu_idx - 1 + MAIN_ITEMS.size()) % MAIN_ITEMS.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				menu_idx = (menu_idx + 1) % MAIN_ITEMS.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_a"):
+				_flash_msg = ""
+				AudioMgr.play_ui("sfx_ui_confirm")
+				match String(MAIN_ITEMS[menu_idx]["id"]):
+					"NEXT":
+						GameState.active_mission_id = GameState.current_mission_id
+						GameState.is_side_or_sim = false
+						SceneRouter.goto("battle")
+					"SIDE":
+						mode = Mode.SIDE_OPS
+						sub_idx = 0
+						_refresh()
+					"HANGAR":
+						SceneRouter.goto("hangar")
+					"BNET":
+						SceneRouter.goto("bnet")
+					"BANTER":
+						mode = Mode.BANTER
+						sub_idx = 0
+						_refresh()
+					"OPTIONS":
+						mode = Mode.OPTIONS
+						sub_idx = 0
+						_refresh()
+					"SAVE":
+						mode = Mode.SAVE_SLOTS
+						sub_idx = 0
+						_refresh()
+					"TITLE":
+						SceneRouter.goto("title")
+
+		Mode.SIDE_OPS:
+			if event.is_action_pressed("move_up"):
+				sub_idx = (sub_idx - 1 + GameState.unlocked_side_ops.size()) % GameState.unlocked_side_ops.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				sub_idx = (sub_idx + 1) % GameState.unlocked_side_ops.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+			elif event.is_action_pressed("btn_a"):
+				GameState.active_mission_id = GameState.unlocked_side_ops[sub_idx]
+				GameState.is_side_or_sim = true
+				AudioMgr.play_ui("sfx_ui_confirm")
+				SceneRouter.goto("battle")
+
+		Mode.BANTER:
+			if event.is_action_pressed("move_up"):
+				sub_idx = (sub_idx - 1 + BANTER_TOPICS.size()) % BANTER_TOPICS.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				sub_idx = (sub_idx + 1) % BANTER_TOPICS.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+
+		Mode.OPTIONS:
+			if event.is_action_pressed("move_up"):
+				sub_idx = (sub_idx - 1 + 3) % 3
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				sub_idx = (sub_idx + 1) % 3
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("btn_a"):
+				var step := -1 if event.is_action_pressed("move_left") else 1
+				if sub_idx == 0:
+					var modes := ["FULL", "FAST", "SKIP"]
+					var ci := modes.find(String(SaveMgr.settings["cutaway_mode"]))
+					SaveMgr.settings["cutaway_mode"] = modes[(ci + step + 3) % 3]
+				elif sub_idx == 1:
+					var vols := [0.0, 0.3, 0.6, 1.0]
+					var bi := vols.find(float(SaveMgr.settings["bgm_volume"]))
+					if bi < 0: bi = 3
+					SaveMgr.settings["bgm_volume"] = vols[(bi + step + 4) % 4]
+					AudioMgr.apply_volume_settings()
+				else:
+					var vols2 := [0.0, 0.3, 0.6, 1.0]
+					var si := vols2.find(float(SaveMgr.settings["sfx_volume"]))
+					if si < 0: si = 3
+					SaveMgr.settings["sfx_volume"] = vols2[(si + step + 4) % 4]
+					AudioMgr.apply_volume_settings()
+				SaveMgr.save_settings()
+				AudioMgr.play_ui("sfx_ui_tab")
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				SaveMgr.save_settings()
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+
+		Mode.SAVE_SLOTS:
+			if event.is_action_pressed("move_up"):
+				sub_idx = (sub_idx - 1 + SaveMgr.MAX_SLOTS) % SaveMgr.MAX_SLOTS
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				sub_idx = (sub_idx + 1) % SaveMgr.MAX_SLOTS
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+			elif event.is_action_pressed("btn_a"):
+				if SaveMgr.save_slot(sub_idx + 1):
+					_flash_msg = "SAVED TO SLOT %02d!" % (sub_idx + 1)
+					AudioMgr.play_ui("sfx_bnet_unlock")
+					_refresh()
+
+		Mode.ROUTE_SPLIT:
+			if event.is_action_pressed("move_up") or event.is_action_pressed("move_down"):
+				sub_idx = 1 - sub_idx
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_a"):
+				GameState.select_route("ROUTE_A" if sub_idx == 0 else "ROUTE_B")
+				AudioMgr.play_ui("sfx_bnet_unlock")
+				mode = Mode.MAIN
+				_flash_msg = "ROUTE LOCKED: %s!" % ("PERISAI DAULAT" if sub_idx == 0 else "GEMA RIMBA")
+				_refresh()
+
+		Mode.FINALE_CHOICE:
+			if event.is_action_pressed("move_up") or event.is_action_pressed("move_down"):
+				sub_idx = 1 - sub_idx
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_a"):
+				var is_true := sub_idx == 1 and bool(GameState.story_flags.get("choir_handshake", false))
+				GameState.ending_achieved = "SOVEREIGN SILENCE" if sub_idx == 0 else ("HARMONIC WAWASAN (TRUE ENDING)" if is_true else "HARMONIC WAWASAN")
+				AudioMgr.play_ui("sfx_bnet_unlock")
+				mode = Mode.ENDING_VIEW
+				_refresh()
+
+		Mode.ENDING_VIEW:
+			if event.is_action_pressed("btn_a"):
+				GameState.reset_new_campaign(true)
+				AudioMgr.play_ui("sfx_ui_confirm")
+				mode = Mode.MAIN
+				_flash_msg = "NEW GAME+ #%d STARTED!" % GameState.ng_plus_count
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				SceneRouter.goto("title")

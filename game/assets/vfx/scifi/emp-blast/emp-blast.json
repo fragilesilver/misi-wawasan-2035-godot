@@ -1,0 +1,391 @@
+{
+ "frames": [
+  {
+   "filename": "emp-blast 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 1",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 2",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 3",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 4",
+   "frame": {
+    "x": 512,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 5",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 6",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 7",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 8",
+   "frame": {
+    "x": 0,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 9",
+   "frame": {
+    "x": 128,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 10",
+   "frame": {
+    "x": 256,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 11",
+   "frame": {
+    "x": 384,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 12",
+   "frame": {
+    "x": 512,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 13",
+   "frame": {
+    "x": 640,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 14",
+   "frame": {
+    "x": 768,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  },
+  {
+   "filename": "emp-blast 15",
+   "frame": {
+    "x": 896,
+    "y": 98,
+    "w": 128,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 98
+   },
+   "duration": 67
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "emp-blast.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1064,
+   "h": 812
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "emp-blast",
+    "from": 0,
+    "to": 48,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "scifi/emp-blast",
+   "name": "EMP blast",
+   "fps": 14,
+   "loop": false,
+   "frames": 49,
+   "frameSize": [
+    152,
+    116
+   ],
+   "pivot": [
+    76,
+    84
+   ],
+   "columns": 8
+  }
+ }
+}

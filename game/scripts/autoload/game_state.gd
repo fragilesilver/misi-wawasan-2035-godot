@@ -1,0 +1,251 @@
+extends Node
+## Global persistent Campaign State autoload (Squad Roster, Route A/B, Credits,
+## Inventory, B-NET Vaults, Active Mission, Mid-Battle Quick-Suspend).
+
+var route: String = "SHARED"          # SHARED / ROUTE_A / ROUTE_B
+var current_mission_id: String = "M1"
+var active_mission_id: String = "M1"
+var is_side_or_sim: bool = false
+var completed_missions: Array[String] = []
+var unlocked_side_ops: Array[String] = ["S1", "S2"]
+var credits: int = 1200
+var total_salvaged: int = 0
+var ng_plus_count: int = 0
+var ending_achieved: String = ""
+
+var story_flags: Dictionary = {}
+var bnet_unlocked_vaults: Array[String] = []
+var weapon_inventory: Array[String] = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg"]
+var leg_inventory: Array[String] = ["legs_biped", "legs_hover", "legs_heavy"]
+
+# Persistent customizable Squad Roster (Dict of pilot_id -> config dict)
+var squad_roster: Dictionary = {}
+var unlocked_pilots: Array[String] = ["hadi", "nura", "surya", "meiling"]
+
+# Optional mid-battle quick-suspend state loaded into BattleScene
+var pending_quick_state: Dictionary = {}
+
+
+func _ready() -> void:
+	reset_new_campaign(false)
+
+
+func reset_new_campaign(keep_ng_plus: bool = false) -> void:
+	if not keep_ng_plus:
+		ng_plus_count = 0
+		bnet_unlocked_vaults.clear()
+		weapon_inventory = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg", "helang_r35", "missile_pod"]
+		leg_inventory = ["legs_biped", "legs_hover", "legs_heavy"]
+		credits = 1200
+	else:
+		ng_plus_count += 1
+		credits += 1500
+
+	route = "SHARED"
+	current_mission_id = "M1"
+	active_mission_id = "M1"
+	is_side_or_sim = false
+	completed_missions.clear()
+	unlocked_side_ops = ["S1", "S2"]
+	total_salvaged = 0
+	ending_achieved = ""
+	story_flags.clear()
+	pending_quick_state.clear()
+	unlocked_pilots = ["hadi", "nura", "surya", "meiling"]
+	_init_default_roster()
+
+
+func _init_default_roster() -> void:
+	squad_roster = {
+		"hadi": {
+			"id": "hadi", "pilot": "Lt. Hadi", "callsign": "ENGGANG-1", "mech": "Keris-01 Mk.II",
+			"palette": "hadi", "portrait": "res://assets/portraits/portrait_hadi.png",
+			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
+			"r_wpn": "itp35", "l_wpn": "vkeris", "shield": true, "repair": 1, "salvage_range": 1,
+			"body_hp": 145, "arm_hp": 80, "leg_hp": 95, "armor": 12, "evade": 14,
+			"max_ap": 12, "output": 100, "skills": ["over", "armb", "dtap", "ehold"]
+		},
+		"nura": {
+			"id": "nura", "pilot": "Sgt. Nura", "callsign": "PELANDUK-2", "mech": "Perahu-H4 Custom",
+			"palette": "nura", "portrait": "res://assets/portraits/portrait_nura.png",
+			"leg_class": "HOVER", "legs_key": "legs_hover", "body_key": "body_keris",
+			"r_wpn": "sg12", "l_wpn": "shockk", "shield": false, "repair": 2, "salvage_range": 2,
+			"body_hp": 125, "arm_hp": 72, "leg_hp": 88, "armor": 10, "evade": 22,
+			"max_ap": 12, "output": 95, "skills": ["seject", "dtap", "over"]
+		},
+		"surya": {
+			"id": "surya", "pilot": "Cpl. Surya", "callsign": "HELANG-3", "mech": "Besi-IX Bastion",
+			"palette": "surya", "portrait": "res://assets/portraits/portrait_surya.png",
+			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
+			"r_wpn": "helang_r35", "l_wpn": "missile_pod", "shield": true, "repair": 1, "salvage_range": 1,
+			"body_hp": 165, "arm_hp": 88, "leg_hp": 115, "armor": 15, "evade": 8,
+			"max_ap": 12, "output": 120, "skills": ["corep", "over", "ehold"]
+		},
+		"meiling": {
+			"id": "meiling", "pilot": "Dr. Mei-Ling", "callsign": "BAYU-4", "mech": "Kupu-EW Survey",
+			"palette": "meiling", "portrait": "res://assets/portraits/portrait_meiling.png",
+			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
+			"r_wpn": "petir01", "l_wpn": "bayusmg", "shield": false, "repair": 1, "salvage_range": 1,
+			"body_hp": 118, "arm_hp": 70, "leg_hp": 86, "armor": 9, "evade": 18,
+			"max_ap": 12, "output": 95, "skills": ["empsurge", "over"]
+		},
+		"iskandar": {
+			"id": "iskandar", "pilot": "Capt. Iskandar", "callsign": "HARIMAU-5", "mech": "Perisai-IV Vanguard",
+			"palette": "iskandar", "portrait": "res://assets/portraits/portrait_iskandar.png",
+			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
+			"r_wpn": "perisai_ac", "l_wpn": "vkeris", "shield": true, "repair": 1, "salvage_range": 1,
+			"body_hp": 175, "arm_hp": 94, "leg_hp": 120, "armor": 16, "evade": 10,
+			"max_ap": 14, "output": 125, "skills": ["armb", "dtap", "ehold"]
+		},
+		"zaki": {
+			"id": "zaki", "pilot": "Awang Zaki", "callsign": "RIMBA-6", "mech": "Rimba-S2 Canopy",
+			"palette": "zaki", "portrait": "res://assets/portraits/portrait_zaki.png",
+			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
+			"r_wpn": "rimba_rail", "l_wpn": "bayusmg", "shield": false, "repair": 1, "salvage_range": 1,
+			"body_hp": 130, "arm_hp": 76, "leg_hp": 96, "armor": 11, "evade": 24,
+			"max_ap": 14, "output": 105, "skills": ["legsw", "corep", "over"]
+		},
+	}
+
+
+func get_deployable_pilots() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for pid in unlocked_pilots:
+		if squad_roster.has(pid):
+			out.append(squad_roster[pid])
+	return out
+
+
+func calc_loadout_weight(p: Dictionary) -> int:
+	var wpns := CampaignDatabase.get_weapons()
+	var w := 42  # Base body + frame skeleton
+	if String(p["leg_class"]) == "HEAVY":
+		w += 22
+	elif String(p["leg_class"]) == "HOVER":
+		w += 14
+	else:
+		w += 16
+	var rw: WeaponData = wpns.get(String(p["r_wpn"]), null)
+	if rw != null:
+		w += rw.weight
+	var lw: WeaponData = wpns.get(String(p["l_wpn"]), null)
+	if lw != null:
+		w += lw.weight
+	if bool(p["shield"]):
+		w += 8
+	return w
+
+
+func select_route(chosen_route: String) -> void:
+	route = chosen_route
+	if chosen_route == "ROUTE_A":
+		current_mission_id = "M5A"
+		for s in ["S4", "S5"]:
+			if not (s in unlocked_side_ops):
+				unlocked_side_ops.append(s)
+	else:
+		current_mission_id = "M5B"
+		for s in ["S3", "S6"]:
+			if not (s in unlocked_side_ops):
+				unlocked_side_ops.append(s)
+
+
+func complete_mission(mission_id: String, rank: String, salvaged: int) -> void:
+	var m := CampaignDatabase.get_mission(mission_id)
+	var rank_bonus := 300 if rank == "S" else (150 if rank == "A" else 0)
+	credits += int(m["reward"]) + rank_bonus + salvaged * 250
+	total_salvaged += salvaged
+	if not (mission_id in completed_missions):
+		completed_missions.append(mission_id)
+
+	var new_pilot := String(m.get("unlock_pilot", ""))
+	if not new_pilot.is_empty() and not (new_pilot in unlocked_pilots):
+		unlocked_pilots.append(new_pilot)
+
+	if not is_side_or_sim:
+		var nxt := String(m.get("next_id", ""))
+		if not nxt.is_empty() and nxt != "ROUTE_SPLIT" and nxt != "FINALE_CHOICE":
+			current_mission_id = nxt
+		elif nxt == "ROUTE_SPLIT":
+			current_mission_id = "ROUTE_SPLIT"
+		elif nxt == "FINALE_CHOICE":
+			current_mission_id = "FINALE_CHOICE"
+
+
+func try_unlock_vault(code: String) -> Dictionary:
+	var up := code.strip_edges().to_upper()
+	for v in CampaignDatabase.get_bnet_vaults():
+		if String(v["code"]) == up:
+			if up in bnet_unlocked_vaults:
+				return {"ok": false, "msg": "Vault [%s] already decrypted." % up}
+			bnet_unlocked_vaults.append(up)
+			match String(v["reward_type"]):
+				"WEAPON":
+					var wid := String(v["reward_id"])
+					if not (wid in weapon_inventory):
+						weapon_inventory.append(wid)
+				"CREDITS":
+					credits += int(v["reward_id"])
+				"OUTPUT":
+					for pid in squad_roster.keys():
+						squad_roster[pid]["output"] = int(squad_roster[pid]["output"]) + int(v["reward_id"])
+				"FLAG":
+					story_flags[String(v["reward_id"])] = true
+					if String(v["reward_id"]) == "vance_truce":
+						credits += 800
+					elif String(v["reward_id"]) == "choir_handshake":
+						for pid in squad_roster.keys():
+							squad_roster[pid]["max_ap"] = mini(24, int(squad_roster[pid]["max_ap"]) + 2)
+				"SIDEOP":
+					var sid := String(v["reward_id"])
+					if not (sid in unlocked_side_ops):
+						unlocked_side_ops.append(sid)
+			return {"ok": true, "msg": "UNLOCKED: %s\n%s" % [String(v["name"]), String(v["desc"])]}
+	return {"ok": false, "msg": "ACCESS DENIED: Invalid passcode [%s]." % up}
+
+
+func to_save_dict() -> Dictionary:
+	return {
+		"version": 1,
+		"route": route,
+		"current_mission_id": current_mission_id,
+		"completed_missions": completed_missions,
+		"unlocked_side_ops": unlocked_side_ops,
+		"credits": credits,
+		"total_salvaged": total_salvaged,
+		"ng_plus_count": ng_plus_count,
+		"ending_achieved": ending_achieved,
+		"story_flags": story_flags,
+		"bnet_unlocked_vaults": bnet_unlocked_vaults,
+		"weapon_inventory": weapon_inventory,
+		"leg_inventory": leg_inventory,
+		"unlocked_pilots": unlocked_pilots,
+		"squad_roster": squad_roster,
+	}
+
+
+func from_save_dict(d: Dictionary) -> void:
+	route = String(d.get("route", "SHARED"))
+	current_mission_id = String(d.get("current_mission_id", "M1"))
+	completed_missions.clear()
+	for x in d.get("completed_missions", []): completed_missions.append(String(x))
+	unlocked_side_ops.clear()
+	for x in d.get("unlocked_side_ops", ["S1", "S2"]): unlocked_side_ops.append(String(x))
+	credits = int(d.get("credits", 1200))
+	total_salvaged = int(d.get("total_salvaged", 0))
+	ng_plus_count = int(d.get("ng_plus_count", 0))
+	ending_achieved = String(d.get("ending_achieved", ""))
+	story_flags = d.get("story_flags", {}).duplicate(true)
+	bnet_unlocked_vaults.clear()
+	for x in d.get("bnet_unlocked_vaults", []): bnet_unlocked_vaults.append(String(x))
+	weapon_inventory.clear()
+	for x in d.get("weapon_inventory", ["itp35", "vkeris"]): weapon_inventory.append(String(x))
+	leg_inventory.clear()
+	for x in d.get("leg_inventory", ["legs_biped", "legs_hover", "legs_heavy"]): leg_inventory.append(String(x))
+	unlocked_pilots.clear()
+	for x in d.get("unlocked_pilots", ["hadi", "nura", "surya", "meiling"]): unlocked_pilots.append(String(x))
+	var sr: Variant = d.get("squad_roster", {})
+	if sr is Dictionary and not sr.is_empty():
+		squad_roster = sr.duplicate(true)
+	else:
+		_init_default_roster()

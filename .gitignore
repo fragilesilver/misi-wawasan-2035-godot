@@ -1,0 +1,24 @@
+# Reference repositories (local inspection only; never redistributed)
+references/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Godot 4 (Phase 3+)
+.godot/
+*.import
+builds/
+
+# Local assets / scratch / Ghidra projects (never commit binaries or copyrighted dumps)
+*.bin
+*.cue
+*.iso
+*.img
+*.gpr
+*.rep/
+fm3/
+bios/
+generated/

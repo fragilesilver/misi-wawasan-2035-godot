@@ -1,0 +1,1233 @@
+class_name BattleScene
+extends Node2D
+## Full Campaign Tactical Battle Controller (640x480 Gamepad-Native)
+## Loads any of the 23 Main Missions, 7 Side Ops, or 3 VR Simulator Trials across all 4 Brunei Districts,
+## deploys customized Squad Enggang mechs from GameState, supports Belait Hydrogen Pipeline blasts,
+## Pilot Ejection & Field Capture, and Mid-Battle Quick-Suspend saves.
+
+enum State { DIALOGUE, CURSOR_FREE, MOVE_PREVIEW, ACTION_MENU, TARGET_SELECT, BUSY, PAUSE_MENU, MISSION_END }
+
+var state: State = State.DIALOGUE
+var mission_cfg: Dictionary = {}
+var turn_number: int = 1
+var is_player_phase: bool = true
+var pause_idx: int = 0
+var _outro_mode: bool = false
+var _last_victory: bool = false
+
+var grid: TacticalGrid
+var cutaway: CutawayStage
+var units: Array[MechUnit] = []
+var selected_unit: MechUnit = null
+var move_origin_pos: Vector2i = Vector2i.ZERO
+var move_origin_ap: int = 0
+
+var action_items: Array[Dictionary] = []
+var action_idx: int = 0
+var active_weapon: WeaponData = null
+var valid_targets: Array[MechUnit] = []
+var target_idx: int = 0
+
+var threat_visible: bool = false
+var perf_visible: bool = false
+var inspect_visible: bool = false
+var frames_captured: int = 0
+var total_player_dmg_taken: int = 0
+
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _camera: Camera2D
+var _weather_fx: AnimatedSprite2D
+
+var _dialogue_lines: Array[Dictionary] = []
+var _dialogue_idx: int = 0
+
+var _hud: CanvasLayer
+var _top_lbl: Label
+var _unit_card: ColorRect
+var _unit_card_lbl: Label
+var _paper_doll: Control
+var _preview_card: ColorRect
+var _preview_lbl: Label
+var _action_box: ColorRect
+var _action_lbl: Label
+var _prompt_lbl: Label
+var _banner_box: ColorRect
+var _banner_lbl: Label
+var _dlg_box: ColorRect
+var _dlg_portrait: TextureRect
+var _dlg_speaker: Label
+var _dlg_text: Label
+var _perf_lbl: Label
+var _minimap: Control
+var _inspect_box: ColorRect
+var _inspect_portrait: TextureRect
+var _inspect_lbl: Label
+var _end_box: ColorRect
+var _end_lbl: Label
+
+
+func _ready() -> void:
+	_rng.randomize()
+	mission_cfg = CampaignDatabase.get_mission(GameState.active_mission_id)
+
+	grid = TacticalGrid.new()
+	add_child(grid)
+	grid.load_mission_map(String(mission_cfg["district"]), int(mission_cfg["variant"]), String(mission_cfg["weather"]))
+
+	_camera = Camera2D.new()
+	_camera.position = Vector2(320, 224)
+	_camera.position_smoothing_enabled = true
+	_camera.position_smoothing_speed = 10.0
+	add_child(_camera)
+
+	cutaway = CutawayStage.new()
+	add_child(cutaway)
+	cutaway.set_district_backdrop(String(mission_cfg["district"]))
+
+	_spawn_mission_units()
+	_build_hud()
+	if String(mission_cfg["weather"]) == "RAIN":
+		_spawn_rain_overlay()
+
+	AudioMgr.play_bgm(String(mission_cfg["bgm"]))
+
+	if not GameState.pending_quick_state.is_empty():
+		_apply_quick_snapshot(GameState.pending_quick_state)
+		GameState.pending_quick_state.clear()
+		SaveMgr.clear_quick_suspend()
+		_finish_dialogue()
+	else:
+		_start_dialogue(mission_cfg.get("intro", []), false)
+
+
+func _spawn_mission_units() -> void:
+	var wpns := CampaignDatabase.get_weapons()
+	var sks := CampaignDatabase.get_skills()
+
+	# Deploy customized Squad Enggang pilots from GameState (up to 4-5 slots on bottom edge)
+	var deploy_slots: Array[Vector2i] = [Vector2i(4, 10), Vector2i(7, 10), Vector2i(5, 11), Vector2i(6, 11), Vector2i(3, 10)]
+	var roster := GameState.get_deployable_pilots()
+	for i in range(mini(roster.size(), deploy_slots.size())):
+		var p: Dictionary = roster[i]
+		var slot_pos := deploy_slots[i]
+		if not grid.is_walkable(slot_pos):
+			slot_pos = Vector2i(5, 10)
+		var p_skills: Array[SkillData] = []
+		for sid in p.get("skills", []):
+			if sks.has(sid):
+				p_skills.append(sks[sid])
+		_create_unit({
+			"id": p["id"], "pilot": p["pilot"], "callsign": p["callsign"], "mech": p["mech"],
+			"team": MechUnit.Team.PLAYER, "palette": p["palette"], "portrait": p["portrait"],
+			"pos": slot_pos, "facing": Vector2i.UP, "leg_class": p["leg_class"],
+			"body_key": p["body_key"], "legs_key": p["legs_key"],
+			"body_hp": int(p["body_hp"]), "arm_hp": int(p["arm_hp"]), "leg_hp": int(p["leg_hp"]),
+			"armor": int(p["armor"]), "evade": int(p["evade"]), "max_ap": int(p["max_ap"]),
+			"r_wpn": wpns.get(String(p["r_wpn"]), null), "l_wpn": wpns.get(String(p["l_wpn"]), null),
+			"shield": bool(p["shield"]), "repair": int(p["repair"]), "salvage_range": int(p["salvage_range"]),
+			"weight": GameState.calc_loadout_weight(p), "output": int(p["output"]), "skills": p_skills
+		})
+
+	# Spawn mission enemies from CampaignDatabase
+	var idx := 0
+	for ed in mission_cfg.get("enemies", []):
+		idx += 1
+		var arch := String(ed["arch"])
+		var pos: Vector2i = ed["pos"]
+		_spawn_enemy_archetype(arch, pos, idx, wpns, sks)
+
+	if not units.is_empty():
+		grid.cursor_tile = units[0].grid_pos
+	_sync_unit_transforms()
+	for u in units:
+		u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos))
+
+
+func _spawn_enemy_archetype(arch: String, pos: Vector2i, idx: int, wpns: Dictionary, sks: Dictionary) -> void:
+	var cfg: Dictionary = {}
+	match arch:
+		"echo":
+			cfg = {"id": "echo_%d" % idx, "pilot": "Sentinel AI", "callsign": "ECHO-DRONE %02d" % idx, "mech": "Gema-1",
+				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
+				"leg_class": "HOVER", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_hover",
+				"body_hp": 95, "arm_hp": 52, "leg_hp": 60, "armor": 8, "evade": 16,
+				"r_wpn": wpns["hpulse"], "l_wpn": null, "shield": false, "hex_shield": 0, "skills": [sks["over"]]}
+		"lancer":
+			cfg = {"id": "lancer_%d" % idx, "pilot": "Signal Proxy", "callsign": "SIGNAL LANCER %02d" % idx, "mech": "Tombak-2",
+				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
+				"leg_class": "BIPED", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_biped",
+				"body_hp": 115, "arm_hp": 62, "leg_hp": 72, "armor": 10, "evade": 14,
+				"r_wpn": wpns["hlance"], "l_wpn": wpns["hpulse"], "shield": false, "hex_shield": 0, "skills": [sks["armb"]]}
+		"strider":
+			cfg = {"id": "strider_%d" % idx, "pilot": "Signal Sniper", "callsign": "RESONANCE STRIDER", "mech": "Jangkung-3",
+				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
+				"leg_class": "BIPED", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_biped",
+				"body_hp": 110, "arm_hp": 58, "leg_hp": 68, "armor": 9, "evade": 12,
+				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": false, "hex_shield": 0, "skills": [sks["corep"]]}
+		"monolith":
+			cfg = {"id": "mono_%d" % idx, "pilot": "Proxy Bastion", "callsign": "AEGIS MONOLITH", "mech": "Benteng-4",
+				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
+				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_heavy",
+				"body_hp": 145, "arm_hp": 78, "leg_hp": 88, "armor": 13, "evade": 6,
+				"r_wpn": wpns["hpulse"], "l_wpn": null, "shield": true, "hex_shield": 70, "skills": []}
+		"meridian":
+			cfg = {"id": "mer_%d" % idx, "pilot": "Meridian Merc", "callsign": "TALON TROOPER %02d" % idx, "mech": "Talon-M5",
+				"palette": "meridian", "portrait": "res://assets/portraits/portrait_vance.png",
+				"leg_class": "BIPED", "coating": "CERAMIC", "body_key": "body_keris", "legs_key": "legs_biped",
+				"body_hp": 130, "arm_hp": 70, "leg_hp": 82, "armor": 11, "evade": 16,
+				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris"], "shield": true, "hex_shield": 0, "skills": [sks["dtap"]]}
+		"meridian_ace":
+			cfg = {"id": "vance_%d" % idx, "pilot": "Vespera Vance", "callsign": "VALKYRIE-0", "mech": "Talon-M7 Sovereign",
+				"palette": "meridian", "portrait": "res://assets/portraits/portrait_vance.png",
+				"leg_class": "HOVER", "coating": "CERAMIC", "body_key": "body_keris", "legs_key": "legs_hover",
+				"body_hp": 180, "arm_hp": 96, "leg_hp": 105, "armor": 14, "evade": 20, "max_ap": 16,
+				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris3"], "shield": true, "hex_shield": 50, "skills": [sks["over"], sks["armb"], sks["dtap"]]}
+		"conductor":
+			cfg = {"id": "cond_%d" % idx, "pilot": "Resonance Proxy", "callsign": "CONDUCTOR PEMANDU", "mech": "Pemandu-X",
+				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
+				"leg_class": "HOVER", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_hover",
+				"body_hp": 195, "arm_hp": 100, "leg_hp": 110, "armor": 14, "evade": 16, "max_ap": 16,
+				"r_wpn": wpns["hrail"], "l_wpn": wpns["hlance"], "shield": false, "hex_shield": 90, "skills": [sks["over"], sks["armb"]]}
+		_: # prime_conductor
+			cfg = {"id": "prime_%d" % idx, "pilot": "Sentinel Archive", "callsign": "SUARA PERTAMA (APEX)", "mech": "Prime Conductor",
+				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
+				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_heavy",
+				"body_hp": 260, "arm_hp": 125, "leg_hp": 135, "armor": 16, "evade": 12, "max_ap": 18,
+				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": true, "hex_shield": 120, "skills": [sks["over"], sks["corep"]]}
+
+	cfg["team"] = MechUnit.Team.ENEMY
+	cfg["pos"] = pos
+	cfg["facing"] = Vector2i.DOWN
+	_create_unit(cfg)
+
+
+func _create_unit(cfg: Dictionary) -> MechUnit:
+	var u := MechUnit.new()
+	u.unit_id = cfg["id"]
+	u.pilot_name = cfg["pilot"]
+	u.callsign = cfg["callsign"]
+	u.mech_name = cfg["mech"]
+	u.team = cfg["team"]
+	u.palette_key = cfg["palette"]
+	u.portrait_path = cfg["portrait"]
+	u.grid_pos = cfg["pos"]
+	u.facing = cfg["facing"]
+	u.leg_class = cfg["leg_class"]
+	u.coating = cfg.get("coating", "COMPOSITE")
+	u.body_sprite_key = cfg["body_key"]
+	u.legs_sprite_key = cfg["legs_key"]
+	u.max_ap = int(cfg.get("max_ap", 12))
+	var bhp: int = cfg["body_hp"]
+	var ahp: int = cfg["arm_hp"]
+	var lhp: int = cfg["leg_hp"]
+	var arm: int = cfg["armor"]
+	u.parts = {
+		"body": {"hp": bhp, "max_hp": bhp, "armor": arm},
+		"l_arm": {"hp": ahp, "max_hp": ahp, "armor": maxi(6, arm - 2)},
+		"r_arm": {"hp": ahp, "max_hp": ahp, "armor": maxi(6, arm - 2)},
+		"legs": {"hp": lhp, "max_hp": lhp, "armor": maxi(7, arm - 1)},
+	}
+	u.base_evade = cfg["evade"]
+	u.r_weapon = cfg["r_wpn"]
+	u.l_weapon = cfg["l_wpn"]
+	u.has_shield = cfg.get("shield", false)
+	u.hex_shield_max = cfg.get("hex_shield", 0)
+	u.hex_shield_hp = u.hex_shield_max
+	u.repair_charges = cfg.get("repair", 0)
+	u.salvage_range = cfg.get("salvage_range", 1)
+	u.total_weight = cfg.get("weight", 85)
+	u.total_output = cfg.get("output", 100)
+	for s in cfg.get("skills", []):
+		u.skills.append(s)
+	add_child(u)
+	units.append(u)
+	return u
+
+
+func build_quick_snapshot() -> Dictionary:
+	var u_arr: Array[Dictionary] = []
+	for u in units:
+		u_arr.append({
+			"id": u.unit_id, "x": u.grid_pos.x, "y": u.grid_pos.y,
+			"ap": u.current_ap, "parts": u.parts.duplicate(true),
+			"hex": u.hex_shield_hp, "ejected": u.pilot_ejected,
+			"captured": u.captured, "destroyed": u.destroyed,
+			"emp": u.emp_jam_turns, "rep": u.repair_charges
+		})
+	return {
+		"mission_id": GameState.active_mission_id,
+		"is_side_or_sim": GameState.is_side_or_sim,
+		"turn": turn_number,
+		"frames_captured": frames_captured,
+		"dmg_taken": total_player_dmg_taken,
+		"units": u_arr,
+	}
+
+
+func _apply_quick_snapshot(snap: Dictionary) -> void:
+	turn_number = int(snap.get("turn", 1))
+	frames_captured = int(snap.get("frames_captured", 0))
+	total_player_dmg_taken = int(snap.get("dmg_taken", 0))
+	GameState.is_side_or_sim = bool(snap.get("is_side_or_sim", false))
+	var by_id: Dictionary = {}
+	for u in units:
+		by_id[u.unit_id] = u
+	for ud in snap.get("units", []):
+		var uid := String(ud["id"])
+		if by_id.has(uid):
+			var u: MechUnit = by_id[uid]
+			u.grid_pos = Vector2i(int(ud["x"]), int(ud["y"]))
+			u.current_ap = int(ud["ap"])
+			u.parts = ud["parts"].duplicate(true)
+			u.hex_shield_hp = int(ud["hex"])
+			u.pilot_ejected = bool(ud["ejected"])
+			u.captured = bool(ud["captured"])
+			u.destroyed = bool(ud["destroyed"])
+			u.emp_jam_turns = int(ud["emp"])
+			u.repair_charges = int(ud["rep"])
+	_sync_unit_transforms()
+
+
+func _sync_unit_transforms() -> void:
+	for u in units:
+		u.visible = u.is_alive()
+		if not u.visible:
+			continue
+		u.position = grid.grid_to_world(u.grid_pos)
+		u.z_index = (u.grid_pos.x + u.grid_pos.y) * 10 + 5
+		u.refresh_modular_sprites()
+
+
+func _spawn_rain_overlay() -> void:
+	var sf := VfxMgr.get_sprite_frames("rain", 1)
+	if sf == null:
+		return
+	var weather_layer := CanvasLayer.new()
+	weather_layer.layer = 5
+	add_child(weather_layer)
+	_weather_fx = AnimatedSprite2D.new()
+	_weather_fx.sprite_frames = sf
+	_weather_fx.position = Vector2(320, 240)
+	_weather_fx.scale = Vector2(5.0, 4.0)
+	_weather_fx.modulate = Color(0.8, 0.95, 1.0, 0.28)
+	_weather_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	weather_layer.add_child(_weather_fx)
+	_weather_fx.play("play")
+
+
+func _build_hud() -> void:
+	_hud = CanvasLayer.new()
+	_hud.layer = 10
+	add_child(_hud)
+
+	var top_bg := ColorRect.new()
+	top_bg.color = Color(0.043, 0.071, 0.125, 0.92)
+	top_bg.size = Vector2(640, 24)
+	_hud.add_child(top_bg)
+	var top_line := ColorRect.new()
+	top_line.color = Color("#E6B84C")
+	top_line.position = Vector2(0, 23)
+	top_line.size = Vector2(640, 1)
+	_hud.add_child(top_line)
+
+	_top_lbl = _lbl(Vector2(10, 4), Vector2(620, 18), Color("#F1F5F9"), 10)
+	_hud.add_child(_top_lbl)
+
+	_unit_card = _panel(Vector2(8, 356), Vector2(288, 96), Color("#E6B84C"))
+	_hud.add_child(_unit_card)
+
+	_paper_doll = Control.new()
+	_paper_doll.position = Vector2(8, 10)
+	_paper_doll.size = Vector2(48, 76)
+	_paper_doll.draw.connect(_draw_paper_doll)
+	_unit_card.add_child(_paper_doll)
+
+	_unit_card_lbl = _lbl(Vector2(62, 6), Vector2(220, 86), Color("#F1F5F9"), 10)
+	_unit_card.add_child(_unit_card_lbl)
+
+	_preview_card = _panel(Vector2(304, 356), Vector2(328, 96), Color("#4CE0D2"))
+	_hud.add_child(_preview_card)
+	_preview_lbl = _lbl(Vector2(8, 6), Vector2(312, 86), Color("#F1F5F9"), 10)
+	_preview_card.add_child(_preview_lbl)
+
+	_action_box = _panel(Vector2(420, 166), Vector2(212, 180), Color("#E6B84C"))
+	_action_box.visible = false
+	_hud.add_child(_action_box)
+	_action_lbl = _lbl(Vector2(10, 8), Vector2(192, 164), Color("#F1F5F9"), 11)
+	_action_box.add_child(_action_lbl)
+
+	var p_bg := ColorRect.new()
+	p_bg.color = Color("#0B1220")
+	p_bg.position = Vector2(0, 460)
+	p_bg.size = Vector2(640, 20)
+	_hud.add_child(p_bg)
+	_prompt_lbl = _lbl(Vector2(10, 462), Vector2(620, 16), Color("#94A3B8"), 10)
+	_hud.add_child(_prompt_lbl)
+
+	_banner_box = ColorRect.new()
+	_banner_box.color = Color(0.043, 0.071, 0.125, 0.92)
+	_banner_box.position = Vector2(0, 208)
+	_banner_box.size = Vector2(640, 48)
+	_banner_box.visible = false
+	_hud.add_child(_banner_box)
+	_banner_lbl = _lbl(Vector2(0, 12), Vector2(640, 26), Color("#E6B84C"), 16)
+	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_box.add_child(_banner_lbl)
+
+	_dlg_box = _panel(Vector2(8, 344), Vector2(624, 112), Color("#E6B84C"))
+	_dlg_box.visible = false
+	_hud.add_child(_dlg_box)
+	_dlg_portrait = TextureRect.new()
+	_dlg_portrait.position = Vector2(8, 6)
+	_dlg_portrait.size = Vector2(84, 98)
+	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dlg_box.add_child(_dlg_portrait)
+	_dlg_speaker = _lbl(Vector2(102, 8), Vector2(510, 18), Color("#E6B84C"), 12)
+	_dlg_box.add_child(_dlg_speaker)
+	_dlg_text = _lbl(Vector2(102, 30), Vector2(510, 72), Color("#F1F5F9"), 11)
+	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_dlg_box.add_child(_dlg_text)
+
+	_perf_lbl = _lbl(Vector2(452, 28), Vector2(180, 48), Color("#6FFFE9"), 10)
+	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_perf_lbl.visible = false
+	_hud.add_child(_perf_lbl)
+
+	# Crisp 64x64 Top-Right Tactical Minimap (12x12 grid @ 5px/tile)
+	_minimap = Control.new()
+	_minimap.position = Vector2(566, 30)
+	_minimap.size = Vector2(66, 66)
+	_minimap.draw.connect(_draw_minimap)
+	_hud.add_child(_minimap)
+
+	# Full Unit Inspection Card (Toggle with X / C button)
+	_inspect_box = _panel(Vector2(64, 58), Vector2(512, 282), Color("#E6B84C"))
+	_inspect_box.visible = false
+	_hud.add_child(_inspect_box)
+	_inspect_portrait = TextureRect.new()
+	_inspect_portrait.position = Vector2(14, 14)
+	_inspect_portrait.size = Vector2(96, 112)
+	_inspect_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_inspect_box.add_child(_inspect_portrait)
+	_inspect_lbl = _lbl(Vector2(124, 12), Vector2(376, 258), Color("#F1F5F9"), 11)
+	_inspect_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_inspect_box.add_child(_inspect_lbl)
+
+	_end_box = _panel(Vector2(108, 116), Vector2(424, 224), Color("#E6B84C"))
+	_end_box.visible = false
+	_hud.add_child(_end_box)
+	_end_lbl = _lbl(Vector2(16, 16), Vector2(392, 192), Color("#F1F5F9"), 12)
+	_end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_box.add_child(_end_lbl)
+
+
+func _panel(pos: Vector2, sz: Vector2, border_col: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = Color(0.043, 0.071, 0.125, 0.92)
+	r.position = pos
+	r.size = sz
+	for rect in [Rect2(0, 0, sz.x, 1), Rect2(0, sz.y - 1, sz.x, 1), Rect2(0, 0, 1, sz.y), Rect2(sz.x - 1, 0, 1, sz.y)]:
+		var b := ColorRect.new()
+		b.color = border_col
+		b.position = rect.position
+		b.size = rect.size
+		r.add_child(b)
+	return r
+
+
+func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = sz
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", fsize)
+	return l
+
+
+func _start_dialogue(lines: Array, is_outro: bool) -> void:
+	_outro_mode = is_outro
+	_dialogue_lines.clear()
+	for entry in lines:
+		_dialogue_lines.append({
+			"speaker": String(entry.get("s", "COMMS")),
+			"portrait": "res://assets/portraits/%s.png" % String(entry.get("p", "portrait_hadi")),
+			"text": String(entry.get("t", ""))
+		})
+	if _dialogue_lines.is_empty():
+		if is_outro:
+			SceneRouter.goto("hub")
+		else:
+			_finish_dialogue()
+		return
+	_dialogue_idx = 0
+	state = State.DIALOGUE
+	_dlg_box.visible = true
+	_unit_card.visible = false
+	_preview_card.visible = false
+	_show_dialogue_line()
+
+
+func _show_dialogue_line() -> void:
+	var d: Dictionary = _dialogue_lines[_dialogue_idx]
+	_dlg_speaker.text = d["speaker"]
+	_dlg_text.text = d["text"]
+	if ResourceLoader.exists(d["portrait"]):
+		_dlg_portrait.texture = load(d["portrait"])
+	_prompt_lbl.text = "[A / Z] Continue    [START / SPACE] Skip Dialogue"
+
+
+func _process(_delta: float) -> void:
+	if _perf_lbl.visible:
+		var mem_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+		var fps := Engine.get_frames_per_second()
+		var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		_perf_lbl.text = "FPS: %d  DRAWS: %d\nSTATIC MEM: %.1f MB" % [fps, draws, mem_mb]
+
+
+func _input(event: InputEvent) -> void:
+	if state == State.BUSY:
+		return
+
+	if event.is_action_pressed("btn_select"):
+		perf_visible = not perf_visible
+		_perf_lbl.visible = perf_visible
+		if _minimap != null:
+			_minimap.visible = not perf_visible
+		AudioMgr.play_ui("sfx_ui_tab")
+		return
+
+	if inspect_visible:
+		if event.is_action_pressed("btn_x") or event.is_action_pressed("btn_b"):
+			inspect_visible = false
+			_inspect_box.visible = false
+			AudioMgr.play_ui("sfx_ui_cancel")
+		return
+
+	if event.is_action_pressed("btn_x") and (state == State.CURSOR_FREE or state == State.MOVE_PREVIEW or state == State.TARGET_SELECT):
+		var target_u := _unit_at(grid.cursor_tile)
+		if target_u == null:
+			target_u = selected_unit
+		if target_u != null:
+			open_unit_inspection(target_u)
+			AudioMgr.play_ui("sfx_ui_tab")
+		else:
+			AudioMgr.play_ui("sfx_ui_error")
+		return
+
+	match state:
+		State.DIALOGUE:
+			if event.is_action_pressed("btn_a"):
+				AudioMgr.play_ui("sfx_ui_confirm")
+				_dialogue_idx += 1
+				if _dialogue_idx >= _dialogue_lines.size():
+					if _outro_mode:
+						SceneRouter.goto("hub")
+					else:
+						_finish_dialogue()
+				else:
+					_show_dialogue_line()
+			elif event.is_action_pressed("btn_start"):
+				AudioMgr.play_ui("sfx_ui_cancel")
+				if _outro_mode:
+					SceneRouter.goto("hub")
+				else:
+					_finish_dialogue()
+
+		State.CURSOR_FREE:
+			_handle_cursor_free(event)
+		State.MOVE_PREVIEW:
+			_handle_move_preview(event)
+		State.ACTION_MENU:
+			_handle_action_menu(event)
+		State.TARGET_SELECT:
+			_handle_target_select(event)
+		State.PAUSE_MENU:
+			_handle_pause_menu(event)
+		State.MISSION_END:
+			if event.is_action_pressed("btn_a") or event.is_action_pressed("btn_start"):
+				_end_box.visible = false
+				if _last_victory:
+					_start_dialogue(mission_cfg.get("outro", []), true)
+				else:
+					SceneRouter.goto("hub")
+
+
+func _finish_dialogue() -> void:
+	_dlg_box.visible = false
+	_unit_card.visible = true
+	_preview_card.visible = true
+	state = State.CURSOR_FREE
+	_show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+	_refresh_hud()
+
+
+func _handle_pause_menu(event: InputEvent) -> void:
+	var opts := ["END PLAYER PHASE", "QUICK-SUSPEND & EXIT", "RETREAT TO HANGAR HUB", "RESUME BATTLE"]
+	if event.is_action_pressed("move_up"):
+		pause_idx = (pause_idx - 1 + opts.size()) % opts.size()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_render_pause_menu(opts)
+	elif event.is_action_pressed("move_down"):
+		pause_idx = (pause_idx + 1) % opts.size()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_render_pause_menu(opts)
+	elif event.is_action_pressed("btn_b") or event.is_action_pressed("btn_start"):
+		_action_box.visible = false
+		state = State.CURSOR_FREE
+		_refresh_hud()
+	elif event.is_action_pressed("btn_a"):
+		_action_box.visible = false
+		match pause_idx:
+			0:
+				_begin_enemy_phase()
+			1:
+				SaveMgr.save_quick_suspend(build_quick_snapshot())
+				AudioMgr.play_ui("sfx_bnet_unlock")
+				SceneRouter.goto("title")
+			2:
+				AudioMgr.play_ui("sfx_ui_cancel")
+				SceneRouter.goto("hub")
+			3:
+				state = State.CURSOR_FREE
+				_refresh_hud()
+
+
+func _render_pause_menu(opts: Array) -> void:
+	var lines: PackedStringArray = ["TACTICAL COMMAND", ""]
+	for i in range(opts.size()):
+		lines.append(("> " if i == pause_idx else "  ") + String(opts[i]))
+	_action_lbl.text = "\n".join(lines)
+
+
+func _handle_cursor_free(event: InputEvent) -> void:
+	var dir := _read_dpad(event)
+	if dir != Vector2i.ZERO:
+		_move_cursor(dir)
+		return
+	if event.is_action_pressed("btn_l1") or event.is_action_pressed("btn_r1"):
+		_cycle_ready_player(1 if event.is_action_pressed("btn_r1") else -1)
+		return
+	if event.is_action_pressed("btn_y"):
+		threat_visible = not threat_visible
+		_rebuild_threat_overlay()
+		AudioMgr.play_ui("sfx_ui_tab")
+		return
+	if event.is_action_pressed("btn_start"):
+		pause_idx = 0
+		state = State.PAUSE_MENU
+		_action_box.visible = true
+		_render_pause_menu(["END PLAYER PHASE", "QUICK-SUSPEND & EXIT", "RETREAT TO HANGAR HUB", "RESUME BATTLE"])
+		AudioMgr.play_ui("sfx_ui_tab")
+		return
+	if event.is_action_pressed("btn_a"):
+		var u := _unit_at(grid.cursor_tile)
+		if u != null and u.team == MechUnit.Team.PLAYER and u.is_active_combatant() and u.current_ap > 0:
+			selected_unit = u
+			move_origin_pos = u.grid_pos
+			move_origin_ap = u.current_ap
+			grid.highlight_move = grid.compute_reachable(u.grid_pos, u.current_ap, u.leg_class, u.is_part_broken("legs"), _occupied_map(u))
+			state = State.MOVE_PREVIEW
+			AudioMgr.play_ui("sfx_ui_confirm")
+			_refresh_hud()
+		else:
+			AudioMgr.play_ui("sfx_ui_error")
+
+
+func _handle_move_preview(event: InputEvent) -> void:
+	var dir := _read_dpad(event)
+	if dir != Vector2i.ZERO:
+		_move_cursor(dir)
+		return
+	if event.is_action_pressed("btn_b"):
+		grid.highlight_move.clear()
+		grid.highlight_path.clear()
+		selected_unit = null
+		state = State.CURSOR_FREE
+		AudioMgr.play_ui("sfx_ui_cancel")
+		_refresh_hud()
+		return
+	if event.is_action_pressed("btn_a"):
+		if grid.highlight_move.has(grid.cursor_tile):
+			var cost: int = grid.highlight_move[grid.cursor_tile]
+			var dest := grid.cursor_tile
+			var path := grid.compute_path(selected_unit.grid_pos, dest, selected_unit.current_ap, selected_unit.leg_class, selected_unit.is_part_broken("legs"), _occupied_map(selected_unit))
+			grid.highlight_move.clear()
+			grid.highlight_path.clear()
+			AudioMgr.play_ui("sfx_ui_confirm")
+			if not path.is_empty():
+				state = State.BUSY
+				await _animate_unit_walk(selected_unit, path)
+				selected_unit.current_ap -= cost
+			_open_action_menu()
+		else:
+			AudioMgr.play_ui("sfx_ui_error")
+
+
+func _open_action_menu() -> void:
+	action_items.clear()
+	for w in selected_unit.get_available_weapons():
+		var targets := _find_targets_for(selected_unit, w)
+		action_items.append({
+			"kind": "ATTACK", "weapon": w, "targets": targets,
+			"enabled": selected_unit.current_ap >= w.ap_cost and not targets.is_empty(),
+			"label": "%s (%dAP)" % [w.display_name, w.ap_cost]
+		})
+	var pipes := _find_nearby_pipelines(selected_unit)
+	if not pipes.is_empty():
+		action_items.append({
+			"kind": "PIPELINE", "pipes": pipes,
+			"enabled": selected_unit.current_ap >= 3,
+			"label": "BLAST PIPELINE (3AP)"
+		})
+	var capturable := _find_capturable_frames(selected_unit)
+	if not capturable.is_empty():
+		action_items.append({
+			"kind": "CAPTURE", "targets": capturable,
+			"enabled": selected_unit.current_ap >= 4,
+			"label": "FIELD CAPTURE (4AP)"
+		})
+	if selected_unit.repair_charges > 0:
+		action_items.append({
+			"kind": "REPAIR", "enabled": selected_unit.current_ap >= 3,
+			"label": "REPAIR PACK x%d (3AP)" % selected_unit.repair_charges
+		})
+	action_items.append({"kind": "WAIT", "enabled": true, "label": "HOLD / BANK AP"})
+
+	action_idx = 0
+	state = State.ACTION_MENU
+	_action_box.visible = true
+	_refresh_hud()
+
+
+func _handle_action_menu(event: InputEvent) -> void:
+	if event.is_action_pressed("move_up"):
+		action_idx = (action_idx - 1 + action_items.size()) % action_items.size()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh_hud()
+	elif event.is_action_pressed("move_down"):
+		action_idx = (action_idx + 1) % action_items.size()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh_hud()
+	elif event.is_action_pressed("btn_b"):
+		selected_unit.grid_pos = move_origin_pos
+		selected_unit.current_ap = move_origin_ap
+		_sync_unit_transforms()
+		_action_box.visible = false
+		grid.cursor_tile = selected_unit.grid_pos
+		grid.highlight_move = grid.compute_reachable(selected_unit.grid_pos, selected_unit.current_ap, selected_unit.leg_class, selected_unit.is_part_broken("legs"), _occupied_map(selected_unit))
+		state = State.MOVE_PREVIEW
+		AudioMgr.play_ui("sfx_ui_cancel")
+		_refresh_hud()
+	elif event.is_action_pressed("btn_a"):
+		var item: Dictionary = action_items[action_idx]
+		if not bool(item["enabled"]):
+			AudioMgr.play_ui("sfx_ui_error")
+			return
+		match String(item["kind"]):
+			"ATTACK":
+				active_weapon = item["weapon"]
+				valid_targets = item["targets"]
+				target_idx = 0
+				_action_box.visible = false
+				grid.highlight_attack = []
+				for t in valid_targets:
+					grid.highlight_attack.append(t.grid_pos)
+				grid.cursor_tile = valid_targets[0].grid_pos
+				state = State.TARGET_SELECT
+				AudioMgr.play_ui("sfx_ui_confirm")
+				_refresh_hud()
+			"PIPELINE":
+				var pipe_tile: Vector2i = item["pipes"][0]
+				selected_unit.current_ap -= 3
+				_action_box.visible = false
+				detonate_hydrogen_pipeline(pipe_tile)
+				selected_unit = null
+				state = State.CURSOR_FREE
+				_sync_unit_transforms()
+				_check_battle_end()
+				_refresh_hud()
+			"CAPTURE":
+				var cap_target: MechUnit = item["targets"][0]
+				selected_unit.current_ap -= 4
+				cap_target.captured = true
+				frames_captured += 1
+				AudioMgr.play_sfx("sfx_field_capture")
+				VfxMgr.spawn_one_shot(self, "energy_core", cap_target.position + Vector2(0, -16))
+				_action_box.visible = false
+				selected_unit = null
+				state = State.CURSOR_FREE
+				_sync_unit_transforms()
+				_check_battle_end()
+				_refresh_hud()
+			"REPAIR":
+				selected_unit.current_ap -= 3
+				selected_unit.apply_repair_pack()
+				AudioMgr.play_sfx("sfx_repair_nanite")
+				VfxMgr.spawn_one_shot(self, "heal", selected_unit.position + Vector2(0, -14))
+				_action_box.visible = false
+				selected_unit = null
+				state = State.CURSOR_FREE
+				_refresh_hud()
+			"WAIT":
+				_action_box.visible = false
+				selected_unit.has_acted = true
+				selected_unit = null
+				state = State.CURSOR_FREE
+				AudioMgr.play_ui("sfx_ui_confirm")
+				_refresh_hud()
+
+
+func detonate_hydrogen_pipeline(pipe_tile: Vector2i) -> int:
+	# Belait Hydrogen Pipeline 3x3 Thermal Chain Blast (55 Thermal dmg + strips Hex Shields!)
+	var blast_tiles := grid.detonate_pipeline(pipe_tile)
+	if blast_tiles.is_empty():
+		return 0
+	AudioMgr.play_sfx("sfx_mech_explode")
+	VfxMgr.spawn_one_shot(self, "big_explosion", grid.grid_to_world(pipe_tile), Vector2(1.5, 1.5))
+	var hits := 0
+	for u in units:
+		if u.is_alive() and (u.grid_pos in blast_tiles):
+			hits += 1
+			if u.hex_shield_hp > 0:
+				u.hex_shield_hp = maxi(0, u.hex_shield_hp - 55)
+			else:
+				u.parts["body"]["hp"] = maxi(0, int(u.parts["body"]["hp"]) - 55)
+				if int(u.parts["body"]["hp"]) <= 0:
+					u.destroyed = true
+	return hits
+
+
+func _handle_target_select(event: InputEvent) -> void:
+	if event.is_action_pressed("move_left") or event.is_action_pressed("move_up") or event.is_action_pressed("btn_l1"):
+		target_idx = (target_idx - 1 + valid_targets.size()) % valid_targets.size()
+		grid.cursor_tile = valid_targets[target_idx].grid_pos
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh_hud()
+	elif event.is_action_pressed("move_right") or event.is_action_pressed("move_down") or event.is_action_pressed("btn_r1"):
+		target_idx = (target_idx + 1) % valid_targets.size()
+		grid.cursor_tile = valid_targets[target_idx].grid_pos
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh_hud()
+	elif event.is_action_pressed("btn_b"):
+		grid.highlight_attack.clear()
+		grid.cursor_tile = selected_unit.grid_pos
+		state = State.ACTION_MENU
+		_action_box.visible = true
+		AudioMgr.play_ui("sfx_ui_cancel")
+		_refresh_hud()
+	elif event.is_action_pressed("btn_a"):
+		var target := valid_targets[target_idx]
+		grid.highlight_attack.clear()
+		_execute_combat(selected_unit, target, active_weapon)
+
+
+func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData) -> void:
+	state = State.BUSY
+	attacker.current_ap = maxi(0, attacker.current_ap - weapon.ap_cost)
+	attacker.facing = _cardinal_dir(defender.grid_pos - attacker.grid_pos)
+	defender.facing = _cardinal_dir(attacker.grid_pos - defender.grid_pos)
+	_sync_unit_transforms()
+
+	var atk_res := CombatCalculator.resolve_attack(attacker, defender, weapon, grid, _rng)
+	if defender.team == MechUnit.Team.PLAYER:
+		total_player_dmg_taken += int(atk_res["total_damage"])
+
+	var dist := CombatCalculator.manhattan(attacker.grid_pos, defender.grid_pos)
+	var counter_wpn := defender.get_best_counter_weapon(dist)
+	var counter_ap := CombatCalculator.get_counter_ap_cost(dist, defender.emp_jam_turns > 0)
+	var counter_res: Dictionary = {}
+	if defender.is_active_combatant() and counter_wpn != null and defender.current_ap >= counter_ap:
+		defender.current_ap -= counter_ap
+		counter_res = CombatCalculator.resolve_attack(defender, attacker, counter_wpn, grid, _rng)
+		if attacker.team == MechUnit.Team.PLAYER:
+			total_player_dmg_taken += int(counter_res["total_damage"])
+
+	await cutaway.play_exchange(attacker, defender, weapon, atk_res, counter_wpn, counter_res, counter_ap)
+
+	_sync_unit_transforms()
+	_rebuild_threat_overlay()
+	if _check_battle_end():
+		return
+
+	if is_player_phase:
+		selected_unit = null
+		state = State.CURSOR_FREE
+		_refresh_hud()
+
+
+func _begin_enemy_phase() -> void:
+	is_player_phase = false
+	state = State.BUSY
+	selected_unit = null
+	grid.highlight_move.clear()
+	grid.highlight_attack.clear()
+
+	for u in units:
+		if u.team == MechUnit.Team.ENEMY and u.is_active_combatant():
+			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos))
+
+	await _show_phase_banner("ENEMY PHASE — HOSTILES MOVING", Color("#E63946"))
+
+	var players := _team_units(MechUnit.Team.PLAYER)
+	var enemies := _team_units(MechUnit.Team.ENEMY)
+	for enemy in enemies:
+		if not enemy.is_active_combatant():
+			continue
+		var plan := TacticalAI.choose_action(enemy, enemies, players, grid, _occupied_map(enemy))
+		var dest: Vector2i = plan["move_to"]
+		if dest != enemy.grid_pos:
+			var reach := grid.compute_reachable(enemy.grid_pos, enemy.current_ap, enemy.leg_class, enemy.is_part_broken("legs"), _occupied_map(enemy))
+			var cost := int(reach.get(dest, 0))
+			var e_path := grid.compute_path(enemy.grid_pos, dest, enemy.current_ap, enemy.leg_class, enemy.is_part_broken("legs"), _occupied_map(enemy))
+			if not e_path.is_empty():
+				await _animate_unit_walk(enemy, e_path)
+			else:
+				enemy.grid_pos = dest
+				_sync_unit_transforms()
+			enemy.current_ap = maxi(0, enemy.current_ap - cost)
+			grid.cursor_tile = dest
+			_camera.position = grid.grid_to_world(dest)
+			await get_tree().create_timer(0.14).timeout
+
+		var tgt: MechUnit = plan["target"]
+		var wpn: WeaponData = plan["weapon"]
+		if tgt != null and wpn != null and tgt.is_active_combatant():
+			await _execute_combat(enemy, tgt, wpn)
+			if state == State.MISSION_END:
+				return
+
+	turn_number += 1
+	is_player_phase = true
+	for u in units:
+		if u.team == MechUnit.Team.PLAYER and u.is_active_combatant():
+			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos))
+	await _show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+	state = State.CURSOR_FREE
+	_cycle_ready_player(1)
+	_refresh_hud()
+
+
+func _show_phase_banner(txt: String, col: Color) -> void:
+	_banner_box.visible = true
+	_banner_lbl.text = txt
+	_banner_lbl.add_theme_color_override("font_color", col)
+	AudioMgr.play_ui("sfx_ui_phase_banner")
+	await get_tree().create_timer(0.75).timeout
+	_banner_box.visible = false
+
+
+func _check_battle_end() -> bool:
+	var active_players := 0
+	var active_enemies := 0
+	var unmanned_enemies := 0
+	for u in units:
+		if u.team == MechUnit.Team.PLAYER and u.is_active_combatant():
+			active_players += 1
+		elif u.team == MechUnit.Team.ENEMY:
+			if u.is_active_combatant():
+				active_enemies += 1
+			elif u.is_alive() and u.pilot_ejected:
+				unmanned_enemies += 1
+
+	if active_enemies == 0:
+		frames_captured += unmanned_enemies
+		var rank := "S" if (turn_number <= 6 and total_player_dmg_taken < 140) else ("A" if turn_number <= 9 else "B")
+		GameState.complete_mission(String(mission_cfg["id"]), rank, frames_captured)
+		_last_victory = true
+		_end_box.visible = true
+		_end_lbl.text = "MISSION CLEAR — %s\n\nWAWASAN READINESS RANK:  [ %s ]\nTURNS: %d  |  DAMAGE TAKEN: %d\nINTACT FRAMES SALVAGED: %d\nTOTAL CREDITS: %d BND-C\n\n[A / START] Continue to Debrief" % [
+			String(mission_cfg["title"]), rank, turn_number, total_player_dmg_taken, frames_captured, GameState.credits
+		]
+		state = State.MISSION_END
+		AudioMgr.play_ui("sfx_field_capture")
+		EventBus.battle_ended.emit(true, rank)
+		return true
+
+	if active_players == 0:
+		_last_victory = false
+		_end_box.visible = true
+		_end_lbl.text = "SIGNAL LOST — SQUAD INCAPACITATED\n\nAll Keris Frames offline.\n\n[A / START] Return to Hangar Hub"
+		state = State.MISSION_END
+		AudioMgr.play_ui("sfx_ui_error")
+		EventBus.battle_ended.emit(false, "F")
+		return true
+
+	return false
+
+
+func _refresh_hud() -> void:
+	var enemies_left := 0
+	for u in units:
+		if u.team == MechUnit.Team.ENEMY and u.is_active_combatant():
+			enemies_left += 1
+	_top_lbl.text = "%s  |  T%02d  |  %s  |  HOSTILES:%d  SALVAGE:%d" % [
+		String(mission_cfg["title"]), turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
+	]
+
+	var focus := _unit_at(grid.cursor_tile)
+	if focus == null:
+		focus = selected_unit
+	if focus != null:
+		var status_str := " [EJECTED!]" if focus.pilot_ejected else (" [EMP JAM]" if focus.emp_jam_turns > 0 else "")
+		var hex_str := " HEX:%d" % focus.hex_shield_hp if focus.hex_shield_hp > 0 else ""
+		_unit_card_lbl.text = "%s (%s)%s\nAP: %d/%d  %s%s\nBDY:%d/%d  LG:%d/%d\nLA:%d/%d   RA:%d/%d" % [
+			focus.callsign, focus.pilot_name, status_str,
+			focus.current_ap, focus.max_ap, focus.leg_class, hex_str,
+			focus.parts["body"]["hp"], focus.parts["body"]["max_hp"],
+			focus.parts["legs"]["hp"], focus.parts["legs"]["max_hp"],
+			focus.parts["l_arm"]["hp"], focus.parts["l_arm"]["max_hp"],
+			focus.parts["r_arm"]["hp"], focus.parts["r_arm"]["max_hp"]
+		]
+	else:
+		var cov := grid.get_cover_bonuses(grid.cursor_tile)
+		_unit_card_lbl.text = "TILE (%d, %d)  ELEV: %d\n%s\nCOVER DEF: +%d%%  EVA: %+d%%\nSelect a Squad Mech [A]" % [
+			grid.cursor_tile.x, grid.cursor_tile.y, grid.get_elevation(grid.cursor_tile),
+			grid.get_terrain_name(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"])
+		]
+	_paper_doll.queue_redraw()
+
+	if state == State.TARGET_SELECT and not valid_targets.is_empty():
+		var tgt := valid_targets[target_idx]
+		var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
+		var ctr_txt := "YES (%d AP)" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "NO COUNTER!"
+		_preview_lbl.text = "TARGET: %s  [L1/R1 Switch]\nWPN: %s (%d AP)   HIT: %d%%\nEST DMG: %dx%d   ELEV:%+d%% FLANK:+%d%%\nCOUNTER: %s   SHIELD: %d%%" % [
+			tgt.callsign, active_weapon.display_name, active_weapon.ap_cost, int(prev["hit_pct"]),
+			int(prev["est_per_hit"]), int(prev["hits"]), int(prev["elev_mod"]), int(prev["flank_mod"]),
+			ctr_txt, int(prev["shield_chance"])
+		]
+	elif state == State.ACTION_MENU:
+		var lines: PackedStringArray = ["ACTIONS — %s (AP:%d)" % [selected_unit.callsign, selected_unit.current_ap], ""]
+		for i in range(action_items.size()):
+			var prefix := "> " if i == action_idx else "  "
+			var dis := "" if bool(action_items[i]["enabled"]) else " [X]"
+			lines.append(prefix + String(action_items[i]["label"]) + dis)
+		_action_lbl.text = "\n".join(lines)
+		_preview_lbl.text = "Choose action or press [B] to undo move.\nBank 3 AP for close counters (1-2 tiles),\n2 AP for mid (3-4), 1 AP for long (5+)."
+	elif state == State.MOVE_PREVIEW and selected_unit != null:
+		if grid.highlight_move.has(grid.cursor_tile):
+			var m_cost: int = int(grid.highlight_move[grid.cursor_tile])
+			var rem_ap: int = selected_unit.current_ap - m_cost
+			var cov := grid.get_cover_bonuses(grid.cursor_tile)
+			var ctr_note := "Close(3AP) OK" if rem_ap >= 3 else ("Mid(2AP) Only" if rem_ap >= 2 else ("Long(1AP) Only" if rem_ap >= 1 else "NO COUNTER AP!"))
+			_preview_lbl.text = "MOVE %s -> (%d,%d)  COST: -%d AP\nREMAINING AP: %d   [ %s ]\n%s (ELEV %d)\nCOVER DEF:+%d%%  EVA:%+d%%" % [
+				selected_unit.callsign, grid.cursor_tile.x, grid.cursor_tile.y, m_cost,
+				rem_ap, ctr_note, grid.get_terrain_name(grid.cursor_tile),
+				grid.get_elevation(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"])
+			]
+		else:
+			_preview_lbl.text = "OUT OF MOVE RANGE (%s AP:%d)\nMove cursor onto a cyan tile and press [A],\nor press [B] to cancel." % [
+				selected_unit.callsign, selected_unit.current_ap
+			]
+	else:
+		_preview_lbl.text = "%s (%s)\nObjective: Defeat or Field Capture all hostiles.\n[Start] End Phase / Quick-Suspend Save.\n[Select] Live H700 RAM/FPS Telemetry." % [
+			String(mission_cfg["title"]), String(mission_cfg["district"])
+		]
+
+	_prompt_lbl.text = "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
+	if _minimap != null:
+		_minimap.queue_redraw()
+
+
+func open_unit_inspection(u: MechUnit) -> void:
+	inspect_visible = true
+	_inspect_box.visible = true
+	if ResourceLoader.exists(u.portrait_path):
+		_inspect_portrait.texture = load(u.portrait_path)
+	var coat_row: Dictionary = CombatCalculator.COATING_MATRIX.get(u.coating, CombatCalculator.COATING_MATRIX["COMPOSITE"])
+	var sk_names: PackedStringArray = []
+	for s in u.skills:
+		sk_names.append("%s (%d%%)" % [s.display_name, int(s.trigger_rate * 100)])
+	var rw := "%s (Pow %dx%d, Rng %d-%d, %dAP)" % [u.r_weapon.display_name, u.r_weapon.power_per_hit, u.r_weapon.hits, u.r_weapon.min_range, u.r_weapon.max_range, u.r_weapon.ap_cost] if u.r_weapon != null else "NONE"
+	var lw := "%s (Pow %dx%d, Rng %d-%d, %dAP)" % [u.l_weapon.display_name, u.l_weapon.power_per_hit, u.l_weapon.hits, u.l_weapon.min_range, u.l_weapon.max_range, u.l_weapon.ap_cost] if u.l_weapon != null else "NONE"
+	_inspect_lbl.text = "%s // %s (%s)\nFRAME: %s  |  LEGS: %s  |  EVADE: %d%%\nWEIGHT/OUTPUT: %d / %d%s\n\nCOATING (%s):\n  IMP:%.2fx  PRC:%.2fx  THM:%.2fx  EMP:%.2fx\n\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s   HEX SHIELD: %d/%d\n\nCORE BATTLE SKILLS:\n  %s\n\n[X / B] Close Inspection" % [
+		u.callsign, u.pilot_name, "ALLY" if u.team == MechUnit.Team.PLAYER else "HOSTILE",
+		u.mech_name, u.leg_class, u.base_evade, u.total_weight, u.total_output,
+		" [LIGHT +5%EVA +1AP]" if u.is_lightweight() else "",
+		u.coating, float(coat_row[0]), float(coat_row[1]), float(coat_row[2]), float(coat_row[3]),
+		rw, lw, "ACTIVE" if u.has_active_shield() else "OFF", u.hex_shield_hp, u.hex_shield_max,
+		", ".join(sk_names) if not sk_names.is_empty() else "None"
+	]
+
+
+func _draw_minimap() -> void:
+	_minimap.draw_rect(Rect2(0, 0, 66, 66), Color(0.043, 0.071, 0.125, 0.88))
+	_minimap.draw_rect(Rect2(0, 0, 66, 66), Color("#4CE0D2"), false, 1.0)
+	for y in range(TacticalGrid.GRID_H):
+		for x in range(TacticalGrid.GRID_W):
+			var k := int(grid.tiles[y][x]["kind"])
+			var tc := Color("#16304A")
+			match k:
+				TacticalGrid.TileKind.STILT: tc = Color("#6B4C35")
+				TacticalGrid.TileKind.BRIDGE, TacticalGrid.TileKind.STEEL: tc = Color("#475970")
+				TacticalGrid.TileKind.ROOFTOP, TacticalGrid.TileKind.CANOPY: tc = Color("#3767A3")
+				TacticalGrid.TileKind.RELAY: tc = Color("#4CE0D2")
+				TacticalGrid.TileKind.PILLAR: tc = Color("#E6B84C")
+				TacticalGrid.TileKind.PIPELINE: tc = Color("#FF6B35")
+				TacticalGrid.TileKind.MANGROVE, TacticalGrid.TileKind.BIODOME: tc = Color("#2D6A4F")
+			_minimap.draw_rect(Rect2(3 + x * 5, 3 + y * 5, 4, 4), tc)
+	for u in units:
+		if not u.is_alive():
+			continue
+		var uc := Color("#6FFFE9") if u.team == MechUnit.Team.PLAYER else (Color("#E6B84C") if u.pilot_ejected else Color("#FF4D5A"))
+		_minimap.draw_rect(Rect2(3 + u.grid_pos.x * 5, 3 + u.grid_pos.y * 5, 4, 4), uc)
+	_minimap.draw_rect(Rect2(2 + grid.cursor_tile.x * 5, 2 + grid.cursor_tile.y * 5, 6, 6), Color("#FFFFFF"), false, 1.0)
+
+
+func _draw_paper_doll() -> void:
+	var u := _unit_at(grid.cursor_tile)
+	if u == null:
+		u = selected_unit
+	if u == null:
+		return
+	var col_for := func(part: String) -> Color:
+		var hp: int = u.parts[part]["hp"]
+		var mhp: int = u.parts[part]["max_hp"]
+		if hp <= 0: return Color("#450A0A")
+		var r := float(hp) / maxf(1.0, float(mhp))
+		if r > 0.60: return Color("#4CE0D2")
+		if r > 0.25: return Color("#F4A261")
+		return Color("#E63946")
+	_paper_doll.draw_rect(Rect2(16, 4, 16, 10), col_for.call("body"))
+	_paper_doll.draw_rect(Rect2(14, 15, 20, 22), col_for.call("body"))
+	_paper_doll.draw_rect(Rect2(4, 16, 8, 22), col_for.call("l_arm"))
+	_paper_doll.draw_rect(Rect2(36, 16, 8, 22), col_for.call("r_arm"))
+	_paper_doll.draw_rect(Rect2(14, 39, 8, 26), col_for.call("legs"))
+	_paper_doll.draw_rect(Rect2(26, 39, 8, 26), col_for.call("legs"))
+
+
+func _move_cursor(dir: Vector2i) -> void:
+	var nxt := grid.cursor_tile + dir
+	if grid.in_bounds(nxt):
+		grid.cursor_tile = nxt
+		_camera.position = grid.grid_to_world(nxt)
+		if state == State.MOVE_PREVIEW and selected_unit != null:
+			if grid.highlight_move.has(nxt):
+				var p := grid.compute_path(selected_unit.grid_pos, nxt, selected_unit.current_ap, selected_unit.leg_class, selected_unit.is_part_broken("legs"), _occupied_map(selected_unit))
+				p.push_front(selected_unit.grid_pos)
+				grid.highlight_path = p
+			else:
+				grid.highlight_path.clear()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh_hud()
+
+
+func _animate_unit_walk(unit: MechUnit, path: Array[Vector2i]) -> void:
+	for step_tile in path:
+		unit.facing = _cardinal_dir(step_tile - unit.grid_pos)
+		unit.refresh_modular_sprites()
+		var target_pos := grid.grid_to_world(step_tile)
+		unit.z_index = (step_tile.x + step_tile.y) * 10 + 5
+		_camera.position = target_pos
+
+		var k := int(grid.get_cell(step_tile)["kind"])
+		if unit.leg_class == "HOVER":
+			AudioMgr.play_sfx("sfx_mech_hover", 0.06)
+		elif k == TacticalGrid.TileKind.WATER or k == TacticalGrid.TileKind.MANGROVE:
+			AudioMgr.play_sfx("sfx_mech_step_water", 0.06)
+		else:
+			AudioMgr.play_sfx("sfx_mech_step_wood", 0.06)
+
+		var mid_pos := (unit.position + target_pos) * 0.5 + Vector2(0, 0 if unit.leg_class == "HOVER" else -6)
+		var tw := create_tween()
+		tw.tween_property(unit, "position", mid_pos.round(), 0.055)
+		tw.tween_property(unit, "position", target_pos.round(), 0.055)
+		await tw.finished
+		unit.grid_pos = step_tile
+	_sync_unit_transforms()
+
+
+func _cycle_ready_player(step: int) -> void:
+	var ready := _team_units(MechUnit.Team.PLAYER).filter(func(u: MechUnit) -> bool: return u.is_active_combatant() and u.current_ap > 0)
+	if ready.is_empty():
+		return
+	var idx := 0
+	for i in range(ready.size()):
+		if ready[i].grid_pos == grid.cursor_tile:
+			idx = (i + step + ready.size()) % ready.size()
+			break
+	grid.cursor_tile = ready[idx].grid_pos
+	_camera.position = grid.grid_to_world(grid.cursor_tile)
+	AudioMgr.play_ui("sfx_ui_tab")
+	_refresh_hud()
+
+
+func _rebuild_threat_overlay() -> void:
+	grid.highlight_threat.clear()
+	if not threat_visible:
+		return
+	var seen: Dictionary = {}
+	for e in _team_units(MechUnit.Team.ENEMY):
+		if not e.is_active_combatant():
+			continue
+		var reach := grid.compute_reachable(e.grid_pos, e.current_ap, e.leg_class, e.is_part_broken("legs"), _occupied_map(e))
+		for t in reach.keys():
+			seen[t] = true
+	for t in seen.keys():
+		grid.highlight_threat.append(t)
+
+
+func _read_dpad(event: InputEvent) -> Vector2i:
+	if event.is_action_pressed("move_up"): return Vector2i(0, -1)
+	if event.is_action_pressed("move_down"): return Vector2i(0, 1)
+	if event.is_action_pressed("move_left"): return Vector2i(-1, 0)
+	if event.is_action_pressed("move_right"): return Vector2i(1, 0)
+	return Vector2i.ZERO
+
+
+func _cardinal_dir(delta: Vector2i) -> Vector2i:
+	if absi(delta.x) >= absi(delta.y):
+		return Vector2i.RIGHT if delta.x >= 0 else Vector2i.LEFT
+	return Vector2i.DOWN if delta.y >= 0 else Vector2i.UP
+
+
+func _unit_at(pos: Vector2i) -> MechUnit:
+	for u in units:
+		if u.is_alive() and u.grid_pos == pos:
+			return u
+	return null
+
+
+func _occupied_map(exclude: MechUnit) -> Dictionary:
+	var occ: Dictionary = {}
+	for u in units:
+		if u != exclude and u.is_alive():
+			occ[u.grid_pos] = true
+	return occ
+
+
+func _team_units(t: MechUnit.Team) -> Array[MechUnit]:
+	var out: Array[MechUnit] = []
+	for u in units:
+		if u.team == t:
+			out.append(u)
+	return out
+
+
+func _find_targets_for(attacker: MechUnit, weapon: WeaponData) -> Array[MechUnit]:
+	var out: Array[MechUnit] = []
+	for u in units:
+		if u.team != attacker.team and u.is_active_combatant():
+			var d := CombatCalculator.manhattan(attacker.grid_pos, u.grid_pos)
+			if d >= weapon.min_range and d <= weapon.max_range:
+				out.append(u)
+	return out
+
+
+func _find_capturable_frames(actor: MechUnit) -> Array[MechUnit]:
+	var out: Array[MechUnit] = []
+	for u in units:
+		if u.team != actor.team and u.is_alive() and u.pilot_ejected:
+			if CombatCalculator.manhattan(actor.grid_pos, u.grid_pos) <= actor.salvage_range:
+				out.append(u)
+	return out
+
+
+func _find_nearby_pipelines(actor: MechUnit) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			if absi(dx) + absi(dy) <= 3:
+				var c := actor.grid_pos + Vector2i(dx, dy)
+				if grid.is_pipeline(c):
+					out.append(c)
+	return out

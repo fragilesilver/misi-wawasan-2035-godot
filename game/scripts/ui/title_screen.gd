@@ -1,0 +1,206 @@
+class_name TitleScreen
+extends Control
+## 640x480 Gamepad-Native Title Screen for Misi Wawasan 2035.
+
+var _items: Array[Dictionary] = []
+var _idx: int = 0
+var _menu_lbl: Label
+var _status_lbl: Label
+var _load_mode: bool = false
+var _slot_idx: int = 1
+
+
+func _ready() -> void:
+	size = Vector2(640, 480)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	AudioMgr.play_bgm("bgm_title")
+	_build_ui()
+	_rebuild_menu()
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("#0B1220")
+	bg.size = Vector2(640, 480)
+	add_child(bg)
+
+	# Equatorial Bandar & Kampong Ayer skyline backdrop
+	var sky := TextureRect.new()
+	sky.texture = load("res://assets/backdrops/kampong_ayer_sky.png")
+	sky.size = Vector2(640, 388)
+	sky.position = Vector2(0, 46)
+	sky.modulate = Color(0.85, 0.9, 1.0, 0.85)
+	add_child(sky)
+
+	var mid := TextureRect.new()
+	mid.texture = load("res://assets/backdrops/kampong_ayer_mid.png")
+	mid.size = Vector2(640, 388)
+	mid.position = Vector2(0, 46)
+	add_child(mid)
+
+	# Title Crest Panel
+	var header := ColorRect.new()
+	header.color = Color(0.043, 0.071, 0.125, 0.88)
+	header.position = Vector2(48, 36)
+	header.size = Vector2(544, 108)
+	add_child(header)
+	_border(header, Color("#E6B84C"))
+
+	var title := Label.new()
+	title.text = "MISI WAWASAN 2035"
+	title.position = Vector2(0, 16)
+	title.size = Vector2(544, 38)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", Color("#E6B84C"))
+	title.add_theme_font_size_override("font_size", 28)
+	header.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "TACTICAL MECH RPG  //  BRUNEI DARUSSALAM 2035"
+	sub.position = Vector2(0, 58)
+	sub.size = Vector2(544, 22)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", Color("#4CE0D2"))
+	sub.add_theme_font_size_override("font_size", 12)
+	header.add_child(sub)
+
+	var tag := Label.new()
+	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 EDITION"
+	tag.position = Vector2(0, 82)
+	tag.size = Vector2(544, 18)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_color_override("font_color", Color("#94A3B8"))
+	tag.add_theme_font_size_override("font_size", 10)
+	header.add_child(tag)
+
+	# Menu Card
+	var card := ColorRect.new()
+	card.color = Color(0.043, 0.071, 0.125, 0.92)
+	card.position = Vector2(140, 210)
+	card.size = Vector2(360, 206)
+	add_child(card)
+	_border(card, Color("#4CE0D2"))
+
+	_menu_lbl = Label.new()
+	_menu_lbl.position = Vector2(18, 16)
+	_menu_lbl.size = Vector2(324, 174)
+	_menu_lbl.add_theme_color_override("font_color", Color("#F1F5F9"))
+	_menu_lbl.add_theme_font_size_override("font_size", 12)
+	card.add_child(_menu_lbl)
+
+	# Footer bar
+	var foot := ColorRect.new()
+	foot.color = Color("#0B1220")
+	foot.position = Vector2(0, 456)
+	foot.size = Vector2(640, 24)
+	add_child(foot)
+	_status_lbl = Label.new()
+	_status_lbl.position = Vector2(12, 460)
+	_status_lbl.size = Vector2(616, 18)
+	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_lbl.add_theme_color_override("font_color", Color("#94A3B8"))
+	_status_lbl.add_theme_font_size_override("font_size", 10)
+	add_child(_status_lbl)
+
+
+func _border(r: ColorRect, col: Color) -> void:
+	for rect in [
+		Rect2(0, 0, r.size.x, 1), Rect2(0, r.size.y - 1, r.size.x, 1),
+		Rect2(0, 0, 1, r.size.y), Rect2(r.size.x - 1, 0, 1, r.size.y)
+	]:
+		var b := ColorRect.new()
+		b.color = col
+		b.position = rect.position
+		b.size = rect.size
+		r.add_child(b)
+
+
+func _rebuild_menu() -> void:
+	_items.clear()
+	if SaveMgr.has_quick_suspend():
+		_items.append({"id": "QUICK", "label": "RESUME QUICK-SUSPEND BATTLE"})
+	_items.append({"id": "NEW", "label": "NEW CAMPAIGN (ACT I: FIRST SIGNAL)"})
+	_items.append({"id": "LOAD", "label": "LOAD CAMPAIGN SAVE (10 SLOTS)"})
+	_items.append({"id": "SIM", "label": "QUICK SKIRMISH (CYBER-KAMPONG AYER)"})
+	_items.append({"id": "QUIT", "label": "EXIT TO PORTMASTER / DESKTOP"})
+	_idx = clampi(_idx, 0, _items.size() - 1)
+	_refresh()
+
+
+func _refresh() -> void:
+	if _load_mode:
+		var lines: PackedStringArray = ["SELECT SAVE SLOT TO LOAD:", ""]
+		for s in range(1, SaveMgr.MAX_SLOTS + 1):
+			var pre := "> " if s == _slot_idx else "  "
+			lines.append(pre + SaveMgr.get_slot_summary(s))
+		_menu_lbl.text = "\n".join(lines)
+		_status_lbl.text = "[D-Pad] Choose Slot    [A / Z] Load    [B / X] Back"
+		return
+
+	var lines: PackedStringArray = ["SELECT OPERATION MODE:", ""]
+	for i in range(_items.size()):
+		var pre := ">> " if i == _idx else "   "
+		lines.append(pre + String(_items[i]["label"]))
+	_menu_lbl.text = "\n".join(lines)
+	_status_lbl.text = "[D-Pad / Arrows] Navigate    [A / Z / Enter] Confirm"
+
+
+func _input(event: InputEvent) -> void:
+	if _load_mode:
+		if event.is_action_pressed("move_up"):
+			_slot_idx = SaveMgr.MAX_SLOTS if _slot_idx <= 1 else _slot_idx - 1
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("move_down"):
+			_slot_idx = 1 if _slot_idx >= SaveMgr.MAX_SLOTS else _slot_idx + 1
+			AudioMgr.play_ui("sfx_ui_cursor")
+			_refresh()
+		elif event.is_action_pressed("btn_b"):
+			_load_mode = false
+			AudioMgr.play_ui("sfx_ui_cancel")
+			_refresh()
+		elif event.is_action_pressed("btn_a"):
+			if SaveMgr.load_slot(_slot_idx):
+				AudioMgr.play_ui("sfx_ui_confirm")
+				SceneRouter.goto("hub")
+			else:
+				AudioMgr.play_ui("sfx_ui_error")
+		return
+
+	if event.is_action_pressed("move_up"):
+		_idx = (_idx - 1 + _items.size()) % _items.size()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh()
+	elif event.is_action_pressed("move_down"):
+		_idx = (_idx + 1) % _items.size()
+		AudioMgr.play_ui("sfx_ui_cursor")
+		_refresh()
+	elif event.is_action_pressed("btn_a"):
+		var action_id := String(_items[_idx]["id"])
+		match action_id:
+			"QUICK":
+				var snap := SaveMgr.load_quick_suspend()
+				if not snap.is_empty():
+					GameState.pending_quick_state = snap
+					GameState.active_mission_id = String(snap.get("mission_id", "M2"))
+					AudioMgr.play_ui("sfx_ui_confirm")
+					SceneRouter.goto("battle")
+				else:
+					AudioMgr.play_ui("sfx_ui_error")
+			"NEW":
+				GameState.reset_new_campaign(false)
+				AudioMgr.play_ui("sfx_ui_confirm")
+				SceneRouter.goto("hub")
+			"LOAD":
+				_load_mode = true
+				_slot_idx = 1
+				AudioMgr.play_ui("sfx_ui_confirm")
+				_refresh()
+			"SIM":
+				GameState.reset_new_campaign(false)
+				GameState.active_mission_id = "M2"
+				GameState.is_side_or_sim = true
+				AudioMgr.play_ui("sfx_ui_confirm")
+				SceneRouter.goto("battle")
+			"QUIT":
+				get_tree().quit(0)
