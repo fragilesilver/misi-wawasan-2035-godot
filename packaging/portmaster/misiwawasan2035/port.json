@@ -10,12 +10,12 @@
     "title": "Misi Wawasan 2035",
     "porter": "Misi Wawasan Studio",
     "desc": "Original tactical mech RPG set in eco-futuristic Brunei Darussalam (2035). Modular 4-part Keris Frames, AP/Counter economy, Battle Skill Chains, B-NET 2035 terminal, and a dual-route campaign built natively for 640x480 / 1GB RAM Allwinner H700 handhelds.",
-    "inst": "Copy 'Misi Wawasan 2035.sh' and 'misiwawasan2035/' into your PortMaster ports/ directory (requires PortMaster Godot 4.4 & Weston runtimes).",
+    "inst": "Extract 'Misi Wawasan 2035.sh' and 'misiwawasan2035/' into your PortMaster ports/ directory. PortMaster will automatically fetch weston_pkg_0.2.squashfs and godot_4.4.squashfs on first launch (requires Wi-Fi once, or manual install via PortMaster Runtime Manager).",
     "genres": ["strategy", "rpg"],
     "image": null,
     "rtr": true,
     "exp": false,
-    "runtime": ["weston_pkg_0.2.squashfs", "godot_4.4.1.squashfs"],
+    "runtime": ["weston_pkg_0.2.squashfs", "godot_4.4.squashfs"],
     "reqs": ["!lowres"],
     "arch": ["aarch64"]
   }

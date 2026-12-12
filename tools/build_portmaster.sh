@@ -17,6 +17,7 @@ mkdir -p "$STAGE/misiwawasan2035"
 cp "$PKG_SRC/Misi Wawasan 2035.sh" "$STAGE/"
 chmod +x "$STAGE/Misi Wawasan 2035.sh"
 cp "$PKG_SRC/misiwawasan2035/port.json" "$STAGE/misiwawasan2035/"
+cp "$PKG_SRC/misiwawasan2035/misiwawasan2035.gptk" "$STAGE/misiwawasan2035/"
 
 echo "[1/3] Exporting self-contained game.pck via Godot 4.4..."
 "$GODOT_BIN" --headless --path "$GAME_DIR" \

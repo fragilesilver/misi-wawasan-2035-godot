@@ -1,9 +1,7 @@
 #!/bin/bash
-# PortMaster Launch Script — Misi Wawasan 2035 (Allwinner H700 / muOS / ARM64 Linux)
-# Native 640x480 · Godot 4.4 Compatibility GLES3 · Gamepad-Native (No Mouse/Touch)
 
+# PortMaster preamble — Misi Wawasan 2035 (Allwinner H700 / muOS / ARM64 Linux)
 XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
-
 if [ -d "/opt/system/Tools/PortMaster/" ]; then
   controlfolder="/opt/system/Tools/PortMaster"
 elif [ -d "/opt/tools/PortMaster/" ]; then
@@ -13,52 +11,74 @@ elif [ -d "$XDG_DATA_HOME/PortMaster/" ]; then
 else
   controlfolder="/roms/ports/PortMaster"
 fi
-
 source "$controlfolder/control.txt"
 [ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && source "${controlfolder}/mod_${CFW_NAME}.txt"
 get_controls
 
 GAMEDIR="/$directory/ports/misiwawasan2035"
-CONFDIR="$GAMEDIR/conf"
-mkdir -p "$CONFDIR/godot/app_userdata/Misi Wawasan 2035/saves"
+godot_runtime="godot_4.4"
+godot_executable="godot44.$DEVICE_ARCH"
+pck_filename="game.pck"
+gptk_filename="misiwawasan2035.gptk"
 
-cd "$GAMEDIR"
+# Logging
 > "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
 
-export XDG_DATA_HOME="$CONFDIR"
-export XDG_CONFIG_HOME="$CONFDIR"
-export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
+# Portable save directory
+CONFDIR="$GAMEDIR/conf/"
+$ESUDO mkdir -p "${CONFDIR}"
 
-# Mount PortMaster Godot 4.4 + Weston runtime SquashFS if present
+# Mount Weston runtime (auto-fetches via harbourmaster if missing)
 weston_dir=/tmp/weston
-godot_dir=/tmp/godot44
-mkdir -p "$weston_dir" "$godot_dir"
-
-weston_runtime="weston_pkg_0.2.squashfs"
-godot_runtime="godot_4.4.1.squashfs"
-
-if [ -f "$controlfolder/libs/${weston_runtime}" ]; then
-  $ESUDO mount "$controlfolder/libs/${weston_runtime}" "$weston_dir"
+$ESUDO mkdir -p "${weston_dir}"
+weston_runtime="weston_pkg_0.2"
+if [ ! -f "$controlfolder/libs/${weston_runtime}.squashfs" ]; then
+  if [ ! -f "$controlfolder/harbourmaster" ]; then
+    pm_message "This port requires the latest PortMaster to run, please go to https://portmaster.games/ for more info."
+    sleep 5
+    exit 1
+  fi
+  pm_message "Downloading Weston runtime (${weston_runtime}.squashfs)..."
+  $ESUDO "$controlfolder/harbourmaster" --quiet --no-check runtime_check "${weston_runtime}.squashfs"
 fi
-if [ -f "$controlfolder/libs/${godot_runtime}" ]; then
-  $ESUDO mount "$controlfolder/libs/${godot_runtime}" "$godot_dir"
+if [[ "$PM_CAN_MOUNT" != "N" ]]; then
+  $ESUDO umount "${weston_dir}" 2>/dev/null || true
+fi
+$ESUDO mount "$controlfolder/libs/${weston_runtime}.squashfs" "${weston_dir}"
+
+# Mount Godot 4.4 runtime (auto-fetches via harbourmaster if missing)
+godot_dir=/tmp/godot
+$ESUDO mkdir -p "${godot_dir}"
+if [ ! -f "$controlfolder/libs/${godot_runtime}.squashfs" ]; then
+  if [ ! -f "$controlfolder/harbourmaster" ]; then
+    pm_message "This port requires the latest PortMaster to run, please go to https://portmaster.games/ for more info."
+    sleep 5
+    exit 1
+  fi
+  pm_message "Downloading Godot 4.4 runtime (${godot_runtime}.squashfs)..."
+  $ESUDO "$controlfolder/harbourmaster" --quiet --no-check runtime_check "${godot_runtime}.squashfs"
+fi
+if [[ "$PM_CAN_MOUNT" != "N" ]]; then
+  $ESUDO umount "${godot_dir}" 2>/dev/null || true
+fi
+$ESUDO mount "$controlfolder/libs/${godot_runtime}.squashfs" "${godot_dir}"
+
+cd "$GAMEDIR"
+$GPTOKEYB "$godot_executable" -c "$GAMEDIR/$gptk_filename" &
+pm_platform_helper "$godot_dir/$godot_executable"
+
+# Start Westonpack + Godot 4.4 (LD_PRELOAD= prevents crusty/libEGL conflict on Mali-G31)
+$ESUDO env "$weston_dir/westonwrap.sh" headless noop kiosk crusty_x11egl \
+  LD_PRELOAD= XDG_DATA_HOME="$CONFDIR" SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig" \
+  "$godot_dir/$godot_executable" \
+  --resolution "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" -f \
+  --rendering-driver opengl3_es --audio-driver ALSA --main-pack "$GAMEDIR/$pck_filename"
+
+# Clean up
+$ESUDO "$weston_dir/westonwrap.sh" cleanup
+if [[ "$PM_CAN_MOUNT" != "N" ]]; then
+  $ESUDO umount "${weston_dir}" 2>/dev/null || true
+  $ESUDO umount "${godot_dir}" 2>/dev/null || true
 fi
 
-$GPTOKEYB "godot4" &
-pm_platform_helper "$godot_dir/godot4"
-
-if [ -x "$weston_dir/westonwrap.sh" ] && [ -x "$godot_dir/godot4" ]; then
-  $ESUDO env WRAPPED_LIBRARY_PATH="$GAMEDIR/libs" \
-    "$weston_dir/westonwrap.sh" headless noop kiosk crusty_glx_gl4es \
-    "$godot_dir/godot4" --rendering-driver opengl3 --main-pack "$GAMEDIR/game.pck"
-elif [ -x "$GAMEDIR/misiwawasan2035.arm64" ]; then
-  "$GAMEDIR/misiwawasan2035.arm64" --rendering-driver opengl3 --main-pack "$GAMEDIR/game.pck"
-else
-  echo "ERROR: Godot 4.4 PortMaster runtime or misiwawasan2035.arm64 binary not found."
-  exit 1
-fi
-
-$ESUDO "$weston_dir/westonwrap.sh" cleanup 2>/dev/null || true
-$ESUDO umount "$weston_dir" 2>/dev/null || true
-$ESUDO umount "$godot_dir" 2>/dev/null || true
 pm_finish

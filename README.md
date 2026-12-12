@@ -21,7 +21,7 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
 
 1. Download **`Misi_Wawasan_2035_PortMaster.zip`** from the [Releases](../../releases) tab.
 2. Extract it into your PortMaster `ports/` directory (e.g., `/roms/ports/` or `/mnt/mmc/ports/` on muOS) so `Misi Wawasan 2035.sh` and `misiwawasan2035/` sit side-by-side.
-3. Ensure PortMaster's **`godot_4.4.1.squashfs`** and **`weston_pkg_0.2.squashfs`** runtimes are installed in PortMaster Runtime Manager.
+3. On first launch (with Wi-Fi on), PortMaster automatically downloads **`godot_4.4.squashfs`** and **`weston_pkg_0.2.squashfs`** via `harbourmaster` (or install them manually in PortMaster Runtime Manager).
 
 ---
 
