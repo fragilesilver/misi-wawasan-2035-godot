@@ -23,6 +23,7 @@ var _prompt_lbl: Label
 func _ready() -> void:
 	size = Vector2(640, 480)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	AudioMgr.stop_ambience()
 	AudioMgr.play_bgm("bgm_hub_bnet")
 	AudioMgr.play_ui("sfx_bnet_boot")
 	_build_ui()

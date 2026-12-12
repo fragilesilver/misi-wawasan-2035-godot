@@ -23,10 +23,10 @@ static func choose_action(
 		if grid.is_relay_tile(tile):
 			base_tile_score += 8.0
 
-		# Move closer to nearest living player if no attack is possible
+		# Move closer to nearest living hostile if no attack is possible
 		var nearest_dist := 999
 		for e in enemies:
-			if e.is_active_combatant():
+			if e.is_active_combatant() and e.faction != unit.faction:
 				nearest_dist = mini(nearest_dist, CombatCalculator.manhattan(tile, e.grid_pos))
 		var approach_score := base_tile_score - float(nearest_dist) * 3.5
 		if approach_score > best_score:
@@ -39,7 +39,7 @@ static func choose_action(
 			if rem_ap < w.ap_cost:
 				continue
 			for target in enemies:
-				if not target.is_active_combatant():
+				if not target.is_active_combatant() or target.faction == unit.faction:
 					continue
 				var dist := CombatCalculator.manhattan(tile, target.grid_pos)
 				if dist < w.min_range or dist > w.max_range:
@@ -47,9 +47,10 @@ static func choose_action(
 				var prev := CombatCalculator.preview_exchange(unit, target, w, grid)
 				var exp_dmg := float(prev["est_per_hit"] * prev["hits"]) * (float(prev["hit_pct"]) / 100.0)
 				var kill_bonus := 60.0 if exp_dmg >= float(target.parts["body"]["hp"]) else 0.0
+				var convoy_bonus := 14.0 if target.is_convoy else 0.0
 				var counter_pen := 18.0 if bool(prev["can_counter"]) else 0.0
 				var low_ap_bonus := 12.0 if not bool(prev["can_counter"]) else 0.0
-				var score := base_tile_score + exp_dmg * 1.15 + kill_bonus + low_ap_bonus - counter_pen
+				var score := base_tile_score + exp_dmg * 1.15 + kill_bonus + convoy_bonus + low_ap_bonus - counter_pen
 				if score > best_score:
 					best_score = score
 					best_plan = {"move_to": tile, "target": target, "weapon": w}

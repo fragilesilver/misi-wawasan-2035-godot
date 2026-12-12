@@ -45,7 +45,11 @@ const BANTER_TOPICS: Array[Dictionary] = [
 func _ready() -> void:
 	size = Vector2(640, 480)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	AudioMgr.play_bgm("bgm_hub_bnet")
+	AudioMgr.stop_ambience()
+	if GameState.current_mission_id == "ROUTE_SPLIT" or GameState.current_mission_id == "FINALE_CHOICE":
+		AudioMgr.play_bgm("bgm_briefing")
+	else:
+		AudioMgr.play_bgm("bgm_hub_bnet")
 	_build_ui()
 
 	if GameState.current_mission_id == "ROUTE_SPLIT":
@@ -374,6 +378,7 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("btn_a"):
 				GameState.select_route("ROUTE_A" if sub_idx == 0 else "ROUTE_B")
 				AudioMgr.play_ui("sfx_bnet_unlock")
+				AudioMgr.play_bgm("bgm_hub_bnet")
 				mode = Mode.MAIN
 				_flash_msg = "ROUTE LOCKED: %s!" % ("PERISAI DAULAT" if sub_idx == 0 else "GEMA RIMBA")
 				_refresh()
@@ -387,6 +392,7 @@ func _input(event: InputEvent) -> void:
 				var is_true := sub_idx == 1 and bool(GameState.story_flags.get("choir_handshake", false))
 				GameState.ending_achieved = "SOVEREIGN SILENCE" if sub_idx == 0 else ("HARMONIC WAWASAN (TRUE ENDING)" if is_true else "HARMONIC WAWASAN")
 				AudioMgr.play_ui("sfx_bnet_unlock")
+				AudioMgr.play_bgm("bgm_victory")
 				mode = Mode.ENDING_VIEW
 				_refresh()
 

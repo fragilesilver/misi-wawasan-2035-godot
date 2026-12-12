@@ -12,8 +12,11 @@ var pilot_name: String = ""
 var callsign: String = ""
 var mech_name: String = ""
 var team: Team = Team.PLAYER
+var faction: String = "PLAYER"       # PLAYER / HANTU / MERIDIAN (for 3-way missions)
+var is_convoy: bool = false          # Allied non-combatant escort target (M3, S2)
 var palette_key: String = "hadi"
 var portrait_path: String = "res://assets/portraits/portrait_hadi.png"
+var proficiency: Dictionary = {"MELEE": 0, "ASSAULT": 0, "RAIL": 0, "MISSILE": 0, "EMP": 0}
 
 # Grid & Facing
 var grid_pos: Vector2i = Vector2i.ZERO
@@ -187,8 +190,9 @@ func has_active_shield() -> bool:
 	return has_shield and not is_part_broken("l_arm")
 
 
-func refresh_turn_ap(on_relay: bool) -> void:
-	var bonus := (1 if is_lightweight() else 0) + (2 if on_relay else 0)
+func refresh_turn_ap(on_relay: bool, surge_active: bool = false) -> void:
+	var relay_bonus := (3 if surge_active else 2) if on_relay else 0
+	var bonus := (1 if is_lightweight() else 0) + relay_bonus
 	current_ap = mini(max_ap + 4, max_ap + bonus)
 	has_acted = false
 	if emp_jam_turns > 0:
@@ -221,6 +225,10 @@ func _draw() -> void:
 	var bar_pos := Vector2(-14, 10)
 	var body_ratio := float(parts["body"]["hp"]) / maxf(1.0, float(parts["body"]["max_hp"]))
 	var team_col := Color("#4CE0D2") if team == Team.PLAYER else Color("#E63946")
+	if is_convoy:
+		team_col = Color("#FFD166")
+	elif faction == "MERIDIAN" and team == Team.ENEMY:
+		team_col = Color("#F97316")
 	if pilot_ejected:
 		team_col = Color("#E6B84C")
 

@@ -14,6 +14,7 @@ var is_player_phase: bool = true
 var pause_idx: int = 0
 var _outro_mode: bool = false
 var _last_victory: bool = false
+var _boss_bark_fired: bool = false
 
 var grid: TacticalGrid
 var cutaway: CutawayStage
@@ -90,6 +91,15 @@ func _ready() -> void:
 		_spawn_rain_overlay()
 
 	AudioMgr.play_bgm(String(mission_cfg["bgm"]))
+	var w_str := String(mission_cfg["weather"])
+	if w_str == "RAIN":
+		AudioMgr.play_ambience("amb_rain")
+	elif w_str == "GALE":
+		AudioMgr.play_ambience("amb_gale")
+	elif String(mission_cfg["district"]) == "BRUNEI_MUARA" and int(mission_cfg["variant"]) == 1:
+		AudioMgr.play_ambience("amb_river")
+	else:
+		AudioMgr.stop_ambience()
 
 	if not GameState.pending_quick_state.is_empty():
 		_apply_quick_snapshot(GameState.pending_quick_state)
@@ -125,7 +135,24 @@ func _spawn_mission_units() -> void:
 			"armor": int(p["armor"]), "evade": int(p["evade"]), "max_ap": int(p["max_ap"]),
 			"r_wpn": wpns.get(String(p["r_wpn"]), null), "l_wpn": wpns.get(String(p["l_wpn"]), null),
 			"shield": bool(p["shield"]), "repair": int(p["repair"]), "salvage_range": int(p["salvage_range"]),
-			"weight": GameState.calc_loadout_weight(p), "output": int(p["output"]), "skills": p_skills
+			"weight": GameState.calc_loadout_weight(p), "output": int(p["output"]), "skills": p_skills,
+			"faction": "PLAYER", "proficiency": p.get("proficiency", {}).duplicate(true)
+		})
+
+	# Optional Escort Convoy unit (M3 SOAS Span, S2 Tamu Dawn Supply Run)
+	if bool(mission_cfg.get("escort_convoy", false)):
+		var cpos := Vector2i(5, 9)
+		if not grid.is_walkable(cpos):
+			cpos = Vector2i(5, 8)
+		_create_unit({
+			"id": "convoy_01", "pilot": "Escort Convoy", "callsign": "CONVOY-01", "mech": "Wawasan Supply Carrier",
+			"team": MechUnit.Team.PLAYER, "faction": "PLAYER", "is_convoy": true,
+			"palette": "meiling", "portrait": "res://assets/portraits/portrait_meiling.png",
+			"pos": cpos, "facing": Vector2i.UP, "leg_class": "HOVER",
+			"body_key": "body_keris", "legs_key": "legs_hover",
+			"body_hp": 160, "arm_hp": 80, "leg_hp": 90, "armor": 14, "evade": 12, "max_ap": 10,
+			"r_wpn": null, "l_wpn": null, "shield": true, "repair": 1, "salvage_range": 1,
+			"weight": 75, "output": 100, "skills": []
 		})
 
 	# Spawn mission enemies from CampaignDatabase
@@ -196,6 +223,7 @@ func _spawn_enemy_archetype(arch: String, pos: Vector2i, idx: int, wpns: Diction
 				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": true, "hex_shield": 120, "skills": [sks["over"], sks["corep"]]}
 
 	cfg["team"] = MechUnit.Team.ENEMY
+	cfg["faction"] = "MERIDIAN" if (arch == "meridian" or arch == "meridian_ace") else "HANTU"
 	cfg["pos"] = pos
 	cfg["facing"] = Vector2i.DOWN
 	_create_unit(cfg)
@@ -208,8 +236,13 @@ func _create_unit(cfg: Dictionary) -> MechUnit:
 	u.callsign = cfg["callsign"]
 	u.mech_name = cfg["mech"]
 	u.team = cfg["team"]
+	u.faction = String(cfg.get("faction", "PLAYER" if u.team == MechUnit.Team.PLAYER else "HANTU"))
+	u.is_convoy = bool(cfg.get("is_convoy", false))
 	u.palette_key = cfg["palette"]
 	u.portrait_path = cfg["portrait"]
+	var prof_dict: Variant = cfg.get("proficiency", {})
+	if prof_dict is Dictionary and not prof_dict.is_empty():
+		u.proficiency = prof_dict.duplicate(true)
 	u.grid_pos = cfg["pos"]
 	u.facing = cfg["facing"]
 	u.leg_class = cfg["leg_class"]
@@ -370,8 +403,10 @@ func _build_hud() -> void:
 	_banner_box.size = Vector2(640, 48)
 	_banner_box.visible = false
 	_hud.add_child(_banner_box)
-	_banner_lbl = _lbl(Vector2(0, 12), Vector2(640, 26), Color("#E6B84C"), 16)
+	_banner_lbl = _lbl(Vector2(16, 8), Vector2(608, 34), Color("#E6B84C"), 16)
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_banner_box.add_child(_banner_lbl)
 
 	_dlg_box = _panel(Vector2(8, 344), Vector2(624, 112), Color("#E6B84C"))
@@ -831,6 +866,14 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	var atk_res := CombatCalculator.resolve_attack(attacker, defender, weapon, grid, _rng)
 	if defender.team == MechUnit.Team.PLAYER:
 		total_player_dmg_taken += int(atk_res["total_damage"])
+	var prof_rank_up_msg := ""
+	if attacker.team == MechUnit.Team.PLAYER and not attacker.is_convoy:
+		var ranked_up := GameState.add_weapon_xp(attacker.unit_id, int(weapon.family), 25)
+		if GameState.squad_roster.has(attacker.unit_id):
+			attacker.proficiency = GameState.squad_roster[attacker.unit_id]["proficiency"].duplicate(true)
+		if ranked_up:
+			var r_info := CombatCalculator.get_unit_proficiency(attacker, int(weapon.family))
+			prof_rank_up_msg = "%s %s PROFICIENCY -> RANK %s!" % [attacker.callsign, CombatCalculator.family_key(int(weapon.family)), String(r_info["letter"])]
 
 	var dist := CombatCalculator.manhattan(attacker.grid_pos, defender.grid_pos)
 	var counter_wpn := defender.get_best_counter_weapon(dist)
@@ -846,8 +889,22 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 
 	_sync_unit_transforms()
 	_rebuild_threat_overlay()
+	if not prof_rank_up_msg.is_empty():
+		await _show_phase_banner(prof_rank_up_msg, Color("#6FFFE9"), 13, 0.85)
 	if _check_battle_end():
 		return
+
+	# Mid-Battle Boss Dialogue Bark when Boss/Ace drops below 50% Body HP while still active
+	var bark := String(mission_cfg.get("boss_bark", ""))
+	if not _boss_bark_fired and not bark.is_empty():
+		for chk in [defender, attacker]:
+			if chk.team == MechUnit.Team.ENEMY and chk.is_active_combatant():
+				var max_b := int(chk.parts["body"]["max_hp"])
+				var cur_b := int(chk.parts["body"]["hp"])
+				if max_b >= 180 and cur_b * 2 <= max_b:
+					_boss_bark_fired = true
+					await _show_phase_banner(bark, Color("#E6B84C"), 11, 1.45)
+					break
 
 	if is_player_phase:
 		selected_unit = null
@@ -870,10 +927,14 @@ func _begin_enemy_phase() -> void:
 
 	var players := _team_units(MechUnit.Team.PLAYER)
 	var enemies := _team_units(MechUnit.Team.ENEMY)
+	var is_three_way := bool(mission_cfg.get("three_way", false))
 	for enemy in enemies:
 		if not enemy.is_active_combatant():
 			continue
-		var plan := TacticalAI.choose_action(enemy, enemies, players, grid, _occupied_map(enemy))
+		var hostile_pool: Array[MechUnit] = players
+		if is_three_way:
+			hostile_pool = get_hostile_targets_for(enemy)
+		var plan := TacticalAI.choose_action(enemy, enemies, hostile_pool, grid, _occupied_map(enemy))
 		var dest: Vector2i = plan["move_to"]
 		if dest != enemy.grid_pos:
 			var reach := grid.compute_reachable(enemy.grid_pos, enemy.current_ap, enemy.leg_class, enemy.is_part_broken("legs"), _occupied_map(enemy))
@@ -898,21 +959,48 @@ func _begin_enemy_phase() -> void:
 
 	turn_number += 1
 	is_player_phase = true
+	var surge := is_resonance_surge_active()
 	for u in units:
 		if u.team == MechUnit.Team.PLAYER and u.is_active_combatant():
-			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos))
-	await _show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos), surge)
+	if surge:
+		_trigger_resonance_surge_vfx()
+		await _show_phase_banner("TURN %02d — RESONANCE SURGE (+3 AP ON RELAYS)" % turn_number, Color("#C084FC"), 13, 1.05)
+	else:
+		await _show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
 	state = State.CURSOR_FREE
 	_cycle_ready_player(1)
 	_refresh_hud()
 
 
-func _show_phase_banner(txt: String, col: Color) -> void:
+func is_resonance_surge_active() -> bool:
+	return bool(mission_cfg.get("resonance_surge", false)) and (turn_number % 2 == 0)
+
+
+func _trigger_resonance_surge_vfx() -> void:
+	AudioMgr.play_sfx("sfx_wpn_emp_pulse", 0.04, 0.25)
+	for y in range(TacticalGrid.GRID_H):
+		for x in range(TacticalGrid.GRID_W):
+			var c := Vector2i(x, y)
+			if grid.is_relay_tile(c):
+				VfxMgr.spawn_one_shot(self, "energy_core", grid.grid_to_world(c), Vector2(0.85, 0.85))
+
+
+func get_hostile_targets_for(actor: MechUnit) -> Array[MechUnit]:
+	var out: Array[MechUnit] = []
+	for u in units:
+		if u.is_active_combatant() and u.faction != actor.faction:
+			out.append(u)
+	return out
+
+
+func _show_phase_banner(txt: String, col: Color, fsize: int = 16, dur: float = 0.75) -> void:
 	_banner_box.visible = true
 	_banner_lbl.text = txt
 	_banner_lbl.add_theme_color_override("font_color", col)
+	_banner_lbl.add_theme_font_size_override("font_size", fsize)
 	AudioMgr.play_ui("sfx_ui_phase_banner")
-	await get_tree().create_timer(0.75).timeout
+	await get_tree().create_timer(dur).timeout
 	_banner_box.visible = false
 
 
@@ -920,8 +1008,11 @@ func _check_battle_end() -> bool:
 	var active_players := 0
 	var active_enemies := 0
 	var unmanned_enemies := 0
+	var convoy_unit: MechUnit = null
 	for u in units:
-		if u.team == MechUnit.Team.PLAYER and u.is_active_combatant():
+		if u.is_convoy:
+			convoy_unit = u
+		if u.team == MechUnit.Team.PLAYER and u.is_active_combatant() and not u.is_convoy:
 			active_players += 1
 		elif u.team == MechUnit.Team.ENEMY:
 			if u.is_active_combatant():
@@ -929,16 +1020,36 @@ func _check_battle_end() -> bool:
 			elif u.is_alive() and u.pilot_ejected:
 				unmanned_enemies += 1
 
+	if convoy_unit != null and not convoy_unit.is_alive():
+		_last_victory = false
+		_end_box.visible = true
+		_end_lbl.text = "ESCORT FAILED — CONVOY-01 DESTROYED\n\nCivilian supply carrier lost.\n\n[A / START] Return to Hangar Hub"
+		state = State.MISSION_END
+		AudioMgr.stop_ambience()
+		AudioMgr.play_bgm("bgm_defeat")
+		AudioMgr.play_ui("sfx_ui_error")
+		EventBus.battle_ended.emit(false, "F")
+		return true
+
 	if active_enemies == 0:
 		frames_captured += unmanned_enemies
 		var rank := "S" if (turn_number <= 6 and total_player_dmg_taken < 140) else ("A" if turn_number <= 9 else "B")
 		GameState.complete_mission(String(mission_cfg["id"]), rank, frames_captured)
+		var escort_line := ""
+		if convoy_unit != null and convoy_unit.is_alive():
+			var c_hp := int(convoy_unit.parts["body"]["hp"])
+			var c_max := int(convoy_unit.parts["body"]["max_hp"])
+			if c_hp * 100 >= c_max * 75:
+				GameState.credits += 400
+				escort_line = "\nESCORT BONUS (>75% HP): +400 BND-C!"
 		_last_victory = true
 		_end_box.visible = true
-		_end_lbl.text = "MISSION CLEAR — %s\n\nWAWASAN READINESS RANK:  [ %s ]\nTURNS: %d  |  DAMAGE TAKEN: %d\nINTACT FRAMES SALVAGED: %d\nTOTAL CREDITS: %d BND-C\n\n[A / START] Continue to Debrief" % [
-			String(mission_cfg["title"]), rank, turn_number, total_player_dmg_taken, frames_captured, GameState.credits
+		_end_lbl.text = "MISSION CLEAR — %s\n\nWAWASAN READINESS RANK:  [ %s ]\nTURNS: %d  |  DAMAGE TAKEN: %d\nINTACT FRAMES SALVAGED: %d%s\nTOTAL CREDITS: %d BND-C\n\n[A / START] Continue to Debrief" % [
+			String(mission_cfg["title"]), rank, turn_number, total_player_dmg_taken, frames_captured, escort_line, GameState.credits
 		]
 		state = State.MISSION_END
+		AudioMgr.stop_ambience()
+		AudioMgr.play_bgm("bgm_victory")
 		AudioMgr.play_ui("sfx_field_capture")
 		EventBus.battle_ended.emit(true, rank)
 		return true
@@ -948,6 +1059,8 @@ func _check_battle_end() -> bool:
 		_end_box.visible = true
 		_end_lbl.text = "SIGNAL LOST — SQUAD INCAPACITATED\n\nAll Keris Frames offline.\n\n[A / START] Return to Hangar Hub"
 		state = State.MISSION_END
+		AudioMgr.stop_ambience()
+		AudioMgr.play_bgm("bgm_defeat")
 		AudioMgr.play_ui("sfx_ui_error")
 		EventBus.battle_ended.emit(false, "F")
 		return true
@@ -1019,8 +1132,15 @@ func _refresh_hud() -> void:
 				selected_unit.callsign, selected_unit.current_ap
 			]
 	else:
-		_preview_lbl.text = "%s (%s)\nObjective: Defeat or Field Capture all hostiles.\n[Start] End Phase / Quick-Suspend Save.\n[Select] Live H700 RAM/FPS Telemetry." % [
-			String(mission_cfg["title"]), String(mission_cfg["district"])
+		var obj_txt := "Defeat or Field Capture all hostiles."
+		if bool(mission_cfg.get("escort_convoy", false)):
+			obj_txt = "Protect CONVOY-01 & defeat all hostiles."
+		elif bool(mission_cfg.get("three_way", false)):
+			obj_txt = "3-Way Clash: Defeat Meridian & Hantu!"
+		elif bool(mission_cfg.get("resonance_surge", false)):
+			obj_txt = "Ride Even-Turn Relay Surges (+3 AP)!"
+		_preview_lbl.text = "%s (%s)\nObjective: %s\n[Start] End Phase / Quick-Suspend Save.\n[Select] Live H700 RAM/FPS Telemetry." % [
+			String(mission_cfg["title"]), String(mission_cfg["district"]), obj_txt
 		]
 
 	_prompt_lbl.text = "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
@@ -1039,10 +1159,11 @@ func open_unit_inspection(u: MechUnit) -> void:
 		sk_names.append("%s (%d%%)" % [s.display_name, int(s.trigger_rate * 100)])
 	var rw := "%s (Pow %dx%d, Rng %d-%d, %dAP)" % [u.r_weapon.display_name, u.r_weapon.power_per_hit, u.r_weapon.hits, u.r_weapon.min_range, u.r_weapon.max_range, u.r_weapon.ap_cost] if u.r_weapon != null else "NONE"
 	var lw := "%s (Pow %dx%d, Rng %d-%d, %dAP)" % [u.l_weapon.display_name, u.l_weapon.power_per_hit, u.l_weapon.hits, u.l_weapon.min_range, u.l_weapon.max_range, u.l_weapon.ap_cost] if u.l_weapon != null else "NONE"
-	_inspect_lbl.text = "%s // %s (%s)\nFRAME: %s  |  LEGS: %s  |  EVADE: %d%%\nWEIGHT/OUTPUT: %d / %d%s\n\nCOATING (%s):\n  IMP:%.2fx  PRC:%.2fx  THM:%.2fx  EMP:%.2fx\n\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s   HEX SHIELD: %d/%d\n\nCORE BATTLE SKILLS:\n  %s\n\n[X / B] Close Inspection" % [
-		u.callsign, u.pilot_name, "ALLY" if u.team == MechUnit.Team.PLAYER else "HOSTILE",
+	var prof_line := "\nPROFICIENCY: %s" % GameState.format_proficiency_line(u.proficiency) if u.team == MechUnit.Team.PLAYER and not u.is_convoy else ""
+	_inspect_lbl.text = "%s // %s (%s)\nFRAME: %s  |  LEGS: %s  |  EVADE: %d%%\nWEIGHT/OUTPUT: %d / %d%s%s\n\nCOATING (%s):\n  IMP:%.2fx  PRC:%.2fx  THM:%.2fx  EMP:%.2fx\n\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s   HEX SHIELD: %d/%d\n\nCORE BATTLE SKILLS:\n  %s\n\n[X / B] Close Inspection" % [
+		u.callsign, u.pilot_name, u.faction,
 		u.mech_name, u.leg_class, u.base_evade, u.total_weight, u.total_output,
-		" [LIGHT +5%EVA +1AP]" if u.is_lightweight() else "",
+		" [LIGHT +5%EVA +1AP]" if u.is_lightweight() else "", prof_line,
 		u.coating, float(coat_row[0]), float(coat_row[1]), float(coat_row[2]), float(coat_row[3]),
 		rw, lw, "ACTIVE" if u.has_active_shield() else "OFF", u.hex_shield_hp, u.hex_shield_max,
 		", ".join(sk_names) if not sk_names.is_empty() else "None"
@@ -1069,6 +1190,10 @@ func _draw_minimap() -> void:
 		if not u.is_alive():
 			continue
 		var uc := Color("#6FFFE9") if u.team == MechUnit.Team.PLAYER else (Color("#E6B84C") if u.pilot_ejected else Color("#FF4D5A"))
+		if u.is_convoy:
+			uc = Color("#FFD166")
+		elif u.faction == "MERIDIAN" and u.team == MechUnit.Team.ENEMY and not u.pilot_ejected:
+			uc = Color("#F97316")
 		_minimap.draw_rect(Rect2(3 + u.grid_pos.x * 5, 3 + u.grid_pos.y * 5, 4, 4), uc)
 	_minimap.draw_rect(Rect2(2 + grid.cursor_tile.x * 5, 2 + grid.cursor_tile.y * 5, 6, 6), Color("#FFFFFF"), false, 1.0)
 

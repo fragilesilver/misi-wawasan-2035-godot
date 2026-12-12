@@ -23,7 +23,8 @@ var _shader_mat: ShaderMaterial
 func _ready() -> void:
 	size = Vector2(640, 480)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	AudioMgr.play_bgm("bgm_hub_bnet")
+	AudioMgr.stop_ambience()
+	AudioMgr.play_bgm("bgm_hangar")
 	_build_ui()
 	_refresh()
 
@@ -152,10 +153,11 @@ func _refresh() -> void:
 	var lw_name := (wpns[String(p["l_wpn"])] as WeaponData).display_name if wpns.has(String(p["l_wpn"])) else "NONE"
 	var max_slots := 6 if bool(GameState.story_flags.get("choir_handshake", false)) else 4
 	var cur_sk: Array = p.get("skills", [])
-	_stats_lbl.text = "FRAME: %s\nWEIGHT / OUTPUT: %d / %d%s\nMAX AP: %d   EVADE: %d%%\nBODY HP: %d   ARMOR: %d\nLEGS: %s  |  SKILLS: %d/%d\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s\n\n%s" % [
+	var prof_str := GameState.format_proficiency_line(p.get("proficiency", {}))
+	_stats_lbl.text = "FRAME: %s\nWEIGHT / OUTPUT: %d / %d%s\nMAX AP: %d   EVADE: %d%%\nBODY HP: %d   ARMOR: %d\nLEGS: %s  |  SKILLS: %d/%d\nPROF: %s\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s\n\n%s" % [
 		String(p["mech"]), w, out, light, int(p["max_ap"]), int(p["evade"]),
 		int(p["body_hp"]), int(p["armor"]), String(p["leg_class"]), cur_sk.size(), max_slots,
-		rw_name, lw_name, "EQUIPPED" if bool(p["shield"]) else "OFF", notice
+		prof_str, rw_name, lw_name, "EQUIPPED" if bool(p["shield"]) else "OFF", notice
 	]
 
 	if tab_mode == 0:

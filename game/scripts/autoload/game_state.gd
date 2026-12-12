@@ -63,7 +63,8 @@ func _init_default_roster() -> void:
 			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
 			"r_wpn": "itp35", "l_wpn": "vkeris", "shield": true, "repair": 1, "salvage_range": 1,
 			"body_hp": 145, "arm_hp": 80, "leg_hp": 95, "armor": 12, "evade": 14,
-			"max_ap": 12, "output": 100, "skills": ["over", "armb", "dtap", "ehold"]
+			"max_ap": 12, "output": 100, "skills": ["over", "armb", "dtap", "ehold"],
+			"proficiency": {"MELEE": 40, "ASSAULT": 40, "RAIL": 0, "MISSILE": 0, "EMP": 0}
 		},
 		"nura": {
 			"id": "nura", "pilot": "Sgt. Nura", "callsign": "PELANDUK-2", "mech": "Perahu-H4 Custom",
@@ -71,7 +72,8 @@ func _init_default_roster() -> void:
 			"leg_class": "HOVER", "legs_key": "legs_hover", "body_key": "body_keris",
 			"r_wpn": "sg12", "l_wpn": "shockk", "shield": false, "repair": 2, "salvage_range": 2,
 			"body_hp": 125, "arm_hp": 72, "leg_hp": 88, "armor": 10, "evade": 22,
-			"max_ap": 12, "output": 95, "skills": ["seject", "dtap", "over"]
+			"max_ap": 12, "output": 95, "skills": ["seject", "dtap", "over"],
+			"proficiency": {"MELEE": 90, "ASSAULT": 40, "RAIL": 0, "MISSILE": 0, "EMP": 0}
 		},
 		"surya": {
 			"id": "surya", "pilot": "Cpl. Surya", "callsign": "HELANG-3", "mech": "Besi-IX Bastion",
@@ -79,7 +81,8 @@ func _init_default_roster() -> void:
 			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
 			"r_wpn": "helang_r35", "l_wpn": "missile_pod", "shield": true, "repair": 1, "salvage_range": 1,
 			"body_hp": 165, "arm_hp": 88, "leg_hp": 115, "armor": 15, "evade": 8,
-			"max_ap": 12, "output": 120, "skills": ["corep", "over", "ehold"]
+			"max_ap": 12, "output": 120, "skills": ["corep", "over", "ehold"],
+			"proficiency": {"MELEE": 0, "ASSAULT": 0, "RAIL": 90, "MISSILE": 40, "EMP": 0}
 		},
 		"meiling": {
 			"id": "meiling", "pilot": "Dr. Mei-Ling", "callsign": "BAYU-4", "mech": "Kupu-EW Survey",
@@ -87,7 +90,8 @@ func _init_default_roster() -> void:
 			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
 			"r_wpn": "petir01", "l_wpn": "bayusmg", "shield": false, "repair": 1, "salvage_range": 1,
 			"body_hp": 118, "arm_hp": 70, "leg_hp": 86, "armor": 9, "evade": 18,
-			"max_ap": 12, "output": 95, "skills": ["empsurge", "over"]
+			"max_ap": 12, "output": 95, "skills": ["empsurge", "over"],
+			"proficiency": {"MELEE": 0, "ASSAULT": 35, "RAIL": 0, "MISSILE": 0, "EMP": 90}
 		},
 		"iskandar": {
 			"id": "iskandar", "pilot": "Capt. Iskandar", "callsign": "HARIMAU-5", "mech": "Perisai-IV Vanguard",
@@ -95,7 +99,8 @@ func _init_default_roster() -> void:
 			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
 			"r_wpn": "perisai_ac", "l_wpn": "vkeris", "shield": true, "repair": 1, "salvage_range": 1,
 			"body_hp": 175, "arm_hp": 94, "leg_hp": 120, "armor": 16, "evade": 10,
-			"max_ap": 14, "output": 125, "skills": ["armb", "dtap", "ehold"]
+			"max_ap": 14, "output": 125, "skills": ["armb", "dtap", "ehold"],
+			"proficiency": {"MELEE": 90, "ASSAULT": 180, "RAIL": 35, "MISSILE": 0, "EMP": 0}
 		},
 		"zaki": {
 			"id": "zaki", "pilot": "Awang Zaki", "callsign": "RIMBA-6", "mech": "Rimba-S2 Canopy",
@@ -103,7 +108,8 @@ func _init_default_roster() -> void:
 			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
 			"r_wpn": "rimba_rail", "l_wpn": "bayusmg", "shield": false, "repair": 1, "salvage_range": 1,
 			"body_hp": 130, "arm_hp": 76, "leg_hp": 96, "armor": 11, "evade": 24,
-			"max_ap": 14, "output": 105, "skills": ["legsw", "corep", "over"]
+			"max_ap": 14, "output": 105, "skills": ["legsw", "corep", "over"],
+			"proficiency": {"MELEE": 35, "ASSAULT": 90, "RAIL": 180, "MISSILE": 0, "EMP": 35}
 		},
 	}
 
@@ -112,8 +118,47 @@ func get_deployable_pilots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for pid in unlocked_pilots:
 		if squad_roster.has(pid):
+			_ensure_pilot_proficiency(squad_roster[pid])
 			out.append(squad_roster[pid])
 	return out
+
+
+func _ensure_pilot_proficiency(p: Dictionary) -> void:
+	if not p.has("proficiency") or not (p["proficiency"] is Dictionary):
+		p["proficiency"] = {"MELEE": 0, "ASSAULT": 0, "RAIL": 0, "MISSILE": 0, "EMP": 0}
+	else:
+		var prof: Dictionary = p["proficiency"]
+		for k in CombatCalculator.PROFICIENCY_KEYS:
+			if not prof.has(k):
+				prof[k] = 0
+
+
+func get_proficiency_rank(xp: int) -> Dictionary:
+	return CombatCalculator.get_proficiency_rank(xp)
+
+
+func add_weapon_xp(pilot_id: String, family: int, amount: int) -> bool:
+	if not squad_roster.has(pilot_id):
+		return false
+	var p: Dictionary = squad_roster[pilot_id]
+	_ensure_pilot_proficiency(p)
+	var fkey := CombatCalculator.family_key(family)
+	var prof: Dictionary = p["proficiency"]
+	var old_xp: int = int(prof.get(fkey, 0))
+	var old_letter: String = String(CombatCalculator.get_proficiency_rank(old_xp)["letter"])
+	var new_xp: int = mini(999, old_xp + amount)
+	prof[fkey] = new_xp
+	var new_letter: String = String(CombatCalculator.get_proficiency_rank(new_xp)["letter"])
+	return new_letter != old_letter
+
+
+func format_proficiency_line(prof: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	var labels := {"MELEE": "MEL", "ASSAULT": "ASL", "RAIL": "RAL", "MISSILE": "MSL", "EMP": "EMP"}
+	for k in CombatCalculator.PROFICIENCY_KEYS:
+		var r: Dictionary = CombatCalculator.get_proficiency_rank(int(prof.get(k, 0)))
+		parts.append("%s:%s" % [String(labels[k]), String(r["letter"])])
+	return " ".join(parts)
 
 
 func calc_loadout_weight(p: Dictionary) -> int:
@@ -247,5 +292,7 @@ func from_save_dict(d: Dictionary) -> void:
 	var sr: Variant = d.get("squad_roster", {})
 	if sr is Dictionary and not sr.is_empty():
 		squad_roster = sr.duplicate(true)
+		for pid in squad_roster.keys():
+			_ensure_pilot_proficiency(squad_roster[pid])
 	else:
 		_init_default_roster()

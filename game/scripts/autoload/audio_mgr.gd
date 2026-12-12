@@ -4,8 +4,10 @@ extends Node
 const SFX_POOL_SIZE: int = 12
 const SFX_DIR: String = "res://assets/audio/sfx/"
 const BGM_DIR: String = "res://assets/audio/bgm/"
+const AMB_DIR: String = "res://assets/audio/ambience/"
 
 var _bgm_player: AudioStreamPlayer
+var _amb_player: AudioStreamPlayer
 var _ui_player: AudioStreamPlayer
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
@@ -18,6 +20,10 @@ func _ready() -> void:
 	_bgm_player = AudioStreamPlayer.new()
 	_bgm_player.volume_db = -8.0
 	add_child(_bgm_player)
+
+	_amb_player = AudioStreamPlayer.new()
+	_amb_player.volume_db = -14.0
+	add_child(_amb_player)
 
 	_ui_player = AudioStreamPlayer.new()
 	_ui_player.volume_db = -4.0
@@ -34,6 +40,9 @@ func _exit_tree() -> void:
 	if _bgm_player != null:
 		_bgm_player.stop()
 		_bgm_player.stream = null
+	if _amb_player != null:
+		_amb_player.stop()
+		_amb_player.stream = null
 	if _ui_player != null:
 		_ui_player.stop()
 		_ui_player.stream = null
@@ -48,11 +57,37 @@ func apply_volume_settings() -> void:
 	var sv := clampf(float(SaveMgr.settings.get("sfx_volume", 1.0)), 0.0, 1.0)
 	if _bgm_player != null:
 		_bgm_player.volume_db = -80.0 if bv <= 0.01 else linear_to_db(bv * 0.42)
+	if _amb_player != null:
+		_amb_player.volume_db = -80.0 if sv <= 0.01 else linear_to_db(sv * 0.22)
 	var sfx_db := -80.0 if sv <= 0.01 else linear_to_db(sv * 0.80)
 	if _ui_player != null:
 		_ui_player.volume_db = sfx_db - 2.0
 	for p in _sfx_pool:
 		p.volume_db = sfx_db
+
+
+func play_ambience(amb_name: String) -> void:
+	apply_volume_settings()
+	if amb_name.is_empty():
+		stop_ambience()
+		return
+	var path := AMB_DIR + amb_name + ".ogg"
+	if not ResourceLoader.exists(path):
+		stop_ambience()
+		return
+	var stream: AudioStream = load(path)
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	if _amb_player.stream == stream and _amb_player.playing:
+		return
+	_amb_player.stream = stream
+	_amb_player.play()
+
+
+func stop_ambience() -> void:
+	if _amb_player != null:
+		_amb_player.stop()
+		_amb_player.stream = null
 
 
 func play_bgm(track_name: String) -> void:

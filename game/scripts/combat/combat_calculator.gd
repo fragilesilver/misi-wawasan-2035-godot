@@ -10,6 +10,34 @@ const COATING_MATRIX: Dictionary = {
 	"OBSIDIAN_HEX": {0: 1.00, 1: 0.70, 2: 0.70, 3: 1.50},
 }
 
+const PROFICIENCY_KEYS: Array[String] = ["MELEE", "ASSAULT", "RAIL", "MISSILE", "EMP"]
+
+
+static func family_key(family: int) -> String:
+	if family >= 0 and family < PROFICIENCY_KEYS.size():
+		return PROFICIENCY_KEYS[family]
+	return "ASSAULT"
+
+
+static func get_proficiency_rank(xp: int) -> Dictionary:
+	if xp >= 500:
+		return {"letter": "S", "acc_bonus": 15, "skill_bonus": 0.10}
+	if xp >= 320:
+		return {"letter": "A", "acc_bonus": 12, "skill_bonus": 0.08}
+	if xp >= 180:
+		return {"letter": "B", "acc_bonus": 9, "skill_bonus": 0.06}
+	if xp >= 90:
+		return {"letter": "C", "acc_bonus": 6, "skill_bonus": 0.04}
+	if xp >= 35:
+		return {"letter": "D", "acc_bonus": 3, "skill_bonus": 0.02}
+	return {"letter": "E", "acc_bonus": 0, "skill_bonus": 0.0}
+
+
+static func get_unit_proficiency(unit: MechUnit, family: int) -> Dictionary:
+	var fkey := family_key(family)
+	var xp: int = int(unit.proficiency.get(fkey, 0))
+	return get_proficiency_rank(xp)
+
 
 static func manhattan(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
@@ -72,7 +100,8 @@ static func calc_hit_chance(
 	if not defender.is_part_broken("legs") and not defender.pilot_ejected:
 		target_evade = defender.base_evade + int(def_cover.get("eva", 0)) + (5 if defender.is_lightweight() else 0)
 
-	var acc := weapon.base_accuracy + elev_mod + flank_mod + weather_mod - target_evade
+	var prof_acc: int = int(get_unit_proficiency(attacker, int(weapon.family))["acc_bonus"])
+	var acc := weapon.base_accuracy + prof_acc + elev_mod + flank_mod + weather_mod - target_evade
 	return clampi(acc, 5, 99)
 
 
@@ -127,12 +156,13 @@ static func resolve_attack(
 	var emp_surge_active: bool = false
 	var ap_refund: int = 0
 
+	var prof_skill_bonus: float = float(get_unit_proficiency(attacker, int(weapon.family))["skill_bonus"])
 	for sk in attacker.skills:
 		if not sk.offensive or triggered_skills.size() >= 3:
 			continue
 		if not sk.allowed_families.is_empty() and not (int(weapon.family) in sk.allowed_families):
 			continue
-		var rate := maxf(0.05, sk.trigger_rate - float(triggered_skills.size()) * 0.05)
+		var rate := maxf(0.05, sk.trigger_rate + prof_skill_bonus - float(triggered_skills.size()) * 0.05)
 		if rng.randf() < rate:
 			triggered_skills.append(sk)
 			triggered_names.append(sk.display_name)

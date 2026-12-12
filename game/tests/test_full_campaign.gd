@@ -85,8 +85,8 @@ func _ready() -> void:
 			"District [%s] (%s) boots cleanly with %d units" % [dist_name, GameState.active_mission_id, b.units.size()])
 		if dist_name == "BRUNEI_MUARA":
 			b.open_unit_inspection(b.units[0])
-			_assert(b.inspect_visible and b._inspect_lbl.text.contains("COATING"),
-				"X-Button Full Unit Inspection card displays Armor Coating & Core Skills")
+			_assert(b.inspect_visible and b._inspect_lbl.text.contains("COATING") and b._inspect_lbl.text.contains("PROFICIENCY"),
+				"X-Button Full Unit Inspection card displays Armor Coating, Core Skills & Weapon Proficiency")
 
 		# Test Belait Hydrogen Pipeline 3x3 blast on M8A!
 		if dist_name == "BELAIT":
@@ -108,6 +108,96 @@ func _ready() -> void:
 			SaveMgr.clear_quick_suspend()
 
 		b.free()
+
+	# 5b. Verify v1.2.0 Full 14-Track BGM + 3 Weather Ambience OGGs
+	var bgm_tracks: Array[String] = [
+		"bgm_title", "bgm_hub_bnet", "bgm_hangar", "bgm_briefing",
+		"bgm_kampong_ayer", "bgm_map_soas", "bgm_map_tutong",
+		"bgm_belait_industrial", "bgm_temburong_canopy", "bgm_rival_meridian",
+		"bgm_boss_conductor", "bgm_finale_apex", "bgm_victory", "bgm_defeat"
+	]
+	var missing_bgm := 0
+	for tr in bgm_tracks:
+		if not ResourceLoader.exists("res://assets/audio/bgm/%s.ogg" % tr):
+			missing_bgm += 1
+	_assert(missing_bgm == 0, "All 14 Phase 2.5 BGM OGG tracks exist and load cleanly")
+
+	var amb_tracks: Array[String] = ["amb_rain", "amb_gale", "amb_river"]
+	var missing_amb := 0
+	for am in amb_tracks:
+		if not ResourceLoader.exists("res://assets/audio/ambience/%s.ogg" % am):
+			missing_amb += 1
+	_assert(missing_amb == 0, "All 3 ambient weather OGG loops (rain/gale/river) exist cleanly")
+	AudioMgr.play_ambience("amb_rain")
+	AudioMgr.stop_ambience()
+
+	# 5c. Verify v1.2.0 Weapon Proficiency (E -> S) accuracy bonus & persistence
+	GameState.reset_new_campaign(false)
+	var rank_e := CombatCalculator.get_proficiency_rank(0)
+	var rank_s := CombatCalculator.get_proficiency_rank(520)
+	_assert(String(rank_e["letter"]) == "E" and int(rank_e["acc_bonus"]) == 0 and String(rank_s["letter"]) == "S" and int(rank_s["acc_bonus"]) == 15,
+		"Weapon Proficiency scales E (0% acc) -> S (+15% acc, +10% skill)")
+	var promoted := GameState.add_weapon_xp("hadi", WeaponData.Family.ASSAULT, 500)
+	_assert(promoted and int(GameState.squad_roster["hadi"]["proficiency"]["ASSAULT"]) >= 500,
+		"GameState.add_weapon_xp promotes Hadi Assault proficiency to Rank S")
+
+	# 5d. Verify v1.2.0 Convoy Escort (M3), 3-Way Faction AI (M7A), Shifting Resonance Surge (M10B), and Boss Barks
+	var battle_ps: PackedScene = load(SceneRouter.SCENES["battle"])
+	GameState.active_mission_id = "M3"
+	var b_m3: BattleScene = battle_ps.instantiate()
+	add_child(b_m3)
+	var has_convoy := false
+	for u in b_m3.units:
+		if u.is_convoy and u.callsign == "CONVOY-01" and u.team == MechUnit.Team.PLAYER:
+			has_convoy = true
+	_assert(has_convoy, "M3 (SOAS Span) spawns allied CONVOY-01 escort carrier")
+	# Check S-rank proficiency boosts calc_hit_chance over E-rank
+	var hadi_u: MechUnit = b_m3.units[0]
+	var enemy_u: MechUnit = b_m3.units[b_m3.units.size() - 1]
+	hadi_u.grid_pos = Vector2i(5, 6)
+	enemy_u.grid_pos = Vector2i(5, 4)
+	var hit_s := CombatCalculator.calc_hit_chance(hadi_u, enemy_u, hadi_u.r_weapon, 1, 1, {"def": 0.0, "eva": 0}, "CLEAR")
+	hadi_u.proficiency["ASSAULT"] = 0
+	var hit_e := CombatCalculator.calc_hit_chance(hadi_u, enemy_u, hadi_u.r_weapon, 1, 1, {"def": 0.0, "eva": 0}, "CLEAR")
+	_assert(hit_s > hit_e, "Rank S Weapon Proficiency raises CombatCalculator hit chance (%d%% > %d%%)" % [hit_s, hit_e])
+	b_m3.free()
+
+	GameState.active_mission_id = "M7A"
+	var b_m7a: BattleScene = battle_ps.instantiate()
+	add_child(b_m7a)
+	var factions: Dictionary = {}
+	var mer_u: MechUnit = null
+	var hantu_u: MechUnit = null
+	for u in b_m7a.units:
+		factions[u.faction] = true
+		if u.faction == "MERIDIAN" and mer_u == null:
+			mer_u = u
+		elif u.faction == "HANTU" and hantu_u == null:
+			hantu_u = u
+	var mer_hostiles := b_m7a.get_hostile_targets_for(mer_u) if mer_u != null else []
+	_assert(factions.has("PLAYER") and factions.has("MERIDIAN") and factions.has("HANTU") and (hantu_u in mer_hostiles),
+		"M7A (KB Shipyard) spawns 3-way factions (PLAYER / MERIDIAN / HANTU) with rival enemy targeting")
+	b_m7a.free()
+
+	GameState.active_mission_id = "M10B"
+	var b_m10b: BattleScene = battle_ps.instantiate()
+	add_child(b_m10b)
+	b_m10b.turn_number = 1
+	var surge_t1 := b_m10b.is_resonance_surge_active()
+	b_m10b.turn_number = 2
+	var surge_t2 := b_m10b.is_resonance_surge_active()
+	var test_u: MechUnit = b_m10b.units[0]
+	test_u.total_weight = test_u.total_output  # Disable lightweight bonus to isolate Relay Surge
+	test_u.refresh_turn_ap(true, true)
+	var ap_surge := test_u.current_ap
+	test_u.refresh_turn_ap(true, false)
+	var ap_normal := test_u.current_ap
+	_assert((not surge_t1) and surge_t2 and ap_surge == ap_normal + 1,
+		"M10B Shifting Resonance Surge activates on even turns and grants +3 AP on Relay Pads (%d vs %d)" % [ap_surge, ap_normal])
+	b_m10b.free()
+
+	var m16_cfg := CampaignDatabase.get_mission("M16")
+	_assert(not String(m16_cfg.get("boss_bark", "")).is_empty(), "Boss missions carry Mid-Battle Boss Dialogue Barks")
 
 	# 6. Verify H700 RAM ceiling (<300 MB total process VmRSS) after loading all 4 districts + all UI scenes!
 	var static_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0

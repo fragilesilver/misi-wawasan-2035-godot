@@ -13,6 +13,7 @@ var _slot_idx: int = 1
 func _ready() -> void:
 	size = Vector2(640, 480)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	AudioMgr.stop_ambience()
 	AudioMgr.play_bgm("bgm_title")
 	_build_ui()
 	_rebuild_menu()

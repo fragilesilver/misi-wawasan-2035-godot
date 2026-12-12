@@ -4,7 +4,8 @@
 # Misi Wawasan 2035.sh + port.json + game.pck into builds/portmaster/Misi_Wawasan_2035_PortMaster.zip.
 set -euo pipefail
 
-ROOT="/home/fragkicul/Work/Misi Wawasan"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 GAME_DIR="$ROOT/game"
 PKG_SRC="$ROOT/packaging/portmaster"
 OUT_DIR="$ROOT/builds/portmaster"
@@ -33,10 +34,10 @@ echo "[2/3] Creating ready-to-drop PortMaster zip archive..."
 mkdir -p "$OUT_DIR"
 ZIP_PATH="$OUT_DIR/Misi_Wawasan_2035_PortMaster.zip"
 rm -f "$ZIP_PATH"
-(cd "$STAGE" && python3 -c "
-import zipfile, pathlib
+(cd "$STAGE" && ZIP_OUT="$ZIP_PATH" python3 -c "
+import os, zipfile, pathlib
 root = pathlib.Path('.')
-with zipfile.ZipFile('$ZIP_PATH', 'w', zipfile.ZIP_DEFLATED) as zf:
+with zipfile.ZipFile(os.environ['ZIP_OUT'], 'w', zipfile.ZIP_DEFLATED) as zf:
     for p in sorted(root.rglob('*')):
         if p.is_file():
             zf.write(p, p.as_posix())
