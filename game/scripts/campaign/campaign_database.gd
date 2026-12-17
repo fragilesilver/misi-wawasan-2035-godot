@@ -30,14 +30,22 @@ static func get_weapons() -> Dictionary:
 
 static func get_skills() -> Dictionary:
 	return {
-		"dtap": SkillData.make("dtap", "DOUBLE TAP", SkillData.Kind.DOUBLE_TAP, 0.25, 0.85, true, [WeaponData.Family.ASSAULT]),
-		"armb": SkillData.make("armb", "ARM BREAKER", SkillData.Kind.TARGET_ARM, 0.22, 1.25, true, [WeaponData.Family.MELEE, WeaponData.Family.ASSAULT, WeaponData.Family.RAIL]),
-		"legsw": SkillData.make("legsw", "LEG SWEEP", SkillData.Kind.TARGET_LEG, 0.22, 1.25, true, [WeaponData.Family.MELEE, WeaponData.Family.ASSAULT, WeaponData.Family.RAIL]),
-		"corep": SkillData.make("corep", "CORE PIERCE", SkillData.Kind.TARGET_BODY, 0.18, 1.30, true, [WeaponData.Family.RAIL, WeaponData.Family.MELEE]),
-		"over": SkillData.make("over", "OVERCLOCK", SkillData.Kind.OVERCLOCK, 0.20, 1.0, true, []),
-		"seject": SkillData.make("seject", "SHOCK EJECT", SkillData.Kind.SHOCK_EJECT, 0.30, 1.15, true, [WeaponData.Family.MELEE, WeaponData.Family.ASSAULT]),
-		"empsurge": SkillData.make("empsurge", "EMP SURGE", SkillData.Kind.EMP_SURGE, 0.28, 1.20, true, [WeaponData.Family.EMP]),
-		"ehold": SkillData.make("ehold", "EMERGENCY HOLD", SkillData.Kind.EMERGENCY_HOLD, 0.30, 1.0, false, []),
+		"dtap": SkillData.make("dtap", "DOUBLE TAP", SkillData.Kind.DOUBLE_TAP, 0.25, 0.85, true, [WeaponData.Family.ASSAULT], "Fires 2x Assault burst at 85% dmg/hit."),
+		"armb": SkillData.make("armb", "ARM BREAKER", SkillData.Kind.TARGET_ARM, 0.22, 1.25, true, [WeaponData.Family.MELEE, WeaponData.Family.ASSAULT, WeaponData.Family.RAIL], "Guaranteed hit to enemy weapon arm (+25% dmg)."),
+		"legsw": SkillData.make("legsw", "LEG SWEEP", SkillData.Kind.TARGET_LEG, 0.22, 1.25, true, [WeaponData.Family.MELEE, WeaponData.Family.ASSAULT, WeaponData.Family.RAIL], "Guaranteed hit to enemy legs (+25% dmg)."),
+		"corep": SkillData.make("corep", "CORE PIERCE", SkillData.Kind.TARGET_BODY, 0.18, 1.30, true, [WeaponData.Family.RAIL, WeaponData.Family.MELEE], "Guaranteed hit straight to Body core (+30% dmg)."),
+		"over": SkillData.make("over", "OVERCLOCK", SkillData.Kind.OVERCLOCK, 0.20, 1.0, true, [], "Refunds +3 AP immediately after firing."),
+		"seject": SkillData.make("seject", "SHOCK EJECT", SkillData.Kind.SHOCK_EJECT, 0.30, 1.15, true, [WeaponData.Family.MELEE, WeaponData.Family.ASSAULT], "+65% Forced Pilot Ejection on damaged foes."),
+		"empsurge": SkillData.make("empsurge", "EMP SURGE", SkillData.Kind.EMP_SURGE, 0.28, 1.20, true, [WeaponData.Family.EMP], "Doubles EMP AP drain (+20% EMP damage)."),
+		"ehold": SkillData.make("ehold", "EMERGENCY HOLD", SkillData.Kind.EMERGENCY_HOLD, 0.30, 1.0, false, [], "Survive a lethal Body blow with 1 HP (once/battle)."),
+		"salvo": SkillData.make("salvo", "FIRST STRIKE", SkillData.Kind.FIRST_STRIKE, 0.24, 1.25, true, [], "+20% Hit & +25% dmg when initiating with 4+ AP left."),
+		"brace": SkillData.make("brace", "AEGIS BRACE", SkillData.Kind.AEGIS_BRACE, 0.26, 1.0, false, [], "Defensive: reduces incoming attack damage by 35%."),
+		"guard": SkillData.make("guard", "SHIELD BASH", SkillData.Kind.SHIELD_BRACE, 0.30, 1.0, false, [], "Defensive: guaranteed Buckler Shield block (+25% mit)."),
+		"revenge": SkillData.make("revenge", "COUNTER SURGE", SkillData.Kind.COUNTER_SURGE, 0.32, 1.0, false, [], "Defensive: refunds +2 AP when executing a counter."),
+		"shatter": SkillData.make("shatter", "HEX BREAKER", SkillData.Kind.HEX_BREAKER, 0.26, 1.15, true, [], "Deals 2.2x damage to Obsidian Hex Shields with any weapon."),
+		"snipe": SkillData.make("snipe", "EAGLE EYE", SkillData.Kind.EAGLE_EYE, 0.24, 1.15, true, [WeaponData.Family.RAIL, WeaponData.Family.MISSILE], "Guaranteed hit ignoring mist/gale/cover (+15% dmg)."),
+		"rush": SkillData.make("rush", "KERIS FLURRY", SkillData.Kind.KERIS_FLURRY, 0.25, 0.78, true, [WeaponData.Family.MELEE], "Strikes twice with Melee (+20% Pilot Eject chance)."),
+		"siphon": SkillData.make("siphon", "AP SIPHON", SkillData.Kind.AP_SIPHON, 0.22, 1.05, true, [], "Steals 2 AP from target on hit and restores +2 AP."),
 	}
 
 
@@ -411,32 +419,63 @@ static func _e(arch: String, pos: Vector2i) -> Dictionary:
 
 static func get_bnet_mail() -> Array[Dictionary]:
 	return [
-		{"id": "mail_latif", "from": "Pak Cik Latif (Bengkel Ayer)", "subj": "RE: Prototype Blade Specs",
+		{"id": "mail_latif", "unlock_after": "", "from": "Pak Cik Latif (Bengkel Ayer)", "subj": "RE: Prototype Blade Specs",
 		 "body": "Hadi! Tell Nura I left the old ITP prototype Vibro-Keris Mk.III locked inside Arkib Perisai.\n\nPasscode is our first frame's name with a zero at the end:  KERIS0\n\nStay safe and bring back intact salvage!"},
-		{"id": "mail_tamoi", "from": "Dayang Amalina (Kg. Tamoi)", "subj": "Boat Race Hover Blueprint",
+		{"id": "mail_tamoi", "unlock_after": "M1", "from": "Dayang Amalina (Kg. Tamoi)", "subj": "Boat Race Hover Blueprint",
 		 "body": "Kak Nura! Our Tamoi river-taxi crew uploaded the Gasing-H7 Hover specs to Arkib Perisai so Enggang can use them.\n\nCode: TAMOI4  (remember our 4th annual regatta win!)"},
-		{"id": "mail_seria", "from": "Foreman Hj. Bakar (Seria)", "subj": "Champion-IX Cargo Manifest",
+		{"id": "mail_seria", "unlock_after": "M3", "from": "Foreman Hj. Bakar (Seria)", "subj": "Champion-IX Cargo Manifest",
 		 "body": "Surya, Meridian's deep-drill cargo logs are weird. I backed up the heavy Pelantar-HV Reactor blueprint on Arkib Perisai.\n\nVault code: RIG09X. Don't let Meridian walk over Belait."},
-		{"id": "mail_ghost", "from": "Dr. Mei-Ling Tan (Temburong)", "subj": "Acoustic Ghost 04 Backup",
+		{"id": "mail_ghost", "unlock_after": "M4", "from": "Dr. Mei-Ling Tan (Temburong)", "subj": "Acoustic Ghost 04 Backup",
 		 "body": "Lt. Hadi, I unlocked my 2031 Temburong resonance lab folder in case comms fail. Inside is the Petir-EX Arc Cannon schematic.\n\nPasscode: GEMA04"},
-		{"id": "mail_rashid", "from": "Col. Rashid (Joint Command)", "subj": "Classified: Test-Range 01",
+		{"id": "mail_rashid", "unlock_after": "M8A|M8B", "from": "Col. Rashid (Joint Command)", "subj": "Classified: Test-Range 01",
 		 "body": "If Squadron Enggang reaches Act III and wants a true veteran sparring challenge, enter ACE235 in Arkib Perisai. Let's see what you've learned."},
-		{"id": "mail_choir", "from": "UNKNOWN // B-NET ECHO", "subj": "0100-WAWASAN-HARMONIC",
+		{"id": "mail_choir", "unlock_after": "M11A|M11B", "from": "UNKNOWN // B-NET ECHO", "subj": "0100-WAWASAN-HARMONIC",
 		 "body": "...SIGNAL MIRROR DETECTED... STEWARDSHIP KEY: WAWAS5 ... MERIDIAN BLACK-BOX: VALK77 ..."},
 	]
 
 
+static func get_unlocked_bnet_mail(completed: Array[String], ng_plus: int = 0, show_all: bool = false) -> Array[Dictionary]:
+	var all := get_bnet_mail()
+	if show_all or ng_plus > 0:
+		return all
+	var out: Array[Dictionary] = []
+	for item in all:
+		if _is_bnet_unlocked(String(item.get("unlock_after", "")), completed):
+			out.append(item)
+	return out
+
+
 static func get_bnet_feeds() -> Array[Dictionary]:
 	return [
-		{"id": "feed_1", "source": "SUARA BRUNEI // BANDAR", "title": "Citizens Rally Behind Squadron Enggang!",
+		{"id": "feed_1", "unlock_after": "", "source": "SUARA BRUNEI // BANDAR", "title": "Citizens Rally Behind Squadron Enggang!",
 		 "body": "Following the Golden Dome & Kampong Ayer engagements, neighborhood coordinators praised the Keris Frame pilots for keeping zero collateral damage on stilt walkways. Free teh tarik awaits the squad at Tamu Kianggeh!"},
-		{"id": "feed_2", "source": "METEO BRUNEI 2035", "title": "Equatorial Weather Advisory (BNT UTC+8)",
+		{"id": "feed_2", "unlock_after": "", "source": "METEO BRUNEI 2035", "title": "Equatorial Weather Advisory (BNT UTC+8)",
 		 "body": "Heavy Tropical Downpour over Temburong & Brunei-Muara (+20% EMP conductivity, -15% Thermal output). Dense Mist over Tasek Merimbun. Coastal Gales along SOAS Bridge & Champion-IX Offshore."},
-		{"id": "feed_3", "source": "BELAIT ENERGY WATCH", "title": "Hydrogen Conduit Safety Notice",
+		{"id": "feed_3", "unlock_after": "M3", "source": "BELAIT ENERGY WATCH", "title": "Hydrogen Conduit Safety Notice",
 		 "body": "Pressurized cyan Hydrogen Pipelines along the Seria Corridor and Champion-IX are volatile under live fire—rupture triggers an immediate 3x3 thermal blast radius!"},
-		{"id": "feed_4", "source": "BENGKEL AYER FORUM", "title": "Tip: Forced Ejection & Intact Salvage",
-		 "body": "Pilot tip from Kg. Tamoi: Breaking enemy arms/legs with Melee or Shotguns triggers Shock Ejection. Move adjacent and use Field Capture (4 AP) to claim massive Salvage bonuses!"},
+		{"id": "feed_4", "unlock_after": "M1", "source": "BENGKEL AYER FORUM", "title": "Tip: Forced Ejection & Intact Salvage",
+		 "body": "Pilot tip from Kg. Tamoi: Breaking enemy arms/legs with Melee or Shotguns triggers Shock Ejection. Move adjacent and use Field Capture (4 AP) to claim enemy weapons & massive Salvage bonuses!"},
 	]
+
+
+static func get_unlocked_bnet_feeds(completed: Array[String], ng_plus: int = 0, show_all: bool = false) -> Array[Dictionary]:
+	var all := get_bnet_feeds()
+	if show_all or ng_plus > 0:
+		return all
+	var out: Array[Dictionary] = []
+	for item in all:
+		if _is_bnet_unlocked(String(item.get("unlock_after", "")), completed):
+			out.append(item)
+	return out
+
+
+static func _is_bnet_unlocked(req: String, completed: Array[String]) -> bool:
+	if req.is_empty():
+		return true
+	for opt in req.split("|"):
+		if opt in completed:
+			return true
+	return false
 
 
 static func get_bnet_vaults() -> Array[Dictionary]:

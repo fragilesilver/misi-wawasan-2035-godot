@@ -10,7 +10,10 @@ var tab_mode: int = 0  # 0=EQUIP, 1=CORE SKILLS, 2=SHOP
 var row_idx: int = 0
 var notice: String = "Pak Cik Latif: Swap parts, slot Core Skills, or tune reactors!"
 
-const SKILL_IDS: Array[String] = ["over", "armb", "legsw", "corep", "dtap", "seject", "empsurge", "ehold"]
+const SKILL_IDS: Array[String] = [
+	"over", "armb", "legsw", "corep", "dtap", "seject", "empsurge", "ehold",
+	"salvo", "brace", "guard", "revenge", "shatter", "snipe", "rush", "siphon"
+]
 
 var _top_lbl: Label
 var _list_lbl: Label
@@ -182,16 +185,22 @@ func _refresh() -> void:
 		_prompt_lbl.text = "[Up/Down] Slot  [Left/Right/A] Cycle  [L1/R1] Pilot  [Y] Skills/Shop  [B] Hub"
 	elif tab_mode == 1:
 		var sk_db := CampaignDatabase.get_skills()
-		var lines: PackedStringArray = ["CORE COMPUTER SKILLS (%d / %d SLOTS):" % [cur_sk.size(), max_slots], ""]
-		for i in range(SKILL_IDS.size()):
+		var lines: PackedStringArray = ["CORE COMPUTER SKILLS (%d / %d SLOTS) [%d/16]:" % [cur_sk.size(), max_slots, row_idx + 1], ""]
+		var win_size := 10
+		var start_i := clampi(row_idx - 4, 0, maxi(0, SKILL_IDS.size() - win_size))
+		var end_i := mini(SKILL_IDS.size(), start_i + win_size)
+		for i in range(start_i, end_i):
 			var sid := SKILL_IDS[i]
 			var sd: SkillData = sk_db[sid]
 			var eq := "[ON] " if sid in cur_sk else "[  ] "
-			lines.append(("> " if i == row_idx else "  ") + eq + "%s (%d%%)" % [sd.display_name, int(sd.trigger_rate * 100)])
+			var tag := "OFF" if sd.offensive else "DEF"
+			lines.append(("> " if i == row_idx else "  ") + eq + "%s (%d%% %s)" % [sd.display_name, int(sd.trigger_rate * 100), tag])
+		var cur_sd: SkillData = sk_db[SKILL_IDS[row_idx % SKILL_IDS.size()]]
 		lines.append("")
-		lines.append("TIP: Unlock WAWAS5 in B-NET to expand Core Computer from 4 -> 6 slots!")
+		lines.append("EFFECT: " + cur_sd.description)
+		lines.append("TIP: Decrypt WAWAS5 in B-NET to expand 4 -> 6 slots!")
 		_list_lbl.text = "\n".join(lines)
-		_prompt_lbl.text = "[Up/Down] Skill  [A / Z] Toggle Slot  [L1/R1] Pilot  [Y] Shop  [B] Hub"
+		_prompt_lbl.text = "[Up/Down] Scroll 16 Skills  [A] Toggle Slot  [L1/R1] Pilot  [Y] Shop  [B] Hub"
 	else:
 		var shop := CampaignDatabase.get_shop_catalog()
 		var lines: PackedStringArray = ["BENGKEL AYER SHOP & TUNING:", ""]

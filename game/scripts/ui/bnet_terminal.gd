@@ -8,6 +8,7 @@ const CHARSET: String = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 var tab_idx: int = 0
 var row_idx: int = 0
+var show_full_archive: bool = false
 
 # Passcode Wheel state for ARKIB PERISAI (6-char D-Pad wheel + quick-fill spotted codes!)
 var code_chars: Array[int] = [10, 4, 17, 8, 18, 26]  # Defaults to K-E-R-I-S-0 for fast testing/onboarding
@@ -101,23 +102,29 @@ func _refresh() -> void:
 	_tab_lbl.text = " ".join(hdr)
 
 	match tab_idx:
-		0: # SURAT-E
-			var mail := CampaignDatabase.get_bnet_mail()
-			row_idx = clampi(row_idx, 0, mail.size() - 1)
-			var ls: PackedStringArray = ["INBOX (BNT UTC+8):", ""]
+		0: # SURAT-E (Progressive Campaign Unlock + Optional Full Archive)
+			var total_mail := CampaignDatabase.get_bnet_mail().size()
+			var mail := CampaignDatabase.get_unlocked_bnet_mail(GameState.completed_missions, GameState.ng_plus_count, show_full_archive)
+			row_idx = clampi(row_idx, 0, maxi(0, mail.size() - 1))
+			var arch_tag := " [ALL]" if show_full_archive else ""
+			var ls: PackedStringArray = ["INBOX (%d/%d)%s:" % [mail.size(), total_mail, arch_tag], ""]
 			for i in range(mail.size()):
 				ls.append(("> " if i == row_idx else "  ") + String(mail[i]["subj"]))
+			if mail.size() < total_mail and not show_full_archive:
+				ls.append("")
+				ls.append("(Clear more missions to receive %d encrypted messages, or press [Y] for Archive)" % (total_mail - mail.size()))
 			_left_lbl.text = "\n".join(ls)
 			var m: Dictionary = mail[row_idx]
 			_right_lbl.text = "FROM: %s\nSUBJ: %s\n--------------------------------\n\n%s" % [
 				String(m["from"]), String(m["subj"]), String(m["body"])
 			]
-			_prompt_lbl.text = "[L1/R1] Switch Tab   [Up/Down] Select Mail   [B / X] Return to Hub"
+			_prompt_lbl.text = "[L1/R1] Tab  [Up/Down] Select  [Y] Archive  [B] Return to Hub"
 
-		1: # SUARA BRUNEI
-			var feeds := CampaignDatabase.get_bnet_feeds()
-			row_idx = clampi(row_idx, 0, feeds.size() - 1)
-			var ls: PackedStringArray = ["PUBLIC BULLETIN FEEDS:", ""]
+		1: # SUARA BRUNEI (Progressive News Feed)
+			var total_feeds := CampaignDatabase.get_bnet_feeds().size()
+			var feeds := CampaignDatabase.get_unlocked_bnet_feeds(GameState.completed_missions, GameState.ng_plus_count, show_full_archive)
+			row_idx = clampi(row_idx, 0, maxi(0, feeds.size() - 1))
+			var ls: PackedStringArray = ["PUBLIC BULLETINS (%d/%d):" % [feeds.size(), total_feeds], ""]
 			for i in range(feeds.size()):
 				ls.append(("> " if i == row_idx else "  ") + String(feeds[i]["title"]))
 			_left_lbl.text = "\n".join(ls)
@@ -125,7 +132,7 @@ func _refresh() -> void:
 			_right_lbl.text = "%s\n%s\n--------------------------------\n\n%s" % [
 				String(fd["source"]), String(fd["title"]), String(fd["body"])
 			]
-			_prompt_lbl.text = "[L1/R1] Switch Tab   [Up/Down] Browse Feeds   [B / X] Return to Hub"
+			_prompt_lbl.text = "[L1/R1] Tab  [Up/Down] Browse  [Y] Archive  [B] Return to Hub"
 
 		2: # ARKIB PERISAI (PASSCODE VAULT)
 			var vaults := CampaignDatabase.get_bnet_vaults()
@@ -205,6 +212,12 @@ func _input(event: InputEvent) -> void:
 			_refresh()
 		return
 
+	if event.is_action_pressed("btn_y") and (tab_idx == 0 or tab_idx == 1):
+		show_full_archive = not show_full_archive
+		row_idx = 0
+		AudioMgr.play_ui("sfx_ui_tab")
+		_refresh()
+		return
 	if event.is_action_pressed("move_up"):
 		row_idx = maxi(0, row_idx - 1)
 		AudioMgr.play_ui("sfx_ui_cursor")

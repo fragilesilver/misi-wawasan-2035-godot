@@ -290,10 +290,13 @@ func _animate_volley(
 				var p_lbl := String(ev.get("part", "")).to_upper()
 				_spawn_popup(impact_pos, "-%d %s" % [dmg, p_lbl], Color("#FFD166"))
 
-			# Hit flash + integer shake + brief hit-stop
+			# Hit flash + directional recoil + integer shake + crisp hit-stop
 			target_mat.set_shader_parameter("hit_flash", 1.0)
-			_shake_stage(4 if weapon.family == WeaponData.Family.MELEE else 2)
-			await _wait(0.07)
+			target_node.position.x += dir * 5.0
+			var is_heavy := (weapon.family == WeaponData.Family.MELEE or weapon.family == WeaponData.Family.RAIL or bool(ev.get("hex_shattered", false)))
+			_shake_stage(5 if is_heavy else 2)
+			await _wait(0.09 if is_heavy else 0.065)
+			target_node.position.x -= dir * 5.0
 			target_mat.set_shader_parameter("hit_flash", 0.0)
 		else:
 			AudioMgr.play_sfx("sfx_hit_miss_whiz")
@@ -316,7 +319,14 @@ func _animate_volley(
 		await _wait(0.24)
 
 	if int(res.get("ap_drained", 0)) > 0:
-		_spawn_popup(target_node.position + Vector2(0, -68), "EMP -%d AP!" % int(res["ap_drained"]), Color("#6FFFE9"))
+		_spawn_popup(target_node.position + Vector2(0, -68), "-%d AP!" % int(res["ap_drained"]), Color("#6FFFE9"))
+
+	if int(res.get("ap_refund", 0)) > 0:
+		_spawn_popup(actor_node.position + Vector2(0, -64), "+%d AP!" % int(res["ap_refund"]), Color("#4CE0D2"))
+
+	var def_skills: Array = res.get("defensive_skills", [])
+	if not def_skills.is_empty():
+		_spawn_popup(target_node.position + Vector2(0, -82), ", ".join(def_skills) + "!", Color("#E6B84C"))
 
 	if bool(res.get("pilot_ejected", false)):
 		AudioMgr.play_sfx("sfx_pilot_eject")

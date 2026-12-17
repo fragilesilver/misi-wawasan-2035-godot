@@ -215,6 +215,65 @@ func _ready() -> void:
 	var m16_cfg := CampaignDatabase.get_mission("M16")
 	_assert(not String(m16_cfg.get("boss_bark", "")).is_empty(), "Boss missions carry Mid-Battle Boss Dialogue Barks")
 
+	# 5e. Verify v1.3.0 Distinct Enemy Chassis Sprites, Full 16 Battle Skills, Weather Overlays, Progressive B-NET & Salvage Loot
+	var new_bodies: Array[String] = ["body_meridian", "body_strider", "body_monolith", "body_prime"]
+	var missing_bodies := 0
+	for bk in new_bodies:
+		for sz in ["48", "96"]:
+			if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [bk, sz]):
+				missing_bodies += 1
+	_assert(missing_bodies == 0, "All 4 new enemy chassis sprites (meridian/strider/monolith/prime) exist at 48x48 & 96x96")
+
+	var all_skills := CampaignDatabase.get_skills()
+	_assert(all_skills.size() == 16 and not (all_skills["siphon"] as SkillData).description.is_empty(),
+		"CampaignDatabase contains all 16 Phase 1.6 Battle Skills with Hangar descriptions")
+
+	# Test Progressive B-NET Mail unlocking
+	var mail_m0 := CampaignDatabase.get_unlocked_bnet_mail([], 0, false)
+	var mail_m4 := CampaignDatabase.get_unlocked_bnet_mail(["M1", "M3", "M4"], 0, false)
+	var mail_all := CampaignDatabase.get_unlocked_bnet_mail([], 0, true)
+	_assert(mail_m0.size() < mail_m4.size() and mail_m4.size() < mail_all.size() and mail_all.size() == 6,
+		"B-NET SURAT-E unlocks progressively (%d -> %d -> %d archive)" % [mail_m0.size(), mail_m4.size(), mail_all.size()])
+
+	# Test WeatherOverlay (MIST / GALE / FIREFLIES) + Intact Field-Capture Salvage Gear + New Skills (HEX_BREAKER / AP_SIPHON)
+	GameState.reset_new_campaign(false)
+	GameState.active_mission_id = "M7A"
+	var b_v13: BattleScene = battle_ps.instantiate()
+	add_child(b_v13)
+	var mer_target: MechUnit = null
+	for u in b_v13.units:
+		if u.faction == "MERIDIAN":
+			mer_target = u
+			break
+	var salvaged_name := b_v13.claim_salvaged_gear(mer_target) if mer_target != null else ""
+	_assert(mer_target != null and mer_target.body_sprite_key == "body_meridian" and not salvaged_name.is_empty() and ("talon_rifle" in GameState.weapon_inventory),
+		"M7A Meridian chassis uses body_meridian & Field Capture salvages %s into Hangar inventory" % salvaged_name)
+
+	# Test AP_SIPHON + HEX_BREAKER guaranteed trigger (trigger_rate = 1.0)
+	var rng_v13 := RandomNumberGenerator.new()
+	rng_v13.seed = 42
+	var atk_u: MechUnit = b_v13.units[0]
+	atk_u.grid_pos = Vector2i(4, 3)
+	atk_u.current_ap = 6
+	atk_u.skills = [
+		SkillData.make("shatter_t", "HEX BREAKER", SkillData.Kind.HEX_BREAKER, 1.0, 1.15, true, []),
+		SkillData.make("siphon_t", "AP SIPHON", SkillData.Kind.AP_SIPHON, 1.0, 1.0, true, []),
+	]
+	mer_target.grid_pos = Vector2i(4, 2)
+	mer_target.hex_shield_hp = 40
+	mer_target.current_ap = 10
+	var res_v13 := CombatCalculator.resolve_attack(atk_u, mer_target, atk_u.r_weapon, b_v13.grid, rng_v13)
+	_assert(bool(res_v13["hex_shattered"]) and int(res_v13["ap_drained"]) >= 2 and int(res_v13["ap_refund"]) >= 2,
+		"v1.3 Skills HEX BREAKER & AP SIPHON shatter Hex Shield and steal AP cleanly")
+	b_v13.free()
+
+	GameState.active_mission_id = "M6B"
+	var b_fireflies: BattleScene = battle_ps.instantiate()
+	add_child(b_fireflies)
+	_assert(b_fireflies._weather_overlay != null and b_fireflies._weather_overlay.mode == "FIREFLIES",
+		"Temburong M6B initializes procedural FIREFLIES weather overlay cleanly")
+	b_fireflies.free()
+
 	# 6. Verify H700 RAM ceiling (<300 MB total process VmRSS) after loading all 4 districts + all UI scenes!
 	var static_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 	var rss_mb := _read_linux_rss_mb()

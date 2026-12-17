@@ -138,7 +138,7 @@ static func preview_exchange(
 
 static func resolve_attack(
 	attacker: MechUnit, defender: MechUnit, weapon: WeaponData,
-	grid: TacticalGrid, rng: RandomNumberGenerator
+	grid: TacticalGrid, rng: RandomNumberGenerator, is_counter: bool = false
 ) -> Dictionary:
 	var atk_elev := grid.get_elevation(attacker.grid_pos)
 	var def_elev := grid.get_elevation(defender.grid_pos)
@@ -146,14 +146,19 @@ static func resolve_attack(
 	var hit_pct := calc_hit_chance(attacker, defender, weapon, atk_elev, def_elev, def_cover, grid.weather)
 	var flank_mod := get_flank_bonus(attacker.grid_pos, defender.grid_pos, defender.facing)
 
-	# 1. Sequential Skill Chain Roll (max 3 links, -5% damping per link)
+	# 1. Sequential Offensive Skill Chain Roll (max 3 links, -5% damping per link)
 	var triggered_skills: Array[SkillData] = []
 	var triggered_names: Array[String] = []
+	var defensive_names: Array[String] = []
 	var forced_part: String = ""
 	var skill_dmg_mult: float = 1.0
 	var extra_burst: bool = false
 	var shock_eject_active: bool = false
 	var emp_surge_active: bool = false
+	var hex_breaker_active: bool = false
+	var eagle_eye_active: bool = false
+	var keris_flurry_active: bool = false
+	var ap_siphon_active: bool = false
 	var ap_refund: int = 0
 
 	var prof_skill_bonus: float = float(get_unit_proficiency(attacker, int(weapon.family))["skill_bonus"])
@@ -161,6 +166,8 @@ static func resolve_attack(
 		if not sk.offensive or triggered_skills.size() >= 3:
 			continue
 		if not sk.allowed_families.is_empty() and not (int(weapon.family) in sk.allowed_families):
+			continue
+		if sk.kind == SkillData.Kind.FIRST_STRIKE and (is_counter or attacker.current_ap < 4):
 			continue
 		var rate := maxf(0.05, sk.trigger_rate + prof_skill_bonus - float(triggered_skills.size()) * 0.05)
 		if rng.randf() < rate:
@@ -182,8 +189,41 @@ static func resolve_attack(
 					shock_eject_active = true
 				SkillData.Kind.EMP_SURGE:
 					emp_surge_active = true
+				SkillData.Kind.FIRST_STRIKE:
+					hit_pct = mini(99, hit_pct + 20)
+				SkillData.Kind.HEX_BREAKER:
+					hex_breaker_active = true
+				SkillData.Kind.EAGLE_EYE:
+					eagle_eye_active = true
+					hit_pct = mini(99, hit_pct + 20)
+				SkillData.Kind.KERIS_FLURRY:
+					keris_flurry_active = true
+					extra_burst = true
+				SkillData.Kind.AP_SIPHON:
+					ap_siphon_active = true
 
-	var guaranteed_hit := not forced_part.is_empty()
+	# Counter Surge (Defensive skill triggered when executing a counter-attack)
+	if is_counter:
+		for csk in attacker.skills:
+			if csk.kind == SkillData.Kind.COUNTER_SURGE and rng.randf() < csk.trigger_rate:
+				ap_refund += 2
+				triggered_names.append(csk.display_name)
+				break
+
+	# 1b. Defender Passive / Defensive Skill Roll (Aegis Brace / Shield Brace)
+	var brace_mult: float = 1.0
+	var forced_shield: bool = false
+	for dsk in defender.skills:
+		if dsk.offensive:
+			continue
+		if dsk.kind == SkillData.Kind.AEGIS_BRACE and rng.randf() < dsk.trigger_rate:
+			brace_mult = minf(brace_mult, 0.65)
+			defensive_names.append(dsk.display_name)
+		elif dsk.kind == SkillData.Kind.SHIELD_BRACE and defender.has_active_shield() and flank_mod < 20 and rng.randf() < dsk.trigger_rate:
+			forced_shield = true
+			defensive_names.append(dsk.display_name)
+
+	var guaranteed_hit := (not forced_part.is_empty()) or eagle_eye_active
 	var total_shots := weapon.hits * (2 if extra_burst else 1)
 	var w_mult := get_weather_damage_mult(weapon.damage_type, grid.weather)
 
@@ -201,10 +241,12 @@ static func resolve_attack(
 			hit_events.append({"hit": false, "dmg": 0, "part": "", "shielded": false, "hex_hit": false})
 			continue
 
-		# Hex Energy Shield soak (EMP deals 2x to Hex Shields!)
+		# Hex Energy Shield soak (EMP deals 2x; HEX BREAKER deals 2.2x with any weapon!)
 		if defender.hex_shield_hp > 0:
 			var hex_mult := 2.0 if weapon.damage_type == WeaponData.DamageType.EMP else 1.0
-			var hex_dmg := maxi(1, int(round(float(weapon.power_per_hit) * skill_dmg_mult * w_mult * hex_mult)))
+			if hex_breaker_active:
+				hex_mult = maxf(hex_mult, 2.2)
+			var hex_dmg := maxi(1, int(round(float(weapon.power_per_hit) * skill_dmg_mult * w_mult * hex_mult * brace_mult)))
 			defender.hex_shield_hp = maxi(0, defender.hex_shield_hp - hex_dmg)
 			total_damage += hex_dmg
 			var broke_hex := defender.hex_shield_hp == 0
@@ -219,15 +261,16 @@ static func resolve_attack(
 			part_key = _pick_intact_part(defender, rng)
 
 		var c_mult := get_coating_mult(defender.coating, weapon.damage_type, false)
-		var raw_dmg := float(weapon.power_per_hit) * skill_dmg_mult * w_mult * c_mult
+		var raw_dmg := float(weapon.power_per_hit) * skill_dmg_mult * w_mult * c_mult * brace_mult
 
 		# Physical Shield Intercept check (bypassed from Rear flank)
 		var shielded := false
-		if defender.has_active_shield() and flank_mod < 20 and not guaranteed_hit:
-			if rng.randf() < 0.55:
+		if defender.has_active_shield() and flank_mod < 20 and (forced_shield or not guaranteed_hit):
+			if forced_shield or rng.randf() < 0.55:
 				shielded = true
 				part_key = "l_arm"
-				var mit := defender.shield_mitigation * (0.5 if weapon.damage_type == WeaponData.DamageType.IMPACT else 1.0)
+				var base_mit := defender.shield_mitigation + (0.25 if forced_shield else 0.0)
+				var mit := clampf(base_mit * (0.5 if weapon.damage_type == WeaponData.DamageType.IMPACT else 1.0), 0.1, 0.75)
 				raw_dmg *= (1.0 - mit)
 
 		var part_dict: Dictionary = defender.parts[part_key]
@@ -246,6 +289,7 @@ static func resolve_attack(
 				if dsk.kind == SkillData.Kind.EMERGENCY_HOLD and rng.randf() < dsk.trigger_rate:
 					part_dict["hp"] = 1
 					defender.emergency_hold_used = true
+					defensive_names.append(dsk.display_name)
 					break
 
 		var just_broke := (prev_hp > 0 and int(part_dict["hp"]) == 0)
@@ -261,19 +305,24 @@ static func resolve_attack(
 			"shielded": shielded, "hex_hit": false, "part_broke": just_broke
 		})
 
-	# EMP AP Drain & Jamming
-	if weapon.ap_drain > 0 and total_damage > 0 and defender.is_alive():
-		var drain := weapon.ap_drain * (2 if emp_surge_active else 1) + (1 if grid.weather == "RAIN" else 0)
+	# EMP AP Drain & Jamming + AP Siphon skill
+	if (weapon.ap_drain > 0 or ap_siphon_active) and total_damage > 0 and defender.is_alive():
+		var drain := 0
+		if weapon.ap_drain > 0:
+			drain += weapon.ap_drain * (2 if emp_surge_active else 1) + (1 if grid.weather == "RAIN" else 0)
+			defender.emp_jam_turns = maxi(defender.emp_jam_turns, 1)
+		if ap_siphon_active:
+			drain += 2
+			ap_refund += 2
 		var before_ap := defender.current_ap
 		defender.current_ap = maxi(0, defender.current_ap - drain)
 		total_ap_drained = before_ap - defender.current_ap
-		defender.emp_jam_turns = maxi(defender.emp_jam_turns, 1)
 
 	# Forced Pilot Ejection check (Enemy non-boss frames only when still alive)
 	var ejected_now := false
 	if defender.is_active_combatant() and defender.team == MechUnit.Team.ENEMY:
 		var body_pct := float(defender.parts["body"]["hp"]) / maxf(1.0, float(defender.parts["body"]["max_hp"]))
-		var eject_chance := weapon.eject_bonus
+		var eject_chance := weapon.eject_bonus + (0.20 if keris_flurry_active else 0.0)
 		if shock_eject_active and (not broken_parts.is_empty() or body_pct < 0.55):
 			eject_chance += 0.65
 		if broken_parts.size() >= 1 and body_pct < 0.45:
@@ -291,6 +340,7 @@ static func resolve_attack(
 
 	return {
 		"triggered_skills": triggered_names,
+		"defensive_skills": defensive_names,
 		"hit_events": hit_events,
 		"broken_parts": broken_parts,
 		"hex_shattered": hex_shattered,

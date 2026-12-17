@@ -33,11 +33,13 @@ var threat_visible: bool = false
 var perf_visible: bool = false
 var inspect_visible: bool = false
 var frames_captured: int = 0
+var salvaged_weapons: Array[String] = []
 var total_player_dmg_taken: int = 0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _camera: Camera2D
 var _weather_fx: AnimatedSprite2D
+var _weather_overlay: WeatherOverlay
 
 var _dialogue_lines: Array[Dictionary] = []
 var _dialogue_idx: int = 0
@@ -87,11 +89,15 @@ func _ready() -> void:
 
 	_spawn_mission_units()
 	_build_hud()
-	if String(mission_cfg["weather"]) == "RAIN":
+	var w_str := String(mission_cfg["weather"])
+	if w_str == "RAIN":
 		_spawn_rain_overlay()
+	if w_str == "MIST" or w_str == "GALE":
+		_spawn_procedural_weather(w_str)
+	elif String(mission_cfg["district"]) == "TEMBURONG":
+		_spawn_procedural_weather("FIREFLIES")
 
 	AudioMgr.play_bgm(String(mission_cfg["bgm"]))
-	var w_str := String(mission_cfg["weather"])
 	if w_str == "RAIN":
 		AudioMgr.play_ambience("amb_rain")
 	elif w_str == "GALE":
@@ -188,39 +194,39 @@ func _spawn_enemy_archetype(arch: String, pos: Vector2i, idx: int, wpns: Diction
 		"strider":
 			cfg = {"id": "strider_%d" % idx, "pilot": "Signal Sniper", "callsign": "RESONANCE STRIDER", "mech": "Jangkung-3",
 				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
-				"leg_class": "BIPED", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_biped",
+				"leg_class": "BIPED", "coating": "OBSIDIAN_HEX", "body_key": "body_strider", "legs_key": "legs_biped",
 				"body_hp": 110, "arm_hp": 58, "leg_hp": 68, "armor": 9, "evade": 12,
-				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": false, "hex_shield": 0, "skills": [sks["corep"]]}
+				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": false, "hex_shield": 0, "skills": [sks["corep"], sks["snipe"]]}
 		"monolith":
 			cfg = {"id": "mono_%d" % idx, "pilot": "Proxy Bastion", "callsign": "AEGIS MONOLITH", "mech": "Benteng-4",
 				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
-				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_heavy",
+				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_monolith", "legs_key": "legs_heavy",
 				"body_hp": 145, "arm_hp": 78, "leg_hp": 88, "armor": 13, "evade": 6,
-				"r_wpn": wpns["hpulse"], "l_wpn": null, "shield": true, "hex_shield": 70, "skills": []}
+				"r_wpn": wpns["hpulse"], "l_wpn": null, "shield": true, "hex_shield": 70, "skills": [sks["brace"]]}
 		"meridian":
 			cfg = {"id": "mer_%d" % idx, "pilot": "Meridian Merc", "callsign": "TALON TROOPER %02d" % idx, "mech": "Talon-M5",
 				"palette": "meridian", "portrait": "res://assets/portraits/portrait_vance.png",
-				"leg_class": "BIPED", "coating": "CERAMIC", "body_key": "body_keris", "legs_key": "legs_biped",
+				"leg_class": "BIPED", "coating": "CERAMIC", "body_key": "body_meridian", "legs_key": "legs_biped",
 				"body_hp": 130, "arm_hp": 70, "leg_hp": 82, "armor": 11, "evade": 16,
-				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris"], "shield": true, "hex_shield": 0, "skills": [sks["dtap"]]}
+				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris"], "shield": true, "hex_shield": 0, "skills": [sks["dtap"], sks["revenge"]]}
 		"meridian_ace":
 			cfg = {"id": "vance_%d" % idx, "pilot": "Vespera Vance", "callsign": "VALKYRIE-0", "mech": "Talon-M7 Sovereign",
 				"palette": "meridian", "portrait": "res://assets/portraits/portrait_vance.png",
-				"leg_class": "HOVER", "coating": "CERAMIC", "body_key": "body_keris", "legs_key": "legs_hover",
+				"leg_class": "HOVER", "coating": "CERAMIC", "body_key": "body_meridian", "legs_key": "legs_hover",
 				"body_hp": 180, "arm_hp": 96, "leg_hp": 105, "armor": 14, "evade": 20, "max_ap": 16,
-				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris3"], "shield": true, "hex_shield": 50, "skills": [sks["over"], sks["armb"], sks["dtap"]]}
+				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris3"], "shield": true, "hex_shield": 50, "skills": [sks["over"], sks["salvo"], sks["dtap"], sks["guard"]]}
 		"conductor":
 			cfg = {"id": "cond_%d" % idx, "pilot": "Resonance Proxy", "callsign": "CONDUCTOR PEMANDU", "mech": "Pemandu-X",
 				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
 				"leg_class": "HOVER", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_hover",
 				"body_hp": 195, "arm_hp": 100, "leg_hp": 110, "armor": 14, "evade": 16, "max_ap": 16,
-				"r_wpn": wpns["hrail"], "l_wpn": wpns["hlance"], "shield": false, "hex_shield": 90, "skills": [sks["over"], sks["armb"]]}
+				"r_wpn": wpns["hrail"], "l_wpn": wpns["hlance"], "shield": false, "hex_shield": 90, "skills": [sks["over"], sks["armb"], sks["siphon"]]}
 		_: # prime_conductor
 			cfg = {"id": "prime_%d" % idx, "pilot": "Sentinel Archive", "callsign": "SUARA PERTAMA (APEX)", "mech": "Prime Conductor",
 				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
-				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_heavy",
+				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_prime", "legs_key": "legs_heavy",
 				"body_hp": 260, "arm_hp": 125, "leg_hp": 135, "armor": 16, "evade": 12, "max_ap": 18,
-				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": true, "hex_shield": 120, "skills": [sks["over"], sks["corep"]]}
+				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": true, "hex_shield": 120, "skills": [sks["over"], sks["corep"], sks["siphon"], sks["brace"]]}
 
 	cfg["team"] = MechUnit.Team.ENEMY
 	cfg["faction"] = "MERIDIAN" if (arch == "meridian" or arch == "meridian_ace") else "HANTU"
@@ -346,6 +352,40 @@ func _spawn_rain_overlay() -> void:
 	_weather_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	weather_layer.add_child(_weather_fx)
 	_weather_fx.play("play")
+
+
+func _spawn_procedural_weather(w_mode: String) -> void:
+	var w_layer := CanvasLayer.new()
+	w_layer.layer = 5
+	add_child(w_layer)
+	_weather_overlay = WeatherOverlay.new()
+	_weather_overlay.configure(w_mode)
+	w_layer.add_child(_weather_overlay)
+
+
+func _spawn_map_popup(world_pos: Vector2, text: String, col: Color) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = (world_pos + Vector2(-38, -42)).round()
+	lbl.z_index = 450
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color("#0B1220"))
+	lbl.add_theme_constant_override("outline_size", 3)
+	lbl.add_theme_font_size_override("font_size", 11)
+	add_child(lbl)
+	var tw := create_tween()
+	tw.tween_property(lbl, "position:y", lbl.position.y - 20.0, 0.70)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.70)
+	tw.finished.connect(lbl.queue_free)
+
+
+func claim_salvaged_gear(u: MechUnit) -> String:
+	for w in [u.r_weapon, u.l_weapon]:
+		if w != null and not (w.id in GameState.weapon_inventory):
+			GameState.weapon_inventory.append(w.id)
+			salvaged_weapons.append(w.display_name)
+			return w.display_name
+	return ""
 
 
 func _build_hud() -> void:
@@ -786,8 +826,10 @@ func _handle_action_menu(event: InputEvent) -> void:
 				selected_unit.current_ap -= 4
 				cap_target.captured = true
 				frames_captured += 1
+				var loot := claim_salvaged_gear(cap_target)
 				AudioMgr.play_sfx("sfx_field_capture")
 				VfxMgr.spawn_one_shot(self, "energy_core", cap_target.position + Vector2(0, -16))
+				_spawn_map_popup(cap_target.position, "CAPTURED!" if loot.is_empty() else "SALVAGED %s!" % loot, Color("#E6B84C"))
 				_action_box.visible = false
 				selected_unit = null
 				state = State.CURSOR_FREE
@@ -796,9 +838,10 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"REPAIR":
 				selected_unit.current_ap -= 3
-				selected_unit.apply_repair_pack()
+				var healed := selected_unit.apply_repair_pack()
 				AudioMgr.play_sfx("sfx_repair_nanite")
 				VfxMgr.spawn_one_shot(self, "heal", selected_unit.position + Vector2(0, -14))
+				_spawn_map_popup(selected_unit.position, "REPAIR +%d HP" % healed, Color("#6FFFE9"))
 				_action_box.visible = false
 				selected_unit = null
 				state = State.CURSOR_FREE
@@ -825,8 +868,10 @@ func detonate_hydrogen_pipeline(pipe_tile: Vector2i) -> int:
 			hits += 1
 			if u.hex_shield_hp > 0:
 				u.hex_shield_hp = maxi(0, u.hex_shield_hp - 55)
+				_spawn_map_popup(u.position, "HEX -55 BLAST!", Color("#A855F7"))
 			else:
 				u.parts["body"]["hp"] = maxi(0, int(u.parts["body"]["hp"]) - 55)
+				_spawn_map_popup(u.position, "-55 PIPELINE!", Color("#FF6B35"))
 				if int(u.parts["body"]["hp"]) <= 0:
 					u.destroyed = true
 	return hits
@@ -881,7 +926,7 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	var counter_res: Dictionary = {}
 	if defender.is_active_combatant() and counter_wpn != null and defender.current_ap >= counter_ap:
 		defender.current_ap -= counter_ap
-		counter_res = CombatCalculator.resolve_attack(defender, attacker, counter_wpn, grid, _rng)
+		counter_res = CombatCalculator.resolve_attack(defender, attacker, counter_wpn, grid, _rng, true)
 		if attacker.team == MechUnit.Team.PLAYER:
 			total_player_dmg_taken += int(counter_res["total_damage"])
 
@@ -1032,6 +1077,9 @@ func _check_battle_end() -> bool:
 		return true
 
 	if active_enemies == 0:
+		for u in units:
+			if u.team == MechUnit.Team.ENEMY and u.is_alive() and u.pilot_ejected:
+				claim_salvaged_gear(u)
 		frames_captured += unmanned_enemies
 		var rank := "S" if (turn_number <= 6 and total_player_dmg_taken < 140) else ("A" if turn_number <= 9 else "B")
 		GameState.complete_mission(String(mission_cfg["id"]), rank, frames_captured)
@@ -1042,10 +1090,11 @@ func _check_battle_end() -> bool:
 			if c_hp * 100 >= c_max * 75:
 				GameState.credits += 400
 				escort_line = "\nESCORT BONUS (>75% HP): +400 BND-C!"
+		var gear_line := ("\nSALVAGED GEAR: " + ", ".join(salvaged_weapons)) if not salvaged_weapons.is_empty() else ""
 		_last_victory = true
 		_end_box.visible = true
-		_end_lbl.text = "MISSION CLEAR — %s\n\nWAWASAN READINESS RANK:  [ %s ]\nTURNS: %d  |  DAMAGE TAKEN: %d\nINTACT FRAMES SALVAGED: %d%s\nTOTAL CREDITS: %d BND-C\n\n[A / START] Continue to Debrief" % [
-			String(mission_cfg["title"]), rank, turn_number, total_player_dmg_taken, frames_captured, escort_line, GameState.credits
+		_end_lbl.text = "MISSION CLEAR — %s\n\nWAWASAN READINESS RANK:  [ %s ]\nTURNS: %d  |  DAMAGE TAKEN: %d\nINTACT FRAMES SALVAGED: %d%s%s\nTOTAL CREDITS: %d BND-C\n\n[A / START] Continue to Debrief" % [
+			String(mission_cfg["title"]), rank, turn_number, total_player_dmg_taken, frames_captured, escort_line, gear_line, GameState.credits
 		]
 		state = State.MISSION_END
 		AudioMgr.stop_ambience()

@@ -10,10 +10,11 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
 - **Front Mission 3-Inspired Tactical Core (100% Clean-Room Original):**
   - **Modular 4-Part Keris Frames** (`Body`, `L-Arm`, `R-Arm`, `Legs` + `Backpack` + `Core Computer`) with independent part HP, destruction states, and `Weight ≤ Output` loadouts.
   - **AP & Distance-Scaled Counter Economy** (`3 AP` close, `2 AP` mid, `1 AP` long, `+2 AP` penalty under `EMP_JAM`) with transparent target & move-AP preview HUD.
-  - **Five Weapon Families & Pilot Proficiency (`E → S`):** Melee / Vibro-Keris, Assault / Shotgun, Railgun, Indirect Missiles, and Tech / EMP — pilots earn live weapon XP (`+0..+15%` Accuracy, `+0..+10%` Skill Trigger rate) alongside **Battle Skill Chains**, **Forced Pilot Ejection**, and **Field Capture Salvage**.
-  - **Dynamic Mission Mechanics:** **Convoy Escort** (`M3`, `S2`, with `+400 BND-C` intact bonus), **3-Way Faction AI** (`M7A`: Squadron Enggang vs. Meridian Dynamics vs. Hantu Isyarat), **Shifting Resonance Surges** (`M10B`, `M11B`, `M15`: `+3 AP` on Relay Pads on even turns), **Belait Destructible Hydrogen Pipelines**, and **Mid-Battle Boss Dialogue Barks**.
+  - **Five Weapon Families, Pilot Proficiency (`E → S`) & All 16 Battle Skills:** Melee / Vibro-Keris, Assault / Shotgun, Railgun, Indirect Missiles, and Tech / EMP — pilots earn live weapon XP (`+0..+15%` Accuracy, `+0..+10%` Skill Trigger rate) alongside **all 16 offensive & defensive Battle Skills** (`Double Tap`, `Arm Breaker`, `Leg Sweep`, `Core Pierce`, `Overclock`, `Shock Eject`, `EMP Surge`, `Emergency Hold`, `First Strike`, `Aegis Brace`, `Shield Bash`, `Counter Surge`, `Hex Breaker`, `Eagle Eye`, `Keris Flurry`, `AP Siphon`), **Forced Pilot Ejection**, and **Field Capture Salvage** (awarding enemy weapons directly into Hangar inventory).
+  - **Dynamic Mission Mechanics & Weather Visuals:** **Convoy Escort** (`M3`, `S2`, with `+400 BND-C` intact bonus), **3-Way Faction AI** (`M7A`: Squadron Enggang vs. Meridian Dynamics vs. Hantu Isyarat), **Shifting Resonance Surges** (`M10B`, `M11B`, `M15`: `+3 AP` on Relay Pads on even turns), **Belait Destructible Hydrogen Pipelines**, **Mid-Battle Boss Dialogue Barks**, and distinct weather overlays (**Rain**, **Tutong Mist**, **Coastal Gale**, **Temburong Fireflies**).
+  - **Distinct Enemy Chassis & PortMaster Box Art:** Custom silhouettes for Meridian Talon, Signal Strider, Aegis Monolith, and Prime Conductor *Suara Pertama*, plus native `cover.png` & `screenshot.png` launcher artwork and automatic **`muOS-Keys`** controller normalization + in-game `FACE BUTTONS` swap option.
   - **Complete 14-Track OGG Soundtrack + Ambient Weather Audio:** Dedicated themes for every district, rival encounter, briefing, hangar, apex finale, victory/defeat, plus looping rain, coastal gale, and Kampong Ayer river ambience.
-  - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets and 3-layer district parallax backdrops (`FULL` / `FAST 2×` / `SKIP` options).
+  - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets, 3-layer district parallax backdrops, directional recoil & hit-stop (`FULL` / `FAST 2×` / `SKIP` options).
 - **Dual-Route Campaign (33 Total Missions):** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with Dual Endings & New Game+, plus **7 Side Operations (`S1–S7`)** and **3 VR Combat Simulator Trials**.
 - **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (`SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + Core Computer Skill Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
 
@@ -56,6 +57,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`56/56` checks passing):
+- Automated headless Godot 4.4 verification suites (`64/64` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`
