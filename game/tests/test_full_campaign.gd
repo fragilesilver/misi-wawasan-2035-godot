@@ -66,6 +66,22 @@ func _ready() -> void:
 	SaveMgr.settings["bgm_volume"] = 1.0
 	SaveMgr.save_settings()
 
+	# 4c. Verify v1.2.1 muOS-Keys (-2 button shift) normalization & Face Button A/B Swap
+	var raw_muos := "060000006d750000080700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,start:b11,back:b10,volumedown:b0,volumeup:b1,platform:Linux,"
+	var fixed_muos := SaveMgr.normalize_muos_sdl_mapping(raw_muos)
+	_assert(fixed_muos.contains("a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,start:b9,back:b8") and not fixed_muos.contains("volumedown:b0"),
+		"muOS-Keys SDL normalizer shifts buttons -2 and strips volumedown/volumeup cleanly")
+	SaveMgr.settings["swap_ab"] = true
+	SaveMgr.apply_input_settings()
+	var a_swapped := false
+	for ev in InputMap.action_get_events("btn_a"):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			a_swapped = true
+	_assert(a_swapped, "Options Face Button swap maps btn_a to JOY_BUTTON_B (East/Nintendo A)")
+	SaveMgr.settings["swap_ab"] = false
+	SaveMgr.apply_input_settings()
+	SaveMgr.save_settings()
+
 	var h_ps: PackedScene = load(SceneRouter.SCENES["hangar"])
 	var hangar: HangarScreen = h_ps.instantiate()
 	add_child(hangar)

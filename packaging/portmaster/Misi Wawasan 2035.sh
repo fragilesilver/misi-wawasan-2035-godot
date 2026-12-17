@@ -67,9 +67,30 @@ cd "$GAMEDIR"
 $GPTOKEYB "$godot_executable" -c "$GAMEDIR/$gptk_filename" &
 pm_platform_helper "$godot_dir/$godot_executable"
 
+# muOS-Keys exposes volumedown:b0,volumeup:b1 in SDL2, shifting all button indices +2.
+# Godot 4's Linux evdev backend ignores KEY_VOLUMEDOWN/KEY_VOLUMEUP, so shift :bN down by 2.
+godot_controllerconfig="$sdl_controllerconfig"
+case "$godot_controllerconfig" in
+  *volumedown:b0*volumeup:b1*)
+    godot_controllerconfig=$(printf '%s' "$godot_controllerconfig" | awk -F',' 'BEGIN{OFS=","}{
+      out=""
+      for(i=1;i<=NF;i++){
+        if($i=="volumedown:b0" || $i=="volumeup:b1") continue
+        if($i ~ /:b[0-9]+$/){
+          split($i, p, ":b")
+          n = p[2] - 2
+          if(n >= 0) $i = p[1] ":b" n
+        }
+        out = (out=="" ? $i : out "," $i)
+      }
+      print out
+    }')
+    ;;
+esac
+
 # Start Westonpack + Godot 4.4 (LD_PRELOAD= prevents crusty/libEGL conflict on Mali-G31)
 $ESUDO env "$weston_dir/westonwrap.sh" headless noop kiosk crusty_x11egl \
-  LD_PRELOAD= XDG_DATA_HOME="$CONFDIR" SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig" \
+  LD_PRELOAD= GODOT_SILENCE_ROOT_WARNING=1 XDG_DATA_HOME="$CONFDIR" SDL_GAMECONTROLLERCONFIG="$godot_controllerconfig" \
   "$godot_dir/$godot_executable" \
   --resolution "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" -f \
   --rendering-driver opengl3_es --audio-driver ALSA --main-pack "$GAMEDIR/$pck_filename"

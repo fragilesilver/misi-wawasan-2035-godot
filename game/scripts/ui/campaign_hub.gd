@@ -190,17 +190,19 @@ func _refresh() -> void:
 			var cm := String(SaveMgr.settings.get("cutaway_mode", "FULL"))
 			var bv := int(round(float(SaveMgr.settings.get("bgm_volume", 1.0)) * 100))
 			var sv := int(round(float(SaveMgr.settings.get("sfx_volume", 1.0)) * 100))
+			var ab := "EAST=OK (NINTENDO)" if bool(SaveMgr.settings.get("swap_ab", false)) else "SOUTH=OK (PORTMASTER)"
 			var rows := [
 				"BATTLE CUTAWAYS:  < %s >" % cm,
 				"BGM VOLUME:       < %d%% >" % bv,
 				"SFX VOLUME:       < %d%% >" % sv,
+				"FACE BUTTONS:     < %s >" % ab,
 			]
 			var lines: PackedStringArray = ["SYSTEM OPTIONS (SAVED AUTOMATICALLY):", ""]
 			for i in range(rows.size()):
 				lines.append((">> " if i == sub_idx else "   ") + rows[i])
 			_left_lbl.text = "\n".join(lines)
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• FULL: Classic 2.5D animated combat cutaways.\n• FAST: Permanent 2x cutaway pacing.\n• SKIP: Instant on-map combat resolution for rapid farming.\n\nAll settings persist cleanly in user://saves/settings.json."
+			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• FULL / FAST / SKIP: Control 2.5D combat cutaway speed.\n• FACE BUTTONS: Choose South=OK (standard PortMaster/Xbox) or East=OK (matches printed 'A' on Anbernic RG35XX).\n\nAll settings persist cleanly in user://saves/settings.json."
 			_prompt_lbl.text = "[Up/Down] Setting   [Left/Right/A] Change   [B / X] Save & Back"
 
 		Mode.SAVE_SLOTS:
@@ -317,11 +319,11 @@ func _input(event: InputEvent) -> void:
 
 		Mode.OPTIONS:
 			if event.is_action_pressed("move_up"):
-				sub_idx = (sub_idx - 1 + 3) % 3
+				sub_idx = (sub_idx - 1 + 4) % 4
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_down"):
-				sub_idx = (sub_idx + 1) % 3
+				sub_idx = (sub_idx + 1) % 4
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("btn_a"):
@@ -336,12 +338,15 @@ func _input(event: InputEvent) -> void:
 					if bi < 0: bi = 3
 					SaveMgr.settings["bgm_volume"] = vols[(bi + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
-				else:
+				elif sub_idx == 2:
 					var vols2 := [0.0, 0.3, 0.6, 1.0]
 					var si := vols2.find(float(SaveMgr.settings["sfx_volume"]))
 					if si < 0: si = 3
 					SaveMgr.settings["sfx_volume"] = vols2[(si + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
+				else:
+					SaveMgr.settings["swap_ab"] = not bool(SaveMgr.settings.get("swap_ab", false))
+					SaveMgr.apply_input_settings()
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_refresh()

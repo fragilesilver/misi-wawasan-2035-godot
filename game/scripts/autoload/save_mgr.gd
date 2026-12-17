@@ -9,12 +9,71 @@ var settings: Dictionary = {
 	"cutaway_mode": "FULL",   # FULL / FAST / SKIP
 	"bgm_volume": 1.0,        # 1.0 / 0.6 / 0.3 / 0.0
 	"sfx_volume": 1.0,        # 1.0 / 0.6 / 0.3 / 0.0
+	"swap_ab": false,         # false = South=OK (PortMaster/Xbox), true = East=OK (Nintendo/Anbernic printed A)
 }
 
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	_fix_muos_controller_mapping()
 	load_settings()
+	apply_input_settings()
+
+
+static func normalize_muos_sdl_mapping(raw_cfg: String) -> String:
+	if not (raw_cfg.contains("volumedown:b0") and raw_cfg.contains("volumeup:b1")):
+		return raw_cfg
+	var out_lines: PackedStringArray = []
+	for line in raw_cfg.split("\n", false):
+		var trimmed := line.strip_edges()
+		if trimmed.is_empty():
+			continue
+		if not (trimmed.contains("volumedown:b0") and trimmed.contains("volumeup:b1")):
+			out_lines.append(trimmed)
+			continue
+		var parts := trimmed.split(",", true)
+		var rebuilt: PackedStringArray = []
+		for tok in parts:
+			if tok == "volumedown:b0" or tok == "volumeup:b1":
+				continue
+			var b_pos := tok.find(":b")
+			if b_pos > 0:
+				var num_str := tok.substr(b_pos + 2)
+				if num_str.is_valid_int():
+					var shifted := int(num_str) - 2
+					if shifted >= 0:
+						rebuilt.append("%s:b%d" % [tok.substr(0, b_pos), shifted])
+					continue
+			rebuilt.append(tok)
+		out_lines.append(",".join(rebuilt))
+	return "\n".join(out_lines)
+
+
+func _fix_muos_controller_mapping() -> void:
+	var raw_cfg := OS.get_environment("SDL_GAMECONTROLLERCONFIG")
+	if raw_cfg.is_empty():
+		return
+	var fixed := normalize_muos_sdl_mapping(raw_cfg)
+	if fixed != raw_cfg:
+		for line in fixed.split("\n", false):
+			if not line.strip_edges().is_empty():
+				Input.add_joy_mapping(line.strip_edges(), true)
+
+
+func apply_input_settings() -> void:
+	var swap := bool(settings.get("swap_ab", false))
+	var ok_btn: JoyButton = JOY_BUTTON_B if swap else JOY_BUTTON_A
+	var cancel_btn: JoyButton = JOY_BUTTON_A if swap else JOY_BUTTON_B
+	_set_action_joy_button("btn_a", ok_btn)
+	_set_action_joy_button("btn_b", cancel_btn)
+
+
+func _set_action_joy_button(action_name: String, btn: JoyButton) -> void:
+	if not InputMap.has_action(action_name):
+		return
+	for ev in InputMap.action_get_events(action_name):
+		if ev is InputEventJoypadButton:
+			(ev as InputEventJoypadButton).button_index = btn
 
 
 func settings_path() -> String:
@@ -32,6 +91,7 @@ func load_settings() -> void:
 	settings["cutaway_mode"] = String(d.get("cutaway_mode", "FULL"))
 	settings["bgm_volume"] = float(d.get("bgm_volume", 1.0))
 	settings["sfx_volume"] = float(d.get("sfx_volume", 1.0))
+	settings["swap_ab"] = bool(d.get("swap_ab", false))
 
 
 func slot_path(slot: int) -> String:
