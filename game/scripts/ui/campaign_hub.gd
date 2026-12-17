@@ -4,7 +4,7 @@ extends Control
 ## - Deploy Next Main Mission (or FM3-style Route Split Choice / Finale Ending Choice!)
 ## - Side Operations Board (S1-S7), Mobile Hangar, B-NET 2035 Terminal, 10-Slot Save/Load.
 
-enum Mode { MAIN, SIDE_OPS, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
+enum Mode { MAIN, SIDE_OPS, REPLAY, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
 
 var mode: Mode = Mode.MAIN
 var menu_idx: int = 0
@@ -14,16 +14,20 @@ var _top_lbl: Label
 var _left_lbl: Label
 var _right_lbl: Label
 var _portrait: TextureRect
+var _brunei_map: Control
+var _map_district: String = "BRUNEI_MUARA"
+var _map_pulse: float = 0.0
 var _prompt_lbl: Label
 var _flash_msg: String = ""
 
 const MAIN_ITEMS: Array[Dictionary] = [
 	{"id": "NEXT", "label": "DEPLOY NEXT OPERATION"},
 	{"id": "SIDE", "label": "OPTIONAL SIDE OPERATIONS"},
-	{"id": "HANGAR", "label": "MOBILE HANGAR (EQUIP / SKILLS / SHOP)"},
+	{"id": "REPLAY", "label": "REPLAY CLEARED MISSIONS"},
+	{"id": "HANGAR", "label": "MOBILE HANGAR (EQUIP / PAINT / SHOP)"},
 	{"id": "BNET", "label": "B-NET 2035 TERMINAL"},
 	{"id": "BANTER", "label": "TEH TARIK LOUNGE (SQUAD TALK)"},
-	{"id": "OPTIONS", "label": "OPTIONS (CUTAWAY / AUDIO)"},
+	{"id": "OPTIONS", "label": "OPTIONS (CUTAWAY / AUDIO / PAD)"},
 	{"id": "SAVE", "label": "SAVE CAMPAIGN (10 SLOTS)"},
 	{"id": "TITLE", "label": "RETURN TO TITLE SCREEN"},
 ]
@@ -93,6 +97,13 @@ func _build_ui() -> void:
 	_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
 	rp.add_child(_portrait)
 
+	# Crisp procedural 4-District Brunei Darussalam Tactical Map widget (208x98)
+	_brunei_map = Control.new()
+	_brunei_map.position = Vector2(104, 12)
+	_brunei_map.size = Vector2(208, 98)
+	_brunei_map.draw.connect(_draw_brunei_map)
+	rp.add_child(_brunei_map)
+
 	_right_lbl = _lbl(Vector2(12, 118), Vector2(300, 276), Color("#F1F5F9"), 11)
 	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_right_lbl)
@@ -136,9 +147,69 @@ func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
 	return l
 
 
+func _process(delta: float) -> void:
+	_map_pulse += delta * 4.5
+	if _brunei_map != null:
+		_brunei_map.queue_redraw()
+
+
+func _draw_brunei_map() -> void:
+	var m := _brunei_map
+	# Brunei Bay sea backdrop + border
+	m.draw_rect(Rect2(0, 0, 208, 98), Color("#0A1A2F"))
+	m.draw_rect(Rect2(0, 0, 208, 98), Color("#2B5C78"), false, 1.0)
+	# Subtle tactical lat/lon grid
+	for gx in range(26, 208, 26):
+		m.draw_line(Vector2(gx, 1), Vector2(gx, 97), Color(0.20, 0.45, 0.58, 0.22), 1.0)
+	for gy in range(24, 98, 24):
+		m.draw_line(Vector2(1, gy), Vector2(207, gy), Color(0.20, 0.45, 0.58, 0.22), 1.0)
+
+	# Stylized 4-District Brunei Darussalam Polygons (Belait, Tutong, Brunei-Muara, Temburong)
+	var polys := {
+		"BELAIT": PackedVector2Array([Vector2(12, 54), Vector2(56, 40), Vector2(64, 86), Vector2(20, 88)]),
+		"TUTONG": PackedVector2Array([Vector2(56, 40), Vector2(98, 30), Vector2(96, 82), Vector2(64, 86)]),
+		"BRUNEI_MUARA": PackedVector2Array([Vector2(98, 30), Vector2(138, 18), Vector2(142, 46), Vector2(114, 58), Vector2(96, 56)]),
+		"TEMBURONG": PackedVector2Array([Vector2(158, 34), Vector2(194, 30), Vector2(198, 86), Vector2(160, 84)]),
+	}
+	var pins := {
+		"BELAIT": Vector2(38, 64),
+		"TUTONG": Vector2(78, 56),
+		"BRUNEI_MUARA": Vector2(120, 36),
+		"TEMBURONG": Vector2(178, 58),
+	}
+	var base_cols := {
+		"BELAIT": Color("#3A4B5C"),
+		"TUTONG": Color("#2E5C4E"),
+		"BRUNEI_MUARA": Color("#26566E"),
+		"TEMBURONG": Color("#1F5A3D"),
+	}
+	for dk in polys.keys():
+		var active: bool = (dk == _map_district)
+		var fill: Color = base_cols[dk].lightened(0.25) if active else base_cols[dk]
+		var edge := Color("#FFD166") if active else Color("#4CE0D2")
+		m.draw_colored_polygon(polys[dk], fill)
+		var loop := PackedVector2Array(polys[dk])
+		loop.append(polys[dk][0])
+		m.draw_polyline(loop, edge, 1.5 if active else 1.0)
+
+	# Glowing cyan SOAS Bridge connecting Brunei-Muara & Temburong across Brunei Bay!
+	m.draw_line(Vector2(138, 36), Vector2(162, 42), Color("#6FFFE9"), 2.0)
+
+	# District beacon pins + pulsing target reticle on active mission district
+	for dk in pins.keys():
+		var pt: Vector2 = pins[dk]
+		if dk == _map_district:
+			var r := 5.0 + sin(_map_pulse) * 2.0
+			m.draw_arc(pt, r, 0.0, TAU, 16, Color("#FFD166"), 1.5)
+			m.draw_rect(Rect2(pt - Vector2(2, 2), Vector2(4, 4)), Color("#FFF0B3"))
+		else:
+			m.draw_rect(Rect2(pt - Vector2(2, 2), Vector2(4, 4)), Color("#4CE0D2"))
+
+
 func _refresh() -> void:
 	var rt_name := "ACT I: SHARED" if GameState.route == "SHARED" else ("ROUTE A: PERISAI DAULAT" if GameState.route == "ROUTE_A" else "ROUTE B: GEMA RIMBA")
-	_top_lbl.text = "MOBILE HANGAR HUB  |  %s  |  %d BND-C  |  SALVAGE: %d" % [rt_name, GameState.credits, GameState.total_salvaged]
+	var pct := mini(100, int(round(float(GameState.completed_missions.size()) * 100.0 / 23.0)))
+	_top_lbl.text = "HANGAR HUB | %s | %d%% | %d BND-C | SLV:%d" % [rt_name, pct, GameState.credits, GameState.total_salvaged]
 
 	match mode:
 		Mode.MAIN:
@@ -152,9 +223,10 @@ func _refresh() -> void:
 			_left_lbl.text = "\n".join(lines)
 
 			var nxt := CampaignDatabase.get_mission(GameState.current_mission_id)
+			_map_district = String(nxt["district"])
 			var pilots_txt := ", ".join(GameState.unlocked_pilots).to_upper()
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s\nWEATHER: %s\nREWARD: %d BND-C\n\nACTIVE SQUAD:\n%s\n\nCOMPLETED: %d Missions\nB-NET VAULTS: %d / 7" % [
+			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C\n\nACTIVE SQUAD:\n%s\n\nCOMPLETED: %d Missions\nB-NET VAULTS: %d / 7" % [
 				String(nxt["title"]), String(nxt["district"]), String(nxt["weather"]),
 				int(nxt["reward"]), pilots_txt, GameState.completed_missions.size(),
 				GameState.bnet_unlocked_vaults.size()
@@ -170,11 +242,35 @@ func _refresh() -> void:
 				lines.append((">> " if i == sub_idx else "   ") + String(m["title"]) + done)
 			_left_lbl.text = "\n".join(lines)
 			var cur_m := CampaignDatabase.get_mission(GameState.unlocked_side_ops[sub_idx])
+			_map_district = String(cur_m["district"])
 			_right_lbl.text = "%s\n\nDISTRICT: %s\nWEATHER: %s\nPAYOUT: %d BND-C\n\n%s" % [
 				String(cur_m["title"]), String(cur_m["district"]), String(cur_m["weather"]),
 				int(cur_m["reward"]), String(cur_m["intro"][0]["t"])
 			]
 			_prompt_lbl.text = "[D-Pad] Choose Side Op    [A / Z] Deploy    [B / X] Back"
+
+		Mode.REPLAY:
+			var cleared := GameState.completed_missions
+			if cleared.is_empty():
+				_left_lbl.text = "REPLAY CLEARED MISSIONS:\n\n  (No operations cleared yet.\n   Complete M1 to unlock Replay!)"
+				_right_lbl.text = "MISSION ARCHIVE / REPLAY\n\nReplay any cleared mission to earn S-Ranks, raise Weapon Proficiency (E -> S), and Field Capture enemy weapons without advancing the story!"
+				_prompt_lbl.text = "[B / X] Return to Command Deck"
+			else:
+				sub_idx = clampi(sub_idx, 0, cleared.size() - 1)
+				var win_s := 10
+				var s0 := clampi(sub_idx - 4, 0, maxi(0, cleared.size() - win_s))
+				var s1 := mini(cleared.size(), s0 + win_s)
+				var lines: PackedStringArray = ["REPLAY CLEARED OPS (%d/%d):" % [sub_idx + 1, cleared.size()], ""]
+				for i in range(s0, s1):
+					var rm := CampaignDatabase.get_mission(cleared[i])
+					lines.append((">> " if i == sub_idx else "   ") + String(rm["title"]))
+				_left_lbl.text = "\n".join(lines)
+				var cur_r := CampaignDatabase.get_mission(cleared[sub_idx])
+				_map_district = String(cur_r["district"])
+				_right_lbl.text = "REPLAY: %s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C\n\nPractice S-Rank clears, train Weapon Proficiency, or salvage enemy gear!" % [
+					String(cur_r["title"]), String(cur_r["district"]), String(cur_r["weather"]), int(cur_r["reward"])
+				]
+				_prompt_lbl.text = "[Up/Down] Choose Mission    [A / Z] Replay Op    [B / X] Back"
 
 		Mode.BANTER:
 			var lines: PackedStringArray = ["TEH TARIK LOUNGE — SQUAD BANTER:", ""]
@@ -265,6 +361,10 @@ func _input(event: InputEvent) -> void:
 						mode = Mode.SIDE_OPS
 						sub_idx = 0
 						_refresh()
+					"REPLAY":
+						mode = Mode.REPLAY
+						sub_idx = 0
+						_refresh()
 					"HANGAR":
 						SceneRouter.goto("hangar")
 					"BNET":
@@ -302,6 +402,27 @@ func _input(event: InputEvent) -> void:
 				GameState.is_side_or_sim = true
 				AudioMgr.play_ui("sfx_ui_confirm")
 				SceneRouter.goto("battle")
+
+		Mode.REPLAY:
+			var cleared := GameState.completed_missions
+			if event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+			elif not cleared.is_empty():
+				if event.is_action_pressed("move_up"):
+					sub_idx = (sub_idx - 1 + cleared.size()) % cleared.size()
+					AudioMgr.play_ui("sfx_ui_cursor")
+					_refresh()
+				elif event.is_action_pressed("move_down"):
+					sub_idx = (sub_idx + 1) % cleared.size()
+					AudioMgr.play_ui("sfx_ui_cursor")
+					_refresh()
+				elif event.is_action_pressed("btn_a"):
+					GameState.active_mission_id = cleared[sub_idx]
+					GameState.is_side_or_sim = true
+					AudioMgr.play_ui("sfx_ui_confirm")
+					SceneRouter.goto("battle")
 
 		Mode.BANTER:
 			if event.is_action_pressed("move_up"):

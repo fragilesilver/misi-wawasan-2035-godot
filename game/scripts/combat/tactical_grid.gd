@@ -27,6 +27,7 @@ var _water_frame: int = 0
 
 var highlight_move: Dictionary = {}
 var highlight_path: Array[Vector2i] = []
+var highlight_range: Array[Vector2i] = []
 var highlight_attack: Array[Vector2i] = []
 var highlight_threat: Array[Vector2i] = []
 var cursor_tile: Vector2i = Vector2i(4, 10)
@@ -337,6 +338,16 @@ func compute_path(start: Vector2i, goal: Vector2i, available_ap: int, leg_class:
 	return path
 
 
+func compute_weapon_range(center: Vector2i, min_r: int, max_r: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in range(GRID_H):
+		for x in range(GRID_W):
+			var d: int = absi(x - center.x) + absi(y - center.y)
+			if d >= min_r and d <= max_r:
+				out.append(Vector2i(x, y))
+	return out
+
+
 func grid_to_world(c: Vector2i, elev_override: int = -1) -> Vector2:
 	var elev := elev_override if elev_override >= 0 else get_elevation(c)
 	var wx := (c.x - c.y) * (TILE_W * 0.5)
@@ -354,6 +365,8 @@ func _draw_overlays() -> void:
 		for t in highlight_path:
 			pts.append(grid_to_world(t))
 		_overlay_node.draw_polyline(pts, Color("#FFF0B3"), 2.5, false)
+	for tile in highlight_range:
+		_draw_diamond(tile, Color(0.95, 0.65, 0.20, 0.18), Color(0.98, 0.72, 0.26, 0.55), 1.0)
 	for tile in highlight_attack:
 		_draw_diamond(tile, Color(1.0, 0.45, 0.15, 0.40), Color("#FFD166"), 2.0)
 

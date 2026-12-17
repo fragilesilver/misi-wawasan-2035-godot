@@ -272,7 +272,44 @@ func _ready() -> void:
 	add_child(b_fireflies)
 	_assert(b_fireflies._weather_overlay != null and b_fireflies._weather_overlay.mode == "FIREFLIES",
 		"Temburong M6B initializes procedural FIREFLIES weather overlay cleanly")
+
+	# 5f. Verify v1.4.0 Rotate Facing, Scavenge Core, Weapon Range Preview, Hangar Paint Shop & Brunei Hub Map
+	var u_rot: MechUnit = b_fireflies.units[0]
+	u_rot.facing = Vector2i.DOWN
+	var rear_flank := CombatCalculator.get_flank_bonus(u_rot.grid_pos + Vector2i(0, -1), u_rot.grid_pos, u_rot.facing)
+	b_fireflies.rotate_unit_facing(u_rot)
+	b_fireflies.rotate_unit_facing(u_rot)
+	var front_flank := CombatCalculator.get_flank_bonus(u_rot.grid_pos + Vector2i(0, -1), u_rot.grid_pos, u_rot.facing)
+	_assert(rear_flank == 20 and front_flank == 0,
+		"Rotate Facing protects rear arc (Flank bonus %d%% -> %d%%)" % [rear_flank, front_flank])
+
+	var range_tiles := b_fireflies.grid.compute_weapon_range(Vector2i(5, 5), 2, 3)
+	_assert(range_tiles.size() == 20, "TacticalGrid weapon range preview ring (rng 2-3) computes exact 20 tiles")
+
+	var scav_foe: MechUnit = b_fireflies.units[b_fireflies.units.size() - 1]
+	scav_foe.pilot_ejected = true
+	u_rot.parts["body"]["hp"] = 80
+	u_rot.current_ap = 6
+	var scav_heal := b_fireflies.scavenge_ejected_core(u_rot, scav_foe)
+	_assert(scav_heal == 30 and u_rot.current_ap == 8 and scav_foe.destroyed,
+		"Scavenge Core (2AP) grants +4 AP net surge (6->8 AP) and +30 Body HP")
 	b_fireflies.free()
+
+	var h2: HangarScreen = h_ps.instantiate()
+	add_child(h2)
+	var old_pal := String(GameState.squad_roster["hadi"]["palette"])
+	var new_pal := h2.cycle_paint_scheme(1)
+	_assert(new_pal != old_pal and CampaignDatabase.get_shop_catalog().size() == 13,
+		"Hangar Paint Shop repaints live (%s -> %s) & Shop includes Hull/Limb tuning (13 items)" % [old_pal, new_pal])
+	h2.free()
+
+	GameState.completed_missions = ["M1", "M2"]
+	var hub_ps: PackedScene = load(SceneRouter.SCENES["hub"])
+	var hub_v14: CampaignHub = hub_ps.instantiate()
+	add_child(hub_v14)
+	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 9,
+		"CampaignHub initializes Brunei 4-District Tactical Map & Replay Cleared Missions menu")
+	hub_v14.free()
 
 	# 6. Verify H700 RAM ceiling (<300 MB total process VmRSS) after loading all 4 districts + all UI scenes!
 	var static_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0

@@ -62,6 +62,8 @@ static func get_shop_catalog() -> Array[Dictionary]:
 		{"id": "legs_biped", "kind": "LEGS", "name": "Keris-Std Biped Legs", "price": 400, "desc": "Balanced 1AP Deck, +14 Evade"},
 		{"id": "upg_output", "kind": "UPGRADE", "name": "ITP Reactor Tune (+15 Out)", "price": 700, "desc": "Raises Pilot Mech Output by +15"},
 		{"id": "upg_ap", "kind": "UPGRADE", "name": "Core AP Overclock (+2 MaxAP)", "price": 1100, "desc": "Raises Pilot Max AP by +2 (cap 24)"},
+		{"id": "upg_hull", "kind": "UPGRADE", "name": "Composite Hull (+20HP +2Arm)", "price": 800, "desc": "Raises Pilot Body HP +20 & Armor +2"},
+		{"id": "upg_limbs", "kind": "UPGRADE", "name": "Servo Reinforce (+15 Arm/Leg)", "price": 650, "desc": "Raises Pilot Arm & Leg HP by +15"},
 	]
 
 

@@ -241,6 +241,15 @@ func _draw() -> void:
 		draw_rect(Rect2(bar_pos + Vector2(0, -4), Vector2(bar_w, 3)), Color("#120824"))
 		draw_rect(Rect2(bar_pos + Vector2(1, -3), Vector2((bar_w - 2.0) * sh_ratio, 1)), Color("#A855F7"))
 
+	# Crisp pixel-art isometric Facing Direction chevron (reads Front / Side +10% / Rear +20% flank)
+	if not pilot_ejected:
+		var fdir := Vector2(float(facing.x - facing.y) * 14.0, float(facing.x + facing.y) * 7.0)
+		var fnorm := fdir.normalized()
+		var fperp := Vector2(-fnorm.y, fnorm.x)
+		var tip := fdir + fnorm * 4.0
+		var tri := PackedVector2Array([tip, fdir + fperp * 3.0, fdir - fperp * 3.0])
+		draw_colored_polygon(tri, team_col)
+
 	# Unmanned Salvage gold diamond indicator
 	if pilot_ejected:
 		var pts := PackedVector2Array([Vector2(0, -34), Vector2(5, -29), Vector2(0, -24), Vector2(-5, -29)])

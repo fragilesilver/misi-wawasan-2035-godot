@@ -14,6 +14,9 @@ const SKILL_IDS: Array[String] = [
 	"over", "armb", "legsw", "corep", "dtap", "seject", "empsurge", "ehold",
 	"salvo", "brace", "guard", "revenge", "shatter", "snipe", "rush", "siphon"
 ]
+const PAINT_PALETTES: Array[String] = [
+	"hadi", "nura", "surya", "meiling", "iskandar", "zaki", "meridian", "hantu"
+]
 
 var _top_lbl: Label
 var _list_lbl: Label
@@ -169,6 +172,7 @@ func _refresh() -> void:
 			"L-ARM WEAPON:  < %s >" % lw_name,
 			"LEGS MODULE:   < %s >" % String(p["leg_class"]),
 			"BUCKLER SHIELD: < %s >" % ("ON" if bool(p["shield"]) else "OFF"),
+			"PAINT SCHEME:  < %s >" % String(p["palette"]).to_upper(),
 			"OPEN CORE COMPUTER SKILLS ->",
 		]
 		var lines: PackedStringArray = ["EQUIP LOADOUT (L1/R1 SWITCH PILOT):", ""]
@@ -203,8 +207,11 @@ func _refresh() -> void:
 		_prompt_lbl.text = "[Up/Down] Scroll 16 Skills  [A] Toggle Slot  [L1/R1] Pilot  [Y] Shop  [B] Hub"
 	else:
 		var shop := CampaignDatabase.get_shop_catalog()
-		var lines: PackedStringArray = ["BENGKEL AYER SHOP & TUNING:", ""]
-		for i in range(shop.size()):
+		var lines: PackedStringArray = ["BENGKEL AYER SHOP & TUNING [%d/%d]:" % [row_idx + 1, shop.size()], ""]
+		var win_sz := 11
+		var s0 := clampi(row_idx - 5, 0, maxi(0, shop.size() - win_sz))
+		var s1 := mini(shop.size(), s0 + win_sz)
+		for i in range(s0, s1):
 			var it: Dictionary = shop[i]
 			var owned := (String(it["kind"]) == "WEAPON" and String(it["id"]) in GameState.weapon_inventory)
 			var tag := " [OWNED]" if owned else " (%d)" % int(it["price"])
@@ -236,11 +243,11 @@ func _input(event: InputEvent) -> void:
 
 	if tab_mode == 0:
 		if event.is_action_pressed("move_up"):
-			row_idx = (row_idx - 1 + 5) % 5
+			row_idx = (row_idx - 1 + 6) % 6
 			AudioMgr.play_ui("sfx_ui_cursor")
 			_refresh()
 		elif event.is_action_pressed("move_down"):
-			row_idx = (row_idx + 1) % 5
+			row_idx = (row_idx + 1) % 6
 			AudioMgr.play_ui("sfx_ui_cursor")
 			_refresh()
 		elif event.is_action_pressed("move_right") or event.is_action_pressed("move_left") or event.is_action_pressed("btn_a"):
@@ -295,9 +302,25 @@ func toggle_skill_slot(sid: String) -> bool:
 	return true
 
 
+func cycle_paint_scheme(delta: int) -> String:
+	var p := _current_pilot()
+	var cur := PAINT_PALETTES.find(String(p["palette"]))
+	if cur < 0:
+		cur = 0
+	var nxt := (cur + delta + PAINT_PALETTES.size()) % PAINT_PALETTES.size()
+	p["palette"] = PAINT_PALETTES[nxt]
+	notice = "Repainted %s in %s livery!" % [String(p["callsign"]), String(p["palette"]).to_upper()]
+	AudioMgr.play_sfx("sfx_hangar_equip")
+	_refresh()
+	return String(p["palette"])
+
+
 func _cycle_equip(delta: int) -> void:
 	var p := _current_pilot()
 	if row_idx == 4:
+		cycle_paint_scheme(delta)
+		return
+	if row_idx == 5:
 		tab_mode = 1
 		row_idx = 0
 		AudioMgr.play_ui("sfx_ui_tab")
@@ -364,5 +387,13 @@ func _buy_shop_item(it: Dictionary) -> void:
 	elif iid == "upg_ap":
 		p["max_ap"] = mini(24, int(p["max_ap"]) + 2)
 		notice = "%s Max AP increased to %d!" % [String(p["callsign"]), int(p["max_ap"])]
+	elif iid == "upg_hull":
+		p["body_hp"] = int(p["body_hp"]) + 20
+		p["armor"] = int(p["armor"]) + 2
+		notice = "%s Hull reinforced (%d HP, %d Armor)!" % [String(p["callsign"]), int(p["body_hp"]), int(p["armor"])]
+	elif iid == "upg_limbs":
+		p["arm_hp"] = int(p["arm_hp"]) + 15
+		p["leg_hp"] = int(p["leg_hp"]) + 15
+		notice = "%s Arms/Legs reinforced (%d/%d HP)!" % [String(p["callsign"]), int(p["arm_hp"]), int(p["leg_hp"])]
 	AudioMgr.play_ui("sfx_bnet_unlock")
 	_refresh()

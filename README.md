@@ -15,8 +15,9 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
   - **Distinct Enemy Chassis & PortMaster Box Art:** Custom silhouettes for Meridian Talon, Signal Strider, Aegis Monolith, and Prime Conductor *Suara Pertama*, plus native `cover.png` & `screenshot.png` launcher artwork and automatic **`muOS-Keys`** controller normalization + in-game `FACE BUTTONS` swap option.
   - **Complete 14-Track OGG Soundtrack + Ambient Weather Audio:** Dedicated themes for every district, rival encounter, briefing, hangar, apex finale, victory/defeat, plus looping rain, coastal gale, and Kampong Ayer river ambience.
   - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets, 3-layer district parallax backdrops, directional recoil & hit-stop (`FULL` / `FAST 2×` / `SKIP` options).
-- **Dual-Route Campaign (33 Total Missions):** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with Dual Endings & New Game+, plus **7 Side Operations (`S1–S7`)** and **3 VR Combat Simulator Trials**.
-- **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (`SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + Core Computer Skill Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
+- **Dual-Route Campaign (33 Total Missions) + Brunei 4-District Tactical Map & Replay:** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with Dual Endings, New Game+, live procedural Brunei 4-District map + progress tracker, **Mission Replay Board**, **7 Side Operations (`S1–S7`)**, and **3 VR Combat Simulator Trials**.
+- **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (progressive `SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + **8-Palette Live Paint Shop** + Hull/Limb Shop Tuning + 16-Skill Core Computer Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
+- **Tactical Clarity & FM3 Depth:** Isometric **Facing Direction Chevrons** (`ROTATE FACING (0AP)` + auto-face on Hold), live **Weapon Range Preview Ring**, ejected-mech **`SCAVENGE CORE (2AP)`** vs **`FIELD CAPTURE (4AP)`** choice, and mid-battle **Cutaway Speed (`FULL`/`FAST`/`SKIP`)** toggle inside the Pause Menu.
 
 ---
 
@@ -57,6 +58,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`64/64` checks passing):
+- Automated headless Godot 4.4 verification suites (`69/69` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

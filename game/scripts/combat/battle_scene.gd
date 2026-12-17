@@ -15,6 +15,7 @@ var pause_idx: int = 0
 var _outro_mode: bool = false
 var _last_victory: bool = false
 var _boss_bark_fired: bool = false
+var _manual_facing_set: bool = false
 
 var grid: TacticalGrid
 var cutaway: CutawayStage
@@ -636,8 +637,18 @@ func _finish_dialogue() -> void:
 	_refresh_hud()
 
 
+func _pause_options() -> Array[String]:
+	return [
+		"END PLAYER PHASE",
+		"CUTAWAY MODE: %s" % String(SaveMgr.settings.get("cutaway_mode", "FULL")),
+		"QUICK-SUSPEND & EXIT",
+		"RETREAT TO HANGAR HUB",
+		"RESUME BATTLE",
+	]
+
+
 func _handle_pause_menu(event: InputEvent) -> void:
-	var opts := ["END PLAYER PHASE", "QUICK-SUSPEND & EXIT", "RETREAT TO HANGAR HUB", "RESUME BATTLE"]
+	var opts := _pause_options()
 	if event.is_action_pressed("move_up"):
 		pause_idx = (pause_idx - 1 + opts.size()) % opts.size()
 		AudioMgr.play_ui("sfx_ui_cursor")
@@ -651,18 +662,28 @@ func _handle_pause_menu(event: InputEvent) -> void:
 		state = State.CURSOR_FREE
 		_refresh_hud()
 	elif event.is_action_pressed("btn_a"):
-		_action_box.visible = false
 		match pause_idx:
 			0:
+				_action_box.visible = false
 				_begin_enemy_phase()
 			1:
+				var modes := ["FULL", "FAST", "SKIP"]
+				var ci := modes.find(String(SaveMgr.settings.get("cutaway_mode", "FULL")))
+				SaveMgr.settings["cutaway_mode"] = modes[(ci + 1) % 3]
+				SaveMgr.save_settings()
+				AudioMgr.play_ui("sfx_ui_tab")
+				_render_pause_menu(_pause_options())
+			2:
+				_action_box.visible = false
 				SaveMgr.save_quick_suspend(build_quick_snapshot())
 				AudioMgr.play_ui("sfx_bnet_unlock")
 				SceneRouter.goto("title")
-			2:
+			3:
+				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_cancel")
 				SceneRouter.goto("hub")
-			3:
+			4:
+				_action_box.visible = false
 				state = State.CURSOR_FREE
 				_refresh_hud()
 
@@ -691,7 +712,7 @@ func _handle_cursor_free(event: InputEvent) -> void:
 		pause_idx = 0
 		state = State.PAUSE_MENU
 		_action_box.visible = true
-		_render_pause_menu(["END PLAYER PHASE", "QUICK-SUSPEND & EXIT", "RETREAT TO HANGAR HUB", "RESUME BATTLE"])
+		_render_pause_menu(_pause_options())
 		AudioMgr.play_ui("sfx_ui_tab")
 		return
 	if event.is_action_pressed("btn_a"):
@@ -740,6 +761,7 @@ func _handle_move_preview(event: InputEvent) -> void:
 
 func _open_action_menu() -> void:
 	action_items.clear()
+	_manual_facing_set = false
 	for w in selected_unit.get_available_weapons():
 		var targets := _find_targets_for(selected_unit, w)
 		action_items.append({
@@ -761,29 +783,68 @@ func _open_action_menu() -> void:
 			"enabled": selected_unit.current_ap >= 4,
 			"label": "FIELD CAPTURE (4AP)"
 		})
+		action_items.append({
+			"kind": "SCAVENGE", "targets": capturable,
+			"enabled": selected_unit.current_ap >= 2,
+			"label": "SCAVENGE CORE (2AP)"
+		})
 	if selected_unit.repair_charges > 0:
 		action_items.append({
 			"kind": "REPAIR", "enabled": selected_unit.current_ap >= 3,
 			"label": "REPAIR PACK x%d (3AP)" % selected_unit.repair_charges
 		})
+	action_items.append({"kind": "ROTATE", "enabled": true, "label": "ROTATE FACING (0AP)"})
 	action_items.append({"kind": "WAIT", "enabled": true, "label": "HOLD / BANK AP"})
 
 	action_idx = 0
 	state = State.ACTION_MENU
 	_action_box.visible = true
+	_sync_action_range_preview()
 	_refresh_hud()
+
+
+func _sync_action_range_preview() -> void:
+	grid.highlight_range.clear()
+	if state != State.ACTION_MENU or selected_unit == null or action_items.is_empty():
+		return
+	var item: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
+	if String(item["kind"]) == "ATTACK":
+		var w: WeaponData = item["weapon"]
+		grid.highlight_range = grid.compute_weapon_range(selected_unit.grid_pos, w.min_range, w.max_range)
+
+
+func rotate_unit_facing(u: MechUnit) -> void:
+	var dirs: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	var ci := dirs.find(u.facing)
+	u.facing = dirs[(ci + 1) % 4]
+	u.refresh_modular_sprites()
+
+
+func scavenge_ejected_core(actor: MechUnit, target: MechUnit) -> int:
+	if not target.pilot_ejected or not target.is_alive():
+		return 0
+	actor.current_ap = maxi(0, actor.current_ap - 2)
+	actor.current_ap = mini(actor.max_ap + 4, actor.current_ap + 4)
+	var b: Dictionary = actor.parts["body"]
+	var old_hp: int = int(b["hp"])
+	b["hp"] = mini(int(b["max_hp"]), old_hp + 30)
+	target.destroyed = true
+	return int(b["hp"]) - old_hp
 
 
 func _handle_action_menu(event: InputEvent) -> void:
 	if event.is_action_pressed("move_up"):
 		action_idx = (action_idx - 1 + action_items.size()) % action_items.size()
+		_sync_action_range_preview()
 		AudioMgr.play_ui("sfx_ui_cursor")
 		_refresh_hud()
 	elif event.is_action_pressed("move_down"):
 		action_idx = (action_idx + 1) % action_items.size()
+		_sync_action_range_preview()
 		AudioMgr.play_ui("sfx_ui_cursor")
 		_refresh_hud()
 	elif event.is_action_pressed("btn_b"):
+		grid.highlight_range.clear()
 		selected_unit.grid_pos = move_origin_pos
 		selected_unit.current_ap = move_origin_ap
 		_sync_unit_transforms()
@@ -800,6 +861,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 			return
 		match String(item["kind"]):
 			"ATTACK":
+				grid.highlight_range.clear()
 				active_weapon = item["weapon"]
 				valid_targets = item["targets"]
 				target_idx = 0
@@ -812,6 +874,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				AudioMgr.play_ui("sfx_ui_confirm")
 				_refresh_hud()
 			"PIPELINE":
+				grid.highlight_range.clear()
 				var pipe_tile: Vector2i = item["pipes"][0]
 				selected_unit.current_ap -= 3
 				_action_box.visible = false
@@ -822,6 +885,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_check_battle_end()
 				_refresh_hud()
 			"CAPTURE":
+				grid.highlight_range.clear()
 				var cap_target: MechUnit = item["targets"][0]
 				selected_unit.current_ap -= 4
 				cap_target.captured = true
@@ -836,7 +900,21 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_sync_unit_transforms()
 				_check_battle_end()
 				_refresh_hud()
+			"SCAVENGE":
+				grid.highlight_range.clear()
+				var scav_target: MechUnit = item["targets"][0]
+				var healed_scav := scavenge_ejected_core(selected_unit, scav_target)
+				AudioMgr.play_sfx("sfx_repair_nanite")
+				VfxMgr.spawn_one_shot(self, "energy_core", selected_unit.position + Vector2(0, -14))
+				_spawn_map_popup(selected_unit.position, "SCAVENGE +4AP +%dHP" % healed_scav, Color("#6FFFE9"))
+				_action_box.visible = false
+				selected_unit = null
+				state = State.CURSOR_FREE
+				_sync_unit_transforms()
+				_check_battle_end()
+				_refresh_hud()
 			"REPAIR":
+				grid.highlight_range.clear()
 				selected_unit.current_ap -= 3
 				var healed := selected_unit.apply_repair_pack()
 				AudioMgr.play_sfx("sfx_repair_nanite")
@@ -846,7 +924,18 @@ func _handle_action_menu(event: InputEvent) -> void:
 				selected_unit = null
 				state = State.CURSOR_FREE
 				_refresh_hud()
+			"ROTATE":
+				rotate_unit_facing(selected_unit)
+				_manual_facing_set = true
+				AudioMgr.play_ui("sfx_ui_tab")
+				_refresh_hud()
 			"WAIT":
+				grid.highlight_range.clear()
+				if not _manual_facing_set:
+					var nearest := _nearest_hostile(selected_unit)
+					if nearest != null:
+						selected_unit.facing = _cardinal_dir(nearest.grid_pos - selected_unit.grid_pos)
+						selected_unit.refresh_modular_sprites()
 				_action_box.visible = false
 				selected_unit.has_acted = true
 				selected_unit = null
@@ -893,6 +982,7 @@ func _handle_target_select(event: InputEvent) -> void:
 		grid.cursor_tile = selected_unit.grid_pos
 		state = State.ACTION_MENU
 		_action_box.visible = true
+		_sync_action_range_preview()
 		AudioMgr.play_ui("sfx_ui_cancel")
 		_refresh_hud()
 	elif event.is_action_pressed("btn_a"):
@@ -1394,6 +1484,18 @@ func _find_capturable_frames(actor: MechUnit) -> Array[MechUnit]:
 			if CombatCalculator.manhattan(actor.grid_pos, u.grid_pos) <= actor.salvage_range:
 				out.append(u)
 	return out
+
+
+func _nearest_hostile(actor: MechUnit) -> MechUnit:
+	var best: MechUnit = null
+	var best_d := 999
+	for u in units:
+		if u.team != actor.team and u.is_active_combatant():
+			var d := CombatCalculator.manhattan(actor.grid_pos, u.grid_pos)
+			if d < best_d:
+				best_d = d
+				best = u
+	return best
 
 
 func _find_nearby_pipelines(actor: MechUnit) -> Array[Vector2i]:
