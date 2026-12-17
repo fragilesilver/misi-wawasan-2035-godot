@@ -10,6 +10,7 @@ Thumbs.db
 # Godot 4 (Phase 3+)
 .godot/
 *.import
+*.uid
 builds/
 
 # Local assets / scratch / Ghidra projects (never commit binaries or copyrighted dumps)

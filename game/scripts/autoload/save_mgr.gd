@@ -16,8 +16,14 @@ var settings: Dictionary = {
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	_fix_muos_controller_mapping()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	load_settings()
 	apply_input_settings()
+
+
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if connected:
+		_fix_muos_controller_mapping()
 
 
 static func normalize_muos_sdl_mapping(raw_cfg: String) -> String:
@@ -58,6 +64,7 @@ func _fix_muos_controller_mapping() -> void:
 		for line in fixed.split("\n", false):
 			if not line.strip_edges().is_empty():
 				Input.add_joy_mapping(line.strip_edges(), true)
+		print("[MUOS] Applied Godot evdev joypad mapping (SDL2 env preserved for hardware Vol +/-)")
 
 
 func apply_input_settings() -> void:
