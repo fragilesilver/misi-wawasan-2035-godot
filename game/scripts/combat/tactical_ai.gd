@@ -22,6 +22,11 @@ static func choose_action(
 		var base_tile_score := float(cover["def"]) * 25.0 + float(cover["eva"]) * 0.4 + float(elev) * 4.0
 		if grid.is_relay_tile(tile):
 			base_tile_score += 8.0
+		# Avoid parking directly adjacent to volatile Belait Hydrogen Pipelines!
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if grid.is_pipeline(tile + d):
+				base_tile_score -= 14.0
+				break
 
 		# Move closer to nearest living hostile if no attack is possible
 		var nearest_dist := 999
@@ -33,7 +38,7 @@ static func choose_action(
 			best_score = approach_score
 			best_plan = {"move_to": tile, "target": null, "weapon": null}
 
-		# Evaluate attacks from this candidate tile
+		# Evaluate attacks from this candidate tile (actively rewards Side +10 / Rear +20 flanking!)
 		unit.grid_pos = tile
 		for w in weapons:
 			if rem_ap < w.ap_cost:
@@ -46,11 +51,12 @@ static func choose_action(
 					continue
 				var prev := CombatCalculator.preview_exchange(unit, target, w, grid)
 				var exp_dmg := float(prev["est_per_hit"] * prev["hits"]) * (float(prev["hit_pct"]) / 100.0)
+				var flank_bonus := float(prev["flank_mod"]) * 0.75
 				var kill_bonus := 60.0 if exp_dmg >= float(target.parts["body"]["hp"]) else 0.0
 				var convoy_bonus := 14.0 if target.is_convoy else 0.0
 				var counter_pen := 18.0 if bool(prev["can_counter"]) else 0.0
 				var low_ap_bonus := 12.0 if not bool(prev["can_counter"]) else 0.0
-				var score := base_tile_score + exp_dmg * 1.15 + kill_bonus + convoy_bonus + low_ap_bonus - counter_pen
+				var score := base_tile_score + exp_dmg * 1.15 + flank_bonus + kill_bonus + convoy_bonus + low_ap_bonus - counter_pen
 				if score > best_score:
 					best_score = score
 					best_plan = {"move_to": tile, "target": target, "weapon": w}

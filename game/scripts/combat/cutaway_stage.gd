@@ -198,6 +198,8 @@ func play_exchange(
 	_build_cutaway_rig(_right_mech, _right_mat, defender, true)
 	_left_mech.position = Vector2(180, 316)
 	_right_mech.position = Vector2(460, 316)
+	_bg_mid.position = Vector2(0, 48)
+	_bg_ground.position = Vector2(0, 344)
 	_banner_bg.visible = false
 	_update_telemetry(attacker, defender)
 
@@ -241,11 +243,13 @@ func _animate_volley(
 		VfxMgr.spawn_one_shot(_vfx_layer, "energy_core", actor_node.position + Vector2(0, -16), Vector2(1.4, 1.4), not actor_on_left, _speed())
 		await _wait(0.35)
 
-	# Melee lunge or ranged recoil
+	# Melee lunge or ranged recoil + 2.5D midground parallax camera pan
 	var orig_pos := actor_node.position
 	if weapon.family == WeaponData.Family.MELEE:
 		var tw := create_tween()
 		tw.tween_property(actor_node, "position", target_node.position - Vector2(dir * 72, 0), 0.16 / _speed())
+		tw.parallel().tween_property(_bg_mid, "position:x", -dir * 10.0, 0.16 / _speed())
+		tw.parallel().tween_property(_bg_ground, "position:x", -dir * 18.0, 0.16 / _speed())
 		await tw.finished
 
 	var hits: Array = res.get("hit_events", [])
@@ -303,10 +307,12 @@ func _animate_volley(
 			_spawn_popup(impact_pos, "MISS", Color("#94A3B8"))
 			await _wait(0.08)
 
-	# Return melee attacker
+	# Return melee attacker + recenter parallax layers
 	if weapon.family == WeaponData.Family.MELEE and not _skip_requested:
 		var tw2 := create_tween()
 		tw2.tween_property(actor_node, "position", orig_pos, 0.16 / _speed())
+		tw2.parallel().tween_property(_bg_mid, "position:x", 0.0, 0.16 / _speed())
+		tw2.parallel().tween_property(_bg_ground, "position:x", 0.0, 0.16 / _speed())
 		await tw2.finished
 
 	# Part breaks / AP drain / Ejection / Destruction drama
@@ -360,7 +366,7 @@ func _build_cutaway_rig(container: Node2D, mat: ShaderMaterial, unit: MechUnit, 
 		layers.append(unit.l_weapon.arm_sprite_key)
 
 	layers.append("legs_broken" if unit.is_part_broken("legs") else unit.legs_sprite_key)
-	layers.append("backpack_std")
+	layers.append(unit.backpack_sprite_key)
 	layers.append(unit.body_sprite_key)
 
 	if unit.is_part_broken("r_arm"):

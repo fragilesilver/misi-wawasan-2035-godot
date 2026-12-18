@@ -51,11 +51,11 @@ static func get_skills() -> Dictionary:
 
 static func get_backpacks() -> Dictionary:
 	return {
-		"bp_standard": {"id": "bp_standard", "name": "ITP Standard Pack", "weight": 8, "output_bonus": 10, "ap_bonus": 0, "repair": 1, "salvage_range": 1, "emp_resist": false, "desc": "+10 Output, 1 Repair Pack, Rng 1 Salvage"},
-		"bp_reactor": {"id": "bp_reactor", "name": "Pelantar-HV Reactor", "weight": 10, "output_bonus": 25, "ap_bonus": 0, "repair": 1, "salvage_range": 1, "emp_resist": false, "desc": "+25 Output for heavy Rail/Missile builds, 1 Repair"},
-		"bp_repair": {"id": "bp_repair", "name": "Tamoi Nanite Med-Pack", "weight": 8, "output_bonus": 8, "ap_bonus": 0, "repair": 3, "salvage_range": 1, "emp_resist": false, "desc": "3x Repair Packs (+40% part heal + cures EMP Jam)"},
-		"bp_salvage": {"id": "bp_salvage", "name": "Bengkel Salvage Claw", "weight": 9, "output_bonus": 10, "ap_bonus": 0, "repair": 1, "salvage_range": 2, "emp_resist": false, "desc": "Extended Range 2 Field Capture & Core Scavenge"},
-		"bp_turbo": {"id": "bp_turbo", "name": "Bayu Turbo Overdrive", "weight": 14, "output_bonus": 12, "ap_bonus": 2, "repair": 0, "salvage_range": 1, "emp_resist": true, "desc": "+2 Max AP & EMP Jam Immunity (0 Repair Packs)"},
+		"bp_standard": {"id": "bp_standard", "name": "ITP Standard Pack", "sprite_key": "backpack_std", "weight": 8, "output_bonus": 10, "ap_bonus": 0, "repair": 1, "salvage_range": 1, "emp_resist": false, "desc": "+10 Output, 1 Repair Pack, Rng 1 Salvage"},
+		"bp_reactor": {"id": "bp_reactor", "name": "Pelantar-HV Reactor", "sprite_key": "backpack_reactor", "weight": 10, "output_bonus": 25, "ap_bonus": 0, "repair": 1, "salvage_range": 1, "emp_resist": false, "desc": "+25 Output for heavy Rail/Missile builds, 1 Repair"},
+		"bp_repair": {"id": "bp_repair", "name": "Tamoi Nanite Med-Pack", "sprite_key": "backpack_repair", "weight": 8, "output_bonus": 8, "ap_bonus": 0, "repair": 3, "salvage_range": 1, "emp_resist": false, "desc": "3x Repair Packs (+40% part heal + cures EMP Jam)"},
+		"bp_salvage": {"id": "bp_salvage", "name": "Bengkel Salvage Claw", "sprite_key": "backpack_salvage", "weight": 9, "output_bonus": 10, "ap_bonus": 0, "repair": 1, "salvage_range": 2, "emp_resist": false, "desc": "Extended Range 2 Field Capture & Core Scavenge"},
+		"bp_turbo": {"id": "bp_turbo", "name": "Bayu Turbo Overdrive", "sprite_key": "backpack_turbo", "weight": 14, "output_bonus": 12, "ap_bonus": 2, "repair": 0, "salvage_range": 1, "emp_resist": true, "desc": "+2 Max AP & EMP Jam Immunity (0 Repair Packs)"},
 	}
 
 

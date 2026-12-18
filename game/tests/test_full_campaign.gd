@@ -293,6 +293,38 @@ func _ready() -> void:
 	var scav_heal := b_fireflies.scavenge_ejected_core(u_rot, scav_foe)
 	_assert(scav_heal == 30 and u_rot.current_ap == 8 and scav_foe.destroyed,
 		"Scavenge Core (2AP) grants +4 AP net surge (6->8 AP) and +30 Body HP")
+
+	# 5h. Verify v1.6.0 Modular Backpack Sprites, FM3 Field Hijack, Stranded Pilot Re-Board & Combat Log
+	var bp_sprites: Array[String] = ["backpack_reactor", "backpack_repair", "backpack_salvage", "backpack_turbo"]
+	var missing_bps := 0
+	for bpk in bp_sprites:
+		for sz in ["48", "96"]:
+			if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [bpk, sz]):
+				missing_bps += 1
+	_assert(missing_bps == 0, "All 4 custom modular backpack sprites exist at 48x48 & 96x96")
+
+	var hj_foe: MechUnit = b_fireflies.units[b_fireflies.units.size() - 2]
+	hj_foe.pilot_ejected = true
+	hj_foe.ejected_countdown = 2
+	var rb1 := b_fireflies.process_ejected_reboards()
+	_assert(rb1.is_empty() and hj_foe.ejected_countdown == 1 and hj_foe.pilot_ejected,
+		"Stranded ejected pilot countdown ticks down (2 -> 1) before re-boarding")
+	var rb2 := b_fireflies.process_ejected_reboards()
+	_assert(rb2.size() == 1 and not hj_foe.pilot_ejected and hj_foe.current_ap >= 4,
+		"Stranded enemy pilot re-boards unmanned mech cleanly when countdown reaches 0")
+
+	hj_foe.pilot_ejected = true
+	hj_foe.ejected_countdown = 2
+	u_rot.current_ap = 6
+	var hj_ok := b_fireflies.hijack_ejected_mech(u_rot, hj_foe)
+	_assert(hj_ok and hj_foe.team == MechUnit.Team.PLAYER and hj_foe.hijacked and not hj_foe.pilot_ejected,
+		"FM3 Field Hijack (3AP) converts ejected enemy frame into active Player ally")
+
+	for li in range(10):
+		b_fireflies.add_battle_log("Event %d" % li)
+	b_fireflies.open_combat_log()
+	_assert(b_fireflies.battle_log.size() == 8 and b_fireflies._inspect_lbl.text.contains("TACTICAL COMBAT LOG"),
+		"In-Battle Combat Log caps cleanly at 8 lines and renders mission weather/intel")
 	b_fireflies.free()
 
 	var h2: HangarScreen = h_ps.instantiate()

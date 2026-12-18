@@ -36,6 +36,7 @@ var inspect_visible: bool = false
 var frames_captured: int = 0
 var salvaged_weapons: Array[String] = []
 var total_player_dmg_taken: int = 0
+var battle_log: Array[String] = []
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _camera: Camera2D
@@ -144,6 +145,7 @@ func _spawn_mission_units() -> void:
 			"r_wpn": wpns.get(String(p["r_wpn"]), null), "l_wpn": wpns.get(String(p["l_wpn"]), null),
 			"shield": bool(p["shield"]), "repair": int(bp["repair"]), "salvage_range": int(bp["salvage_range"]),
 			"emp_resist": bool(bp["emp_resist"]), "backpack_name": String(bp["name"]),
+			"backpack_sprite_key": String(bp.get("sprite_key", "backpack_std")),
 			"weight": GameState.calc_loadout_weight(p), "output": GameState.calc_effective_output(p), "skills": p_skills,
 			"faction": "PLAYER", "proficiency": p.get("proficiency", {}).duplicate(true)
 		})
@@ -215,20 +217,20 @@ func _spawn_enemy_archetype(arch: String, pos: Vector2i, idx: int, wpns: Diction
 		"meridian_ace":
 			cfg = {"id": "vance_%d" % idx, "pilot": "Vespera Vance", "callsign": "VALKYRIE-0", "mech": "Talon-M7 Sovereign",
 				"palette": "meridian", "portrait": "res://assets/portraits/portrait_vance.png",
-				"leg_class": "HOVER", "coating": "CERAMIC", "body_key": "body_meridian", "legs_key": "legs_hover",
-				"body_hp": 180, "arm_hp": 96, "leg_hp": 105, "armor": 14, "evade": 20, "max_ap": 16,
+				"leg_class": "HOVER", "coating": "CERAMIC", "body_key": "body_meridian", "legs_key": "legs_hover", "backpack_sprite_key": "backpack_turbo",
+				"body_hp": 180, "arm_hp": 96, "leg_hp": 105, "armor": 14, "evade": 20, "max_ap": 16, "repair": 1,
 				"r_wpn": wpns["talon_rifle"], "l_wpn": wpns["vkeris3"], "shield": true, "hex_shield": 50, "skills": [sks["over"], sks["salvo"], sks["dtap"], sks["guard"]]}
 		"conductor":
 			cfg = {"id": "cond_%d" % idx, "pilot": "Resonance Proxy", "callsign": "CONDUCTOR PEMANDU", "mech": "Pemandu-X",
 				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
-				"leg_class": "HOVER", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_hover",
-				"body_hp": 195, "arm_hp": 100, "leg_hp": 110, "armor": 14, "evade": 16, "max_ap": 16,
+				"leg_class": "HOVER", "coating": "OBSIDIAN_HEX", "body_key": "body_hantu", "legs_key": "legs_hover", "backpack_sprite_key": "backpack_reactor",
+				"body_hp": 195, "arm_hp": 100, "leg_hp": 110, "armor": 14, "evade": 16, "max_ap": 16, "repair": 1,
 				"r_wpn": wpns["hrail"], "l_wpn": wpns["hlance"], "shield": false, "hex_shield": 90, "skills": [sks["over"], sks["armb"], sks["siphon"]]}
 		_: # prime_conductor
 			cfg = {"id": "prime_%d" % idx, "pilot": "Sentinel Archive", "callsign": "SUARA PERTAMA (APEX)", "mech": "Prime Conductor",
 				"palette": "hantu", "portrait": "res://assets/portraits/portrait_hantu.png",
-				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_prime", "legs_key": "legs_heavy",
-				"body_hp": 260, "arm_hp": 125, "leg_hp": 135, "armor": 16, "evade": 12, "max_ap": 18,
+				"leg_class": "HEAVY", "coating": "OBSIDIAN_HEX", "body_key": "body_prime", "legs_key": "legs_heavy", "backpack_sprite_key": "backpack_reactor",
+				"body_hp": 260, "arm_hp": 125, "leg_hp": 135, "armor": 16, "evade": 12, "max_ap": 18, "repair": 1,
 				"r_wpn": wpns["hrail"], "l_wpn": wpns["hpulse"], "shield": true, "hex_shield": 120, "skills": [sks["over"], sks["corep"], sks["siphon"], sks["brace"]]}
 
 	cfg["team"] = MechUnit.Team.ENEMY
@@ -258,6 +260,7 @@ func _create_unit(cfg: Dictionary) -> MechUnit:
 	u.coating = cfg.get("coating", "COMPOSITE")
 	u.body_sprite_key = cfg["body_key"]
 	u.legs_sprite_key = cfg["legs_key"]
+	u.backpack_sprite_key = String(cfg.get("backpack_sprite_key", "backpack_std"))
 	u.max_ap = int(cfg.get("max_ap", 12))
 	var bhp: int = cfg["body_hp"]
 	var ahp: int = cfg["arm_hp"]
@@ -644,11 +647,45 @@ func _finish_dialogue() -> void:
 func _pause_options() -> Array[String]:
 	return [
 		"END PLAYER PHASE",
+		"COMBAT LOG / INTEL",
 		"CUTAWAY MODE: %s" % String(SaveMgr.settings.get("cutaway_mode", "FULL")),
 		"QUICK-SUSPEND & EXIT",
 		"RETREAT TO HANGAR HUB",
 		"RESUME BATTLE",
 	]
+
+
+func add_battle_log(entry: String) -> void:
+	battle_log.append("T%02d: %s" % [turn_number, entry])
+	if battle_log.size() > 8:
+		battle_log.pop_front()
+
+
+func open_combat_log() -> void:
+	inspect_visible = true
+	_inspect_box.visible = true
+	_inspect_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
+	var w_note := ""
+	match String(mission_cfg["weather"]):
+		"RAIN": w_note = "RAIN (+20% EMP, -15% Thermal, -10% Acc >4)"
+		"MIST": w_note = "MIST (-20% Acc beyond 3 tiles)"
+		"GALE": w_note = "GALE (-15% Missile / -10% Rail >3 tiles)"
+		_: w_note = "CLEAR (No weather penalties)"
+	var surge_note := " | SURGE: ACTIVE (+3AP)!" if is_resonance_surge_active() else (" | SURGE: Even Turns" if bool(mission_cfg.get("resonance_surge", false)) else "")
+	var lines: PackedStringArray = [
+		"TACTICAL COMBAT LOG & INTEL",
+		"WEATHER: %s%s" % [w_note, surge_note],
+		"SALVAGED: %d   |   DAMAGE TAKEN: %d" % [frames_captured, total_player_dmg_taken],
+		"----------------------------------------",
+	]
+	if battle_log.is_empty():
+		lines.append("  (No combat events logged yet this mission.)")
+	else:
+		for e in battle_log:
+			lines.append("  • " + e)
+	lines.append("")
+	lines.append("[X / B] Close Combat Log")
+	_inspect_lbl.text = "\n".join(lines)
 
 
 func _handle_pause_menu(event: InputEvent) -> void:
@@ -671,22 +708,27 @@ func _handle_pause_menu(event: InputEvent) -> void:
 				_action_box.visible = false
 				_begin_enemy_phase()
 			1:
+				_action_box.visible = false
+				state = State.CURSOR_FREE
+				open_combat_log()
+				AudioMgr.play_ui("sfx_ui_tab")
+			2:
 				var modes := ["FULL", "FAST", "SKIP"]
 				var ci := modes.find(String(SaveMgr.settings.get("cutaway_mode", "FULL")))
 				SaveMgr.settings["cutaway_mode"] = modes[(ci + 1) % 3]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_render_pause_menu(_pause_options())
-			2:
+			3:
 				_action_box.visible = false
 				SaveMgr.save_quick_suspend(build_quick_snapshot())
 				AudioMgr.play_ui("sfx_bnet_unlock")
 				SceneRouter.goto("title")
-			3:
+			4:
 				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_cancel")
 				SceneRouter.goto("hub")
-			4:
+			5:
 				_action_box.visible = false
 				state = State.CURSOR_FREE
 				_refresh_hud()
@@ -788,6 +830,11 @@ func _open_action_menu() -> void:
 			"label": "FIELD CAPTURE (4AP)"
 		})
 		action_items.append({
+			"kind": "HIJACK", "targets": capturable,
+			"enabled": selected_unit.current_ap >= 3,
+			"label": "FIELD HIJACK (3AP)"
+		})
+		action_items.append({
 			"kind": "SCAVENGE", "targets": capturable,
 			"enabled": selected_unit.current_ap >= 2,
 			"label": "SCAVENGE CORE (2AP)"
@@ -822,6 +869,41 @@ func rotate_unit_facing(u: MechUnit) -> void:
 	var ci := dirs.find(u.facing)
 	u.facing = dirs[(ci + 1) % 4]
 	u.refresh_modular_sprites()
+
+
+func hijack_ejected_mech(actor: MechUnit, target: MechUnit) -> bool:
+	if not target.pilot_ejected or not target.is_alive():
+		return false
+	actor.current_ap = maxi(0, actor.current_ap - 3)
+	target.team = MechUnit.Team.PLAYER
+	target.faction = "PLAYER"
+	target.pilot_ejected = false
+	target.ejected_countdown = 0
+	target.hijacked = true
+	target.pilot_name = "Remote Override"
+	target.callsign = "HIJACKED " + target.mech_name.to_upper()
+	target.palette_key = actor.palette_key
+	target.current_ap = mini(8, target.max_ap)
+	if target._shader_mat != null:
+		FactionPalette.apply_to_material(target._shader_mat, target.palette_key)
+	frames_captured += 1
+	claim_salvaged_gear(target)
+	add_battle_log("%s hijacked %s!" % [actor.callsign, target.mech_name])
+	return true
+
+
+func process_ejected_reboards() -> Array[MechUnit]:
+	var reboarded: Array[MechUnit] = []
+	for u in units:
+		if u.team == MechUnit.Team.ENEMY and u.is_alive() and u.pilot_ejected:
+			if u.ejected_countdown > 0:
+				u.ejected_countdown -= 1
+			if u.ejected_countdown <= 0:
+				u.pilot_ejected = false
+				u.current_ap = maxi(4, int(u.max_ap / 2))
+				reboarded.append(u)
+				add_battle_log("%s pilot re-boarded cockpit!" % u.callsign)
+	return reboarded
 
 
 func scavenge_ejected_core(actor: MechUnit, target: MechUnit) -> int:
@@ -895,9 +977,23 @@ func _handle_action_menu(event: InputEvent) -> void:
 				cap_target.captured = true
 				frames_captured += 1
 				var loot := claim_salvaged_gear(cap_target)
+				add_battle_log("%s captured %s!" % [selected_unit.callsign, cap_target.callsign])
 				AudioMgr.play_sfx("sfx_field_capture")
 				VfxMgr.spawn_one_shot(self, "energy_core", cap_target.position + Vector2(0, -16))
 				_spawn_map_popup(cap_target.position, "CAPTURED!" if loot.is_empty() else "SALVAGED %s!" % loot, Color("#E6B84C"))
+				_action_box.visible = false
+				selected_unit = null
+				state = State.CURSOR_FREE
+				_sync_unit_transforms()
+				_check_battle_end()
+				_refresh_hud()
+			"HIJACK":
+				grid.highlight_range.clear()
+				var hj_target: MechUnit = item["targets"][0]
+				hijack_ejected_mech(selected_unit, hj_target)
+				AudioMgr.play_sfx("sfx_field_capture")
+				VfxMgr.spawn_one_shot(self, "energy_core", hj_target.position + Vector2(0, -16))
+				_spawn_map_popup(hj_target.position, "HIJACKED! ALLY ONLINE!", Color("#6FFFE9"))
 				_action_box.visible = false
 				selected_unit = null
 				state = State.CURSOR_FREE
@@ -908,6 +1004,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				grid.highlight_range.clear()
 				var scav_target: MechUnit = item["targets"][0]
 				var healed_scav := scavenge_ejected_core(selected_unit, scav_target)
+				add_battle_log("%s scavenged %s (+4AP +%dHP)" % [selected_unit.callsign, scav_target.callsign, healed_scav])
 				AudioMgr.play_sfx("sfx_repair_nanite")
 				VfxMgr.spawn_one_shot(self, "energy_core", selected_unit.position + Vector2(0, -14))
 				_spawn_map_popup(selected_unit.position, "SCAVENGE +4AP +%dHP" % healed_scav, Color("#6FFFE9"))
@@ -1003,8 +1100,11 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	_sync_unit_transforms()
 
 	var atk_res := CombatCalculator.resolve_attack(attacker, defender, weapon, grid, _rng)
+	var dmg_tot: int = int(atk_res["total_damage"])
+	var extra_tag := " [EJECTED!]" if bool(atk_res.get("pilot_ejected", false)) else (" [KO!]" if bool(atk_res.get("target_destroyed", false)) else (" [HEX BREAK]" if bool(atk_res.get("hex_shattered", false)) else ""))
+	add_battle_log("%s -> %s (%s): %d dmg%s" % [attacker.callsign, defender.callsign, weapon.display_name, dmg_tot, extra_tag])
 	if defender.team == MechUnit.Team.PLAYER:
-		total_player_dmg_taken += int(atk_res["total_damage"])
+		total_player_dmg_taken += dmg_tot
 	var prof_rank_up_msg := ""
 	if attacker.team == MechUnit.Team.PLAYER and not attacker.is_convoy:
 		var ranked_up := GameState.add_weapon_xp(attacker.unit_id, int(weapon.family), 25)
@@ -1062,6 +1162,12 @@ func _begin_enemy_phase() -> void:
 		if u.team == MechUnit.Team.ENEMY and u.is_active_combatant():
 			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos))
 
+	var reboarded := process_ejected_reboards()
+	for ru in reboarded:
+		_sync_unit_transforms()
+		_spawn_map_popup(ru.position, "PILOT RE-BOARDED!", Color("#E63946"))
+		await _show_phase_banner("%s PILOT RE-BOARDED MECH!" % ru.callsign, Color("#E63946"), 13, 0.90)
+
 	await _show_phase_banner("ENEMY PHASE — HOSTILES MOVING", Color("#E63946"))
 
 	var players := _team_units(MechUnit.Team.PLAYER)
@@ -1070,6 +1176,18 @@ func _begin_enemy_phase() -> void:
 	for enemy in enemies:
 		if not enemy.is_active_combatant():
 			continue
+		# Elite Boss / Ace Emergency Repair if Body HP < 35% and Repair Pack available
+		if enemy.repair_charges > 0 and enemy.current_ap >= 3:
+			var cur_hp: int = int(enemy.parts["body"]["hp"])
+			var max_hp: int = int(enemy.parts["body"]["max_hp"])
+			if cur_hp * 100 < max_hp * 35:
+				enemy.current_ap -= 3
+				var rep_amt := enemy.apply_repair_pack()
+				AudioMgr.play_sfx("sfx_repair_nanite")
+				VfxMgr.spawn_one_shot(self, "heal", enemy.position + Vector2(0, -14))
+				_spawn_map_popup(enemy.position, "BOSS REPAIR +%d HP" % rep_amt, Color("#F4A261"))
+				add_battle_log("%s used Repair Pack (+%d HP)" % [enemy.callsign, rep_amt])
+				await get_tree().create_timer(0.32).timeout
 		var hostile_pool: Array[MechUnit] = players
 		if is_three_way:
 			hostile_pool = get_hostile_targets_for(enemy)
@@ -1224,7 +1342,7 @@ func _refresh_hud() -> void:
 	if focus == null:
 		focus = selected_unit
 	if focus != null:
-		var status_str := " [EJECTED!]" if focus.pilot_ejected else (" [EMP JAM]" if focus.emp_jam_turns > 0 else "")
+		var status_str := (" [EJECTED %dT!]" % focus.ejected_countdown) if focus.pilot_ejected else (" [EMP JAM]" if focus.emp_jam_turns > 0 else (" [HIJACKED]" if focus.hijacked else ""))
 		var hex_str := " HEX:%d" % focus.hex_shield_hp if focus.hex_shield_hp > 0 else ""
 		_unit_card_lbl.text = "%s (%s)%s\nAP: %d/%d  %s%s\nBDY:%d/%d  LG:%d/%d\nLA:%d/%d   RA:%d/%d" % [
 			focus.callsign, focus.pilot_name, status_str,

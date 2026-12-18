@@ -17,7 +17,7 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
   - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets, 3-layer district parallax backdrops, directional recoil & hit-stop (`FULL` / `FAST 2×` / `SKIP` options).
 - **Dual-Route Campaign (42 Total Missions) + Brunei 4-District Tactical Map, S-Rank Medals & Replay:** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with multi-speaker story scenes, Dual Endings, New Game+, live procedural Brunei 4-District map + progress tracker, per-mission **S-Rank Medal Tracking**, **Mission Replay Board**, **7 Side Operations (`S1–S7`)**, and all **12 VR Combat Simulator Trials (`SIM1–SIM12`)**.
 - **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (progressive `SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + **8-Palette Live Paint Shop** + Hull/Limb Shop Tuning + 16-Skill Core Computer Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
-- **Tactical Clarity & FM3 Depth:** Isometric **Facing Direction Chevrons** (`ROTATE FACING (0AP)` + auto-face on Hold), live **Weapon Range Preview Ring**, ejected-mech **`SCAVENGE CORE (2AP)`** vs **`FIELD CAPTURE (4AP)`** choice, and mid-battle **Cutaway Speed (`FULL`/`FAST`/`SKIP`)** toggle inside the Pause Menu.
+- **Tactical Clarity & FM3 Depth:** Isometric **Facing Direction Chevrons** (`ROTATE FACING (0AP)` + auto-face on Hold), live **Weapon Range Preview Ring**, ejected-mech **`FIELD HIJACK (3AP)`** (convert enemy frame into a live mid-battle ally!), **`SCAVENGE CORE (2AP)`**, **`FIELD CAPTURE (4AP)`**, **Stranded Pilot 2-Turn Re-Board Threat**, flank-seeking & hazard-aware AI with Boss Emergency Repair, **In-Battle Combat Log / Intel**, custom visual sprites for all 5 Backpacks, and 2.5D cutaway parallax camera panning.
 
 ---
 
@@ -58,6 +58,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`72/72` checks passing):
+- Automated headless Godot 4.4 verification suites (`77/77` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

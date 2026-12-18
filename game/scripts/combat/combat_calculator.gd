@@ -330,6 +330,7 @@ static func resolve_attack(
 			eject_chance += 0.30
 		if eject_chance > 0.0 and total_damage > 0 and rng.randf() < clampf(eject_chance, 0.0, 0.90):
 			defender.pilot_ejected = true
+			defender.ejected_countdown = 2
 			defender.current_ap = 0
 			ejected_now = true
 

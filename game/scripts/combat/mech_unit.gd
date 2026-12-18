@@ -40,6 +40,7 @@ var base_evade: int = 12
 var coating: String = "COMPOSITE"  # COMPOSITE / STEEL / OBSIDIAN_HEX
 var body_sprite_key: String = "body_keris"
 var legs_sprite_key: String = "legs_biped"
+var backpack_sprite_key: String = "backpack_std"
 
 # Weapons & Shield
 var r_weapon: WeaponData = null
@@ -62,6 +63,8 @@ var skills: Array[SkillData] = []
 var emp_jam_turns: int = 0
 var emergency_hold_used: bool = false
 var pilot_ejected: bool = false
+var ejected_countdown: int = 0       # Enemy turns remaining before stranded pilot re-boards!
+var hijacked: bool = false
 var captured: bool = false
 var destroyed: bool = false
 
@@ -127,7 +130,7 @@ func refresh_modular_sprites() -> void:
 		return
 	var l_key := "legs_broken" if is_part_broken("legs") else legs_sprite_key
 	_spr_legs.texture = _load_part_tex(l_key, "48")
-	_spr_backpack.texture = _load_part_tex("backpack_std", "48")
+	_spr_backpack.texture = _load_part_tex(backpack_sprite_key, "48")
 	_spr_body.texture = _load_part_tex(body_sprite_key, "48")
 
 	if is_part_broken("r_arm"):
@@ -252,10 +255,18 @@ func _draw() -> void:
 		var tri := PackedVector2Array([tip, fdir + fperp * 3.0, fdir - fperp * 3.0])
 		draw_colored_polygon(tri, team_col)
 
-	# Unmanned Salvage gold diamond indicator
+	# Unmanned Salvage gold diamond + tiny stranded enemy pilot figure nearby (FM3 re-board threat!)
 	if pilot_ejected:
 		var pts := PackedVector2Array([Vector2(0, -34), Vector2(5, -29), Vector2(0, -24), Vector2(-5, -29)])
 		draw_colored_polygon(pts, Color("#E6B84C"))
+		if ejected_countdown > 0:
+			var bob := roundf(sin(_hover_t * 6.0) * 1.5)
+			var px := 16.0
+			var py := 2.0 + bob
+			draw_rect(Rect2(px - 2, py - 7, 4, 3), Color("#F1F5F9"))  # Helmet
+			draw_rect(Rect2(px - 2, py - 4, 4, 4), Color("#E63946"))  # Flight suit
+			draw_rect(Rect2(px - 2, py, 2, 3), Color("#1E293B"))      # Legs
+			draw_rect(Rect2(px, py, 2, 3), Color("#1E293B"))
 
 	# Visible pixel sparks & smoke puffs when any limb (L-Arm / R-Arm / Legs) is destroyed
 	if is_part_broken("l_arm") or is_part_broken("r_arm") or is_part_broken("legs"):

@@ -123,7 +123,8 @@ func _rebuild_preview(p: Dictionary) -> void:
 	elif wpns.has(String(p["l_wpn"])):
 		layers.append((wpns[String(p["l_wpn"])] as WeaponData).arm_sprite_key)
 	layers.append(String(p["legs_key"]))
-	layers.append("backpack_std")
+	var bp := GameState.get_pilot_backpack(p)
+	layers.append(String(bp.get("sprite_key", "backpack_std")))
 	layers.append(String(p["body_key"]))
 	if wpns.has(String(p["r_wpn"])):
 		layers.append((wpns[String(p["r_wpn"])] as WeaponData).arm_sprite_key)
