@@ -366,9 +366,9 @@ func _draw_overlays() -> void:
 			pts.append(grid_to_world(t))
 		_overlay_node.draw_polyline(pts, Color("#FFF0B3"), 2.5, false)
 	for tile in highlight_range:
-		_draw_diamond(tile, Color(0.95, 0.65, 0.20, 0.18), Color(0.98, 0.72, 0.26, 0.55), 1.0)
+		_draw_diamond(tile, Color(0.96, 0.34, 0.18, 0.30), Color("#FF8C42"), 1.5)
 	for tile in highlight_attack:
-		_draw_diamond(tile, Color(1.0, 0.45, 0.15, 0.40), Color("#FFD166"), 2.0)
+		_draw_diamond(tile, Color(1.0, 0.45, 0.15, 0.52), Color("#FFF0B3"), 2.5)
 
 	if in_bounds(cursor_tile):
 		var expand := 2.0 if sin(_pulse) > 0.0 else 0.0

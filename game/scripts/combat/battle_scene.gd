@@ -783,6 +783,7 @@ func _handle_move_preview(event: InputEvent) -> void:
 	if event.is_action_pressed("btn_b"):
 		grid.highlight_move.clear()
 		grid.highlight_path.clear()
+		grid.highlight_range.clear()
 		selected_unit = null
 		state = State.CURSOR_FREE
 		AudioMgr.play_ui("sfx_ui_cancel")
@@ -795,6 +796,7 @@ func _handle_move_preview(event: InputEvent) -> void:
 			var path := grid.compute_path(selected_unit.grid_pos, dest, selected_unit.current_ap, selected_unit.leg_class, selected_unit.is_part_broken("legs"), _occupied_map(selected_unit))
 			grid.highlight_move.clear()
 			grid.highlight_path.clear()
+			grid.highlight_range.clear()
 			AudioMgr.play_ui("sfx_ui_confirm")
 			if not path.is_empty():
 				state = State.BUSY
@@ -856,12 +858,30 @@ func _open_action_menu() -> void:
 
 func _sync_action_range_preview() -> void:
 	grid.highlight_range.clear()
+	grid.highlight_attack.clear()
 	if state != State.ACTION_MENU or selected_unit == null or action_items.is_empty():
 		return
 	var item: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
-	if String(item["kind"]) == "ATTACK":
+	var kind := String(item["kind"])
+	if kind == "ATTACK":
 		var w: WeaponData = item["weapon"]
 		grid.highlight_range = grid.compute_weapon_range(selected_unit.grid_pos, w.min_range, w.max_range)
+		for t in item.get("targets", []):
+			grid.highlight_attack.append((t as MechUnit).grid_pos)
+	elif kind == "PIPELINE":
+		var pipes: Array = item.get("pipes", [])
+		if not pipes.is_empty():
+			var p_tile: Vector2i = pipes[0]
+			grid.highlight_attack.append(p_tile)
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var bt := p_tile + Vector2i(dx, dy)
+					if grid.in_bounds(bt):
+						grid.highlight_range.append(bt)
+	elif kind == "CAPTURE" or kind == "HIJACK" or kind == "SCAVENGE":
+		grid.highlight_range = grid.compute_weapon_range(selected_unit.grid_pos, 1, selected_unit.salvage_range)
+		for t in item.get("targets", []):
+			grid.highlight_attack.append((t as MechUnit).grid_pos)
 
 
 func rotate_unit_facing(u: MechUnit) -> void:
@@ -931,6 +951,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 		_refresh_hud()
 	elif event.is_action_pressed("btn_b"):
 		grid.highlight_range.clear()
+		grid.highlight_attack.clear()
 		selected_unit.grid_pos = move_origin_pos
 		selected_unit.current_ap = move_origin_ap
 		_sync_unit_transforms()
@@ -947,11 +968,11 @@ func _handle_action_menu(event: InputEvent) -> void:
 			return
 		match String(item["kind"]):
 			"ATTACK":
-				grid.highlight_range.clear()
 				active_weapon = item["weapon"]
 				valid_targets = item["targets"]
 				target_idx = 0
 				_action_box.visible = false
+				grid.highlight_range = grid.compute_weapon_range(selected_unit.grid_pos, active_weapon.min_range, active_weapon.max_range)
 				grid.highlight_attack = []
 				for t in valid_targets:
 					grid.highlight_attack.append(t.grid_pos)
@@ -961,6 +982,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"PIPELINE":
 				grid.highlight_range.clear()
+				grid.highlight_attack.clear()
 				var pipe_tile: Vector2i = item["pipes"][0]
 				selected_unit.current_ap -= 3
 				_action_box.visible = false
@@ -972,6 +994,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"CAPTURE":
 				grid.highlight_range.clear()
+				grid.highlight_attack.clear()
 				var cap_target: MechUnit = item["targets"][0]
 				selected_unit.current_ap -= 4
 				cap_target.captured = true
@@ -989,6 +1012,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"HIJACK":
 				grid.highlight_range.clear()
+				grid.highlight_attack.clear()
 				var hj_target: MechUnit = item["targets"][0]
 				hijack_ejected_mech(selected_unit, hj_target)
 				AudioMgr.play_sfx("sfx_field_capture")
@@ -1002,6 +1026,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"SCAVENGE":
 				grid.highlight_range.clear()
+				grid.highlight_attack.clear()
 				var scav_target: MechUnit = item["targets"][0]
 				var healed_scav := scavenge_ejected_core(selected_unit, scav_target)
 				add_battle_log("%s scavenged %s (+4AP +%dHP)" % [selected_unit.callsign, scav_target.callsign, healed_scav])
@@ -1016,6 +1041,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"REPAIR":
 				grid.highlight_range.clear()
+				grid.highlight_attack.clear()
 				selected_unit.current_ap -= 3
 				var healed := selected_unit.apply_repair_pack()
 				AudioMgr.play_sfx("sfx_repair_nanite")
@@ -1032,6 +1058,7 @@ func _handle_action_menu(event: InputEvent) -> void:
 				_refresh_hud()
 			"WAIT":
 				grid.highlight_range.clear()
+				grid.highlight_attack.clear()
 				if not _manual_facing_set:
 					var nearest := _nearest_hostile(selected_unit)
 					if nearest != null:
@@ -1088,6 +1115,7 @@ func _handle_target_select(event: InputEvent) -> void:
 		_refresh_hud()
 	elif event.is_action_pressed("btn_a"):
 		var target := valid_targets[target_idx]
+		grid.highlight_range.clear()
 		grid.highlight_attack.clear()
 		_execute_combat(selected_unit, target, active_weapon)
 
@@ -1376,7 +1404,19 @@ func _refresh_hud() -> void:
 			var dis := "" if bool(action_items[i]["enabled"]) else " [X]"
 			lines.append(prefix + String(action_items[i]["label"]) + dis)
 		_action_lbl.text = "\n".join(lines)
-		_preview_lbl.text = "Choose action or press [B] to undo move.\nBank 3 AP for close counters (1-2 tiles),\n2 AP for mid (3-4), 1 AP for long (5+)."
+		var cur_act: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
+		if String(cur_act["kind"]) == "ATTACK":
+			var cw: WeaponData = cur_act["weapon"]
+			var t_cnt: int = (cur_act["targets"] as Array).size()
+			_preview_lbl.text = "WEAPON: %s (%d AP)\nRANGE: %d-%d TILES  |  POW: %dx%d  ACC: %d%%\nTARGETS IN REACH: %d  (Orange tiles = reach)\nPress [A] to target or [B] to undo move." % [
+				cw.display_name, cw.ap_cost, cw.min_range, cw.max_range, cw.power_per_hit, cw.hits, cw.base_accuracy, t_cnt
+			]
+		elif String(cur_act["kind"]) == "PIPELINE":
+			_preview_lbl.text = "HYDROGEN PIPELINE BLAST (3 AP)\nOrange tiles show exact 3x3 Thermal Blast!\nDeals 55 dmg + strips Obsidian Hex Shields."
+		elif String(cur_act["kind"]) == "HIJACK":
+			_preview_lbl.text = "FIELD HIJACK (3 AP)\nRemote-override ejected enemy frame onto\nTeam PLAYER + salvage its intact weapons!"
+		else:
+			_preview_lbl.text = "Choose action or press [B] to undo move.\nBank 3 AP for close counters (1-2 tiles),\n2 AP for mid (3-4), 1 AP for long (5+)."
 	elif state == State.MOVE_PREVIEW and selected_unit != null:
 		if grid.highlight_move.has(grid.cursor_tile):
 			var m_cost: int = int(grid.highlight_move[grid.cursor_tile])
@@ -1488,10 +1528,17 @@ func _move_cursor(dir: Vector2i) -> void:
 		grid.cursor_tile = nxt
 		_camera.position = grid.grid_to_world(nxt)
 		if state == State.MOVE_PREVIEW and selected_unit != null:
+			grid.highlight_range.clear()
 			if grid.highlight_move.has(nxt):
 				var p := grid.compute_path(selected_unit.grid_pos, nxt, selected_unit.current_ap, selected_unit.leg_class, selected_unit.is_part_broken("legs"), _occupied_map(selected_unit))
 				p.push_front(selected_unit.grid_pos)
 				grid.highlight_path = p
+				var wpns := selected_unit.get_available_weapons()
+				if not wpns.is_empty():
+					var pw := wpns[0]
+					for rt in grid.compute_weapon_range(nxt, pw.min_range, pw.max_range):
+						if not grid.highlight_move.has(rt):
+							grid.highlight_range.append(rt)
 			else:
 				grid.highlight_path.clear()
 		AudioMgr.play_ui("sfx_ui_cursor")
