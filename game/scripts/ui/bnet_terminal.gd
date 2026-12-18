@@ -149,19 +149,28 @@ func _refresh() -> void:
 			_right_lbl.text = "ARKIB PERISAI // DECRYPTION TERMINAL\n\nPASSCODE INPUT:\n\n  %s\n\nSTATUS:\n%s\n\nTIP: Check SURAT-E mail threads for 6-character passcodes (e.g. KERIS0, TAMOI4, GEMA04, WAWAS5)!" % [disp, vault_msg]
 			_prompt_lbl.text = "[Left/Right] Digit  [Up/Down] Change Char  [A] Decrypt  [L1/R1] Tab  [B] Hub"
 
-		3: # SIMULASI TEMPUR (VR COMBAT SIM)
-			var sims := ["SIM1", "SIM2", "SIM3"]
+		3: # SIMULASI TEMPUR (12-TRIAL VR COMBAT SIM)
+			var sims: Array[String] = ["SIM1", "SIM2", "SIM3", "SIM4", "SIM5", "SIM6", "SIM7", "SIM8", "SIM9", "SIM10", "SIM11", "SIM12"]
 			row_idx = clampi(row_idx, 0, sims.size() - 1)
-			var ls: PackedStringArray = ["VR COMBAT SIMULATOR:", ""]
-			for i in range(sims.size()):
-				var sm := CampaignDatabase.get_mission(sims[i])
-				ls.append((">> " if i == row_idx else "   ") + String(sm["title"]))
+			var win_sz := 11
+			var s0 := clampi(row_idx - 5, 0, maxi(0, sims.size() - win_sz))
+			var s1 := mini(sims.size(), s0 + win_sz)
+			var ls: PackedStringArray = ["VR SIMULATOR (%d/12):" % (row_idx + 1), ""]
+			for i in range(s0, s1):
+				var sid := sims[i]
+				var sm := CampaignDatabase.get_mission(sid)
+				var rk := String(GameState.mission_ranks.get(sid, ""))
+				var badge := (" [%s]" % rk) if not rk.is_empty() else ""
+				ls.append((">> " if i == row_idx else "   ") + String(sm["title"]).replace(" (VR)", "") + badge)
 			_left_lbl.text = "\n".join(ls)
-			var cur_s := CampaignDatabase.get_mission(sims[row_idx])
-			_right_lbl.text = "%s\n\nDISTRICT: %s\nWEATHER: %s\nVR PAYOUT: %d BND-C\n\nZero risk! Test custom Hangar builds, farm credits, and master Battle Skill Chains.\n\nPress [A] to Launch Simulation." % [
-				String(cur_s["title"]), String(cur_s["district"]), String(cur_s["weather"]), int(cur_s["reward"])
+			var cur_sid := sims[row_idx]
+			var cur_s := CampaignDatabase.get_mission(cur_sid)
+			var cur_rk := String(GameState.mission_ranks.get(cur_sid, "UNRANKED"))
+			_right_lbl.text = "%s\n\nDISTRICT: %s  |  WEATHER: %s\nVR PAYOUT: %d BND-C  |  BEST: [%s]\n\n%s\n\nZero risk! Test custom Hangar builds, farm credits & Weapon XP, and earn S-Ranks!\n\nPress [A] to Launch Simulation." % [
+				String(cur_s["title"]), String(cur_s["district"]), String(cur_s["weather"]),
+				int(cur_s["reward"]), cur_rk, String(cur_s["intro"][0]["t"])
 			]
-			_prompt_lbl.text = "[Up/Down] Choose Trial   [A / Z] Launch VR Battle   [L1/R1] Tab   [B] Hub"
+			_prompt_lbl.text = "[Up/Down] Scroll 12 Trials   [A / Z] Launch VR   [L1/R1] Tab   [B] Hub"
 
 		4: # GLOSARI
 			var gl := CampaignDatabase.get_glossary()
@@ -227,7 +236,7 @@ func _input(event: InputEvent) -> void:
 		AudioMgr.play_ui("sfx_ui_cursor")
 		_refresh()
 	elif tab_idx == 3 and event.is_action_pressed("btn_a"):
-		var sims := ["SIM1", "SIM2", "SIM3"]
+		var sims: Array[String] = ["SIM1", "SIM2", "SIM3", "SIM4", "SIM5", "SIM6", "SIM7", "SIM8", "SIM9", "SIM10", "SIM11", "SIM12"]
 		GameState.active_mission_id = sims[clampi(row_idx, 0, sims.size() - 1)]
 		GameState.is_side_or_sim = true
 		AudioMgr.play_ui("sfx_ui_confirm")

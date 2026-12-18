@@ -54,6 +54,8 @@ var total_weight: int = 80
 var total_output: int = 100
 var repair_charges: int = 0
 var salvage_range: int = 1
+var emp_resist: bool = false
+var backpack_name: String = "ITP Standard Pack"
 
 # Battle Skills & Status
 var skills: Array[SkillData] = []

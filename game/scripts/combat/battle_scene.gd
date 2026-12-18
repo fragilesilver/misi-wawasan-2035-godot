@@ -133,16 +133,18 @@ func _spawn_mission_units() -> void:
 		for sid in p.get("skills", []):
 			if sks.has(sid):
 				p_skills.append(sks[sid])
+		var bp := GameState.get_pilot_backpack(p)
 		_create_unit({
 			"id": p["id"], "pilot": p["pilot"], "callsign": p["callsign"], "mech": p["mech"],
 			"team": MechUnit.Team.PLAYER, "palette": p["palette"], "portrait": p["portrait"],
 			"pos": slot_pos, "facing": Vector2i.UP, "leg_class": p["leg_class"],
 			"body_key": p["body_key"], "legs_key": p["legs_key"],
 			"body_hp": int(p["body_hp"]), "arm_hp": int(p["arm_hp"]), "leg_hp": int(p["leg_hp"]),
-			"armor": int(p["armor"]), "evade": int(p["evade"]), "max_ap": int(p["max_ap"]),
+			"armor": int(p["armor"]), "evade": int(p["evade"]), "max_ap": GameState.calc_effective_max_ap(p),
 			"r_wpn": wpns.get(String(p["r_wpn"]), null), "l_wpn": wpns.get(String(p["l_wpn"]), null),
-			"shield": bool(p["shield"]), "repair": int(p["repair"]), "salvage_range": int(p["salvage_range"]),
-			"weight": GameState.calc_loadout_weight(p), "output": int(p["output"]), "skills": p_skills,
+			"shield": bool(p["shield"]), "repair": int(bp["repair"]), "salvage_range": int(bp["salvage_range"]),
+			"emp_resist": bool(bp["emp_resist"]), "backpack_name": String(bp["name"]),
+			"weight": GameState.calc_loadout_weight(p), "output": GameState.calc_effective_output(p), "skills": p_skills,
 			"faction": "PLAYER", "proficiency": p.get("proficiency", {}).duplicate(true)
 		})
 
@@ -275,6 +277,8 @@ func _create_unit(cfg: Dictionary) -> MechUnit:
 	u.hex_shield_hp = u.hex_shield_max
 	u.repair_charges = cfg.get("repair", 0)
 	u.salvage_range = cfg.get("salvage_range", 1)
+	u.emp_resist = bool(cfg.get("emp_resist", false))
+	u.backpack_name = String(cfg.get("backpack_name", "Standard Pack"))
 	u.total_weight = cfg.get("weight", 85)
 	u.total_output = cfg.get("output", 100)
 	for s in cfg.get("skills", []):
@@ -1299,10 +1303,11 @@ func open_unit_inspection(u: MechUnit) -> void:
 	var rw := "%s (Pow %dx%d, Rng %d-%d, %dAP)" % [u.r_weapon.display_name, u.r_weapon.power_per_hit, u.r_weapon.hits, u.r_weapon.min_range, u.r_weapon.max_range, u.r_weapon.ap_cost] if u.r_weapon != null else "NONE"
 	var lw := "%s (Pow %dx%d, Rng %d-%d, %dAP)" % [u.l_weapon.display_name, u.l_weapon.power_per_hit, u.l_weapon.hits, u.l_weapon.min_range, u.l_weapon.max_range, u.l_weapon.ap_cost] if u.l_weapon != null else "NONE"
 	var prof_line := "\nPROFICIENCY: %s" % GameState.format_proficiency_line(u.proficiency) if u.team == MechUnit.Team.PLAYER and not u.is_convoy else ""
-	_inspect_lbl.text = "%s // %s (%s)\nFRAME: %s  |  LEGS: %s  |  EVADE: %d%%\nWEIGHT/OUTPUT: %d / %d%s%s\n\nCOATING (%s):\n  IMP:%.2fx  PRC:%.2fx  THM:%.2fx  EMP:%.2fx\n\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s   HEX SHIELD: %d/%d\n\nCORE BATTLE SKILLS:\n  %s\n\n[X / B] Close Inspection" % [
+	var bp_line := "BACKPACK: %s%s" % [u.backpack_name, " [EMP IMMUNE]" if u.emp_resist else ""]
+	_inspect_lbl.text = "%s // %s (%s)\nFRAME: %s  |  LEGS: %s  |  EVADE: %d%%\nWEIGHT/OUTPUT: %d / %d%s\n%s%s\nCOATING (%s): IMP:%.2f PRC:%.2f THM:%.2f EMP:%.2f\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s   HEX SHIELD: %d/%d\nSKILLS: %s\n\n[X / B] Close Inspection" % [
 		u.callsign, u.pilot_name, u.faction,
 		u.mech_name, u.leg_class, u.base_evade, u.total_weight, u.total_output,
-		" [LIGHT +5%EVA +1AP]" if u.is_lightweight() else "", prof_line,
+		" [LIGHT]" if u.is_lightweight() else "", bp_line, prof_line,
 		u.coating, float(coat_row[0]), float(coat_row[1]), float(coat_row[2]), float(coat_row[3]),
 		rw, lw, "ACTIVE" if u.has_active_shield() else "OFF", u.hex_shield_hp, u.hex_shield_max,
 		", ".join(sk_names) if not sk_names.is_empty() else "None"

@@ -226,10 +226,10 @@ func _refresh() -> void:
 			_map_district = String(nxt["district"])
 			var pilots_txt := ", ".join(GameState.unlocked_pilots).to_upper()
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C\n\nACTIVE SQUAD:\n%s\n\nCOMPLETED: %d Missions\nB-NET VAULTS: %d / 7" % [
+			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C\n\nACTIVE SQUAD:\n%s\n\nCOMPLETED: %d  |  S-RANKS: %d\nB-NET VAULTS: %d / 7" % [
 				String(nxt["title"]), String(nxt["district"]), String(nxt["weather"]),
 				int(nxt["reward"]), pilots_txt, GameState.completed_missions.size(),
-				GameState.bnet_unlocked_vaults.size()
+				GameState.count_s_ranks(), GameState.bnet_unlocked_vaults.size()
 			]
 			_prompt_lbl.text = "[D-Pad] Select    [A / Z] Open    [B / X] Clear Notice"
 
@@ -238,7 +238,8 @@ func _refresh() -> void:
 			for i in range(GameState.unlocked_side_ops.size()):
 				var sid := GameState.unlocked_side_ops[i]
 				var m := CampaignDatabase.get_mission(sid)
-				var done := " [CLEAR]" if sid in GameState.completed_missions else ""
+				var rk := String(GameState.mission_ranks.get(sid, ""))
+				var done := (" [%s]" % rk) if not rk.is_empty() else (" [CLEAR]" if sid in GameState.completed_missions else "")
 				lines.append((">> " if i == sub_idx else "   ") + String(m["title"]) + done)
 			_left_lbl.text = "\n".join(lines)
 			var cur_m := CampaignDatabase.get_mission(GameState.unlocked_side_ops[sub_idx])
@@ -262,8 +263,11 @@ func _refresh() -> void:
 				var s1 := mini(cleared.size(), s0 + win_s)
 				var lines: PackedStringArray = ["REPLAY CLEARED OPS (%d/%d):" % [sub_idx + 1, cleared.size()], ""]
 				for i in range(s0, s1):
-					var rm := CampaignDatabase.get_mission(cleared[i])
-					lines.append((">> " if i == sub_idx else "   ") + String(rm["title"]))
+					var mid := cleared[i]
+					var rm := CampaignDatabase.get_mission(mid)
+					var rk := String(GameState.mission_ranks.get(mid, ""))
+					var badge := (" [%s]" % rk) if not rk.is_empty() else ""
+					lines.append((">> " if i == sub_idx else "   ") + String(rm["title"]) + badge)
 				_left_lbl.text = "\n".join(lines)
 				var cur_r := CampaignDatabase.get_mission(cleared[sub_idx])
 				_map_district = String(cur_r["district"])

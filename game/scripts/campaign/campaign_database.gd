@@ -49,6 +49,16 @@ static func get_skills() -> Dictionary:
 	}
 
 
+static func get_backpacks() -> Dictionary:
+	return {
+		"bp_standard": {"id": "bp_standard", "name": "ITP Standard Pack", "weight": 8, "output_bonus": 10, "ap_bonus": 0, "repair": 1, "salvage_range": 1, "emp_resist": false, "desc": "+10 Output, 1 Repair Pack, Rng 1 Salvage"},
+		"bp_reactor": {"id": "bp_reactor", "name": "Pelantar-HV Reactor", "weight": 10, "output_bonus": 25, "ap_bonus": 0, "repair": 1, "salvage_range": 1, "emp_resist": false, "desc": "+25 Output for heavy Rail/Missile builds, 1 Repair"},
+		"bp_repair": {"id": "bp_repair", "name": "Tamoi Nanite Med-Pack", "weight": 8, "output_bonus": 8, "ap_bonus": 0, "repair": 3, "salvage_range": 1, "emp_resist": false, "desc": "3x Repair Packs (+40% part heal + cures EMP Jam)"},
+		"bp_salvage": {"id": "bp_salvage", "name": "Bengkel Salvage Claw", "weight": 9, "output_bonus": 10, "ap_bonus": 0, "repair": 1, "salvage_range": 2, "emp_resist": false, "desc": "Extended Range 2 Field Capture & Core Scavenge"},
+		"bp_turbo": {"id": "bp_turbo", "name": "Bayu Turbo Overdrive", "weight": 14, "output_bonus": 12, "ap_bonus": 2, "repair": 0, "salvage_range": 1, "emp_resist": true, "desc": "+2 Max AP & EMP Jam Immunity (0 Repair Packs)"},
+	}
+
+
 static func get_shop_catalog() -> Array[Dictionary]:
 	return [
 		{"id": "vkeris", "kind": "WEAPON", "name": "Vibro-Keris Blade", "price": 450, "desc": "Melee Impact 46x1, High Eject"},
@@ -57,6 +67,8 @@ static func get_shop_catalog() -> Array[Dictionary]:
 		{"id": "missile_pod", "kind": "WEAPON", "name": "Seria Missile Pod", "price": 900, "desc": "Indirect Thermal 34x3, Rng 2-6"},
 		{"id": "petir01", "kind": "WEAPON", "name": "Petir-01 EMP Emitter", "price": 650, "desc": "EMP 38x1, 2x vs Hex Shield, -4 AP"},
 		{"id": "perisai_ac", "kind": "WEAPON", "name": "Perisai-IV TwinAC", "price": 950, "desc": "Heavy Assault 28x4, 4 AP"},
+		{"id": "bp_reactor", "kind": "BACKPACK", "name": "Pelantar-HV Pack (+25 Out)", "price": 700, "desc": "Heavy Belait Capacitor Pack (+25 Output, 1 Repair)"},
+		{"id": "bp_turbo", "kind": "BACKPACK", "name": "Bayu Turbo Pack (+2AP/EMP)", "price": 950, "desc": "+2 Max AP & EMP Jam Immunity (0 Repair)"},
 		{"id": "legs_hover", "kind": "LEGS", "name": "Perahu-H4 Hover Legs", "price": 600, "desc": "Glides Water/Mud 1AP, +22 Evade"},
 		{"id": "legs_heavy", "kind": "LEGS", "name": "Besi-IX Heavy Strider", "price": 750, "desc": "+40 Leg HP, +4 Armor, Heavy Output"},
 		{"id": "legs_biped", "kind": "LEGS", "name": "Keris-Std Biped Legs", "price": 400, "desc": "Balanced 1AP Deck, +14 Evade"},
@@ -216,8 +228,12 @@ static func get_all_missions() -> Dictionary:
 	var m: Dictionary = {}
 	# ACT I (Shared M1-M4)
 	m["M1"] = _m("M1", "M1: Bandar Showcase", "BRUNEI_MUARA", 0, "CLEAR", "bgm_kampong_ayer", "M2", 600,
-		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Wawasan 2035 showcase interrupted! Unknown Hantu Isyarat frames dropped directly onto Golden Dome Plaza. Enggang-1, engage!"}],
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Hostiles down—but national relays are jamming! Smoke is rising over Kampong Ayer!"}],
+		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Wawasan 2035 Civic Showcase interrupted! Unidentified obsidian frames just dropped straight onto Golden Dome Plaza!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Enggang-1 online! They're mirroring our B-NET telemetry—civilian walkways are right below us!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Pelanduk-2 locked in. Let's box them in between the pillars and keep the plaza clean!"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Helang-3 holding flank. Remember your Counter-AP banking—don't burn all 12 AP in the open!"}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Hostiles down—but national relays are jamming across the river! Smoke is rising over Kampong Ayer!"},
+		 {"s": "COL. RASHID", "p": "portrait_rashid", "t": "All units redeploy across the Brunei River immediately. Protect the stilt walkways!"}],
 		[_e("echo", Vector2i(4, 2)), _e("echo", Vector2i(7, 2))], "")
 
 	m["M2"] = _m("M2", "M2: Stilts Under Fire", "BRUNEI_MUARA", 1, "RAIN", "bgm_kampong_ayer", "M3", 750,
@@ -233,8 +249,13 @@ static func get_all_missions() -> Dictionary:
 	m["M3"]["escort_convoy"] = true
 
 	m["M4"] = _m("M4", "M4: The Fractured Relay", "BRUNEI_MUARA", 0, "RAIN", "bgm_boss_conductor", "ROUTE_SPLIT", 1000,
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "An elite Conductor frame is breaching Bandar Perimeter! My Petir-01 EMP gets +20% boost in this rain—shatter its Hex Shield!"}],
-		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Distress beacons from BOTH Belait's Fusion Grid and Temburong's Canopy Array! Hadi—you must choose which theater Squadron Enggang leads!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "An elite Conductor frame is breaching Bandar Perimeter! Its Hex Shield is absorbing ballistic rounds!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Monsoon downpour is rolling in—Mei-Ling, doesn't rain boost your Petir-01 EMP?"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Affirmative! +20% EMP conductivity AND double damage into Hex Shields! Crack its shell and finish it!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Copy that! You pop the purple bubble, Hadi and I bring the Vibro-Keris!"}],
+		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Conductor neutralized—but emergency beacons just lit up from BOTH Belait's Fusion Spine and Temburong's Canopy Array!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "If we go to Temburong, we can decode the Quiet Tide at its source before the rainforest array collapses."},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "And if Belait's offshore grid falls, the whole sultanate goes dark. It's your call, Lt. Hadi—which theater does Enggang lead?"}],
 		[_e("conductor", Vector2i(6, 2)), _e("lancer", Vector2i(3, 4)), _e("echo", Vector2i(8, 4))], "meiling")
 	m["M4"]["triggers_split"] = true
 	m["M4"]["boss_bark"] = "CONDUCTOR: '...SIGNAL DEGRADED... RECALIBRATING HARMONIC DEFENSE!'"
@@ -251,8 +272,12 @@ static func get_all_missions() -> Dictionary:
 		[_e("echo", Vector2i(3, 3)), _e("echo", Vector2i(8, 3)), _e("monolith", Vector2i(6, 2))], "")
 
 	m["M7A"] = _m("M7A", "M7A: Salvage Rights (KB Shipyard)", "BELAIT", 0, "CLEAR", "bgm_rival_meridian", "M8A", 1100,
-		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Stand down, Bruneian defense! Meridian claims this carrier core—and we'll cut through BOTH your squad and these Signal Ghosts!"}],
-		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Impressive tactics, Enggang-1. We'll meet again before this grid settles."}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Stand down, Bruneian defense! Meridian Dynamics claims salvage priority over this carrier core—and we'll cut through BOTH your squad and these Signal Ghosts!"},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Meridian contractors firing live rounds inside Kuala Belait Shipyard?! You're violating Brunei sovereignty!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Hey—look at the radar! Meridian and the Hantu Isyarat are targeting EACH OTHER too! Let's play the 3-way clash smart!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Watch the Hydrogen Pipelines and try to Field Capture a Talon frame if Vance's troopers eject!"}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Impressive tactics, Enggang-1. You fight like veterans, not showcase guards. We'll meet again before this grid settles."},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Meridian is falling back toward Seria Energy Corridor. Reload and pursue!"}],
 		[_e("meridian_ace", Vector2i(4, 2)), _e("meridian", Vector2i(8, 3)), _e("lancer", Vector2i(6, 5))], "")
 	m["M7A"]["three_way"] = true
 	m["M7A"]["boss_bark"] = "VANCE: 'Hmph—Bruneian pilots have teeth! Talon Squadron, switch to live-fire protocol!'"
@@ -274,8 +299,12 @@ static func get_all_missions() -> Dictionary:
 		[_e("meridian", Vector2i(3, 2)), _e("monolith", Vector2i(6, 2)), _e("strider", Vector2i(8, 3))], "")
 
 	m["M11A"] = _m("M11A", "M11A: The Subsea Siphon", "BELAIT", 0, "RAIN", "bgm_boss_conductor", "M12", 1500,
-		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Cole lied about the Sentinel's scale! A Conductor just erupted from the bore-shaft—we have to contain it!"}],
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Captured the Conductor telemetry shard! The subsea conduit runs straight back to Muara Port and Bandar!"}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Marcus Cole lied about the Sentinel's scale! A Conductor just erupted straight from Champion-IX's bore-shaft!"},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Meridian drilled into an ancient subsea resonance core and tried to siphon it! Now all of Belait pays the price!"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Save the lectures until after we shut this bore-shaft down! Use the pipelines and rain-boosted EMP!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Enggang Squadron—contain the Conductor and recover the subsea telemetry shard!"}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Got the telemetry shard! The subsea conduit runs straight back to Muara Port and Bandar Seri Begawan!"},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "All units board the fast carrier—we're reuniting with the capital defense!"}],
 		[_e("conductor", Vector2i(6, 2)), _e("meridian_ace", Vector2i(3, 4)), _e("monolith", Vector2i(8, 4))], "")
 	m["M11A"]["boss_bark"] = "CONDUCTOR: '...SIPHON FRACTURED... DIVERTING SUBSEA SURGE TO MUARA!'"
 
@@ -312,8 +341,12 @@ static func get_all_missions() -> Dictionary:
 	m["M10B"]["resonance_surge"] = true
 
 	m["M11B"] = _m("M11B", "M11B: Heart of the Choir", "TEMBURONG", 1, "RAIN", "bgm_boss_conductor", "M12", 1500,
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Broadcasting the Brunei Harmonic Handshake! Subdue Conductor Gamma so we can prove Brunei is a steward, not Meridian's parasite!"}],
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "It understood us! Meridian's Marcus Cole just triggered an override back at Muara Port—all units, race to Brunei-Muara!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Broadcasting the Brunei Harmonic Handshake! Conductor Gamma is listening—it isn't mindless!"},
+		 {"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "The entire Bio-Dome is humming on even turns—ride the Resonance Surge on the Relay Pads for +3 AP!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "So we have to prove Brunei is a true guardian of the forest and water... by out-dueling its champion?"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Then let's show Conductor Gamma the heart of Wawasan 2035!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "It recognized our harmonic key! The static is clearing—the Sentinel was never trying to invade Brunei!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Wait—alert from Col. Rashid! Marcus Cole just triggered a hostile override at Muara Port! All units, race back to Brunei-Muara!"}],
 		[_e("conductor", Vector2i(6, 2)), _e("strider", Vector2i(3, 3)), _e("lancer", Vector2i(8, 3))], "")
 	m["M11B"]["resonance_surge"] = true
 	m["M11B"]["boss_bark"] = "CONDUCTOR GAMMA: '...HARMONIC SIGNATURE RECOGNIZED... TESTING STEWARDSHIP RESOLVE!'"
@@ -344,8 +377,12 @@ static func get_all_missions() -> Dictionary:
 	m["M15"]["boss_bark"] = "CONDUCTORS: '...TETHER CORE CRITICAL... AWAKENING SUARA PERTAMA!'"
 
 	m["M16"] = _m("M16", "M16: Dawn of 2035 (Finale)", "BRUNEI_MUARA", 0, "CLEAR", "bgm_finale_apex", "FINALE_CHOICE", 2500,
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Sunrise over Bandar and Kampong Ayer... Prime Conductor Suara Pertama is dead ahead. Everything we fought for comes down to this—Squadron Enggang, engage!"}],
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "The corrupted shell is shattered! The calm Sentinel Core is awaiting Brunei's final decision..."}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Sunrise over Bandar Seri Begawan and Kampong Ayer... Prime Conductor Suara Pertama is dead ahead."},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "From river stilts to offshore rigs to the Temburong canopy—every mission brought Squadron Enggang right here."},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Reactors green, railguns charged. Let's bring Brunei's future home in one piece!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Shatter the corrupted Apex shell so we can reach the calm Sentinel Core inside—Enggang Squadron, final engagement!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "The corrupted Apex shell is down! The calm Sentinel Core is pulsing softly across Bandar's golden domes..."},
+		 {"s": "COL. RASHID", "p": "portrait_rashid", "t": "Brunei Darussalam is listening, Lt. Hadi. Make the final call for Wawasan 2035."}],
 		[_e("prime_conductor", Vector2i(6, 2)), _e("monolith", Vector2i(3, 4)), _e("strider", Vector2i(8, 4))], "")
 	m["M16"]["triggers_finale"] = true
 	m["M16"]["boss_bark"] = "SUARA PERTAMA: '...CORRUPTION PURGING... SHOW ME THE WILL OF WAWASAN 2035!'"
@@ -388,19 +425,59 @@ static func get_all_missions() -> Dictionary:
 		[_e("meridian_ace", Vector2i(5, 2)), _e("monolith", Vector2i(3, 3)), _e("strider", Vector2i(8, 3))], "")
 	m["S7"]["boss_bark"] = "COL. RASHID: 'Haha! Half armor gone already? Now let me show you old-school Perisai footwork!'"
 
-	# 3 B-NET COMBAT SIMULATOR TRIALS
+	# 12 B-NET COMBAT SIMULATOR TRIALS (SIM1 - SIM12, Phase 1.5 Complete Roster)
 	m["SIM1"] = _m("SIM1", "SIM-01: Urban Skirmish (VR)", "BRUNEI_MUARA", 0, "CLEAR", "bgm_kampong_ayer", "", 400,
-		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "VR Combat Simulator Trial 01 initialized. Zero risk—practice AP banking and Skill Chains!"}],
-		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "Simulation complete! Mod Credits awarded."}],
+		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "VR Trial 01: Bandar Plaza fundamentals—practice AP banking & flanking!"}],
+		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "Trial 01 cleared! Mod Credits awarded."}],
 		[_e("echo", Vector2i(4, 3)), _e("lancer", Vector2i(7, 3))], "")
 	m["SIM2"] = _m("SIM2", "SIM-02: Offshore Pipeline Drill (VR)", "BELAIT", 0, "GALE", "bgm_belait_industrial", "", 650,
-		[{"s": "B-NET SIM", "p": "portrait_surya", "t": "VR Trial 02: Destructible Hydrogen Pipeline & Hex Shield drill!"}],
-		[{"s": "B-NET SIM", "p": "portrait_surya", "t": "Simulation complete!"}],
+		[{"s": "B-NET SIM", "p": "portrait_surya", "t": "VR Trial 02: Destructible Hydrogen Pipeline & Hex Shield shatter drill!"}],
+		[{"s": "B-NET SIM", "p": "portrait_surya", "t": "Trial 02 cleared!"}],
 		[_e("monolith", Vector2i(4, 3)), _e("monolith", Vector2i(7, 3))], "")
 	m["SIM3"] = _m("SIM3", "SIM-03: Apex Conductor Trial (VR)", "TEMBURONG", 1, "RAIN", "bgm_boss_conductor", "", 1000,
 		[{"s": "B-NET SIM", "p": "portrait_meiling", "t": "VR Trial 03: Elite Conductor stress test in Bio-Dome Sector 4!"}],
-		[{"s": "B-NET SIM", "p": "portrait_meiling", "t": "Apex simulation cleared!"}],
+		[{"s": "B-NET SIM", "p": "portrait_meiling", "t": "Trial 03 cleared!"}],
 		[_e("conductor", Vector2i(6, 2)), _e("strider", Vector2i(3, 4)), _e("lancer", Vector2i(8, 4))], "")
+	m["SIM4"] = _m("SIM4", "SIM-04: Kampong Ayer Hover Run (VR)", "BRUNEI_MUARA", 1, "RAIN", "bgm_kampong_ayer", "", 700,
+		[{"s": "B-NET SIM", "p": "portrait_nura", "t": "VR Trial 04: River channel mobility & Shock-Eject Field Capture drill!"}],
+		[{"s": "B-NET SIM", "p": "portrait_nura", "t": "Trial 04 cleared!"}],
+		[_e("echo", Vector2i(3, 3)), _e("echo", Vector2i(8, 3)), _e("lancer", Vector2i(5, 5))], "")
+	m["SIM5"] = _m("SIM5", "SIM-05: SOAS Span Convoy Guard (VR)", "BRUNEI_MUARA", 2, "GALE", "bgm_map_soas", "", 850,
+		[{"s": "B-NET SIM", "p": "portrait_surya", "t": "VR Trial 05: Escort CONVOY-01 across SOAS Bridge under Gale sniper fire!"}],
+		[{"s": "B-NET SIM", "p": "portrait_surya", "t": "Trial 05 cleared!"}],
+		[_e("strider", Vector2i(4, 2)), _e("strider", Vector2i(7, 2)), _e("echo", Vector2i(5, 4))], "")
+	m["SIM5"]["escort_convoy"] = true
+	m["SIM6"] = _m("SIM6", "SIM-06: Tutong Mist Ambush (VR)", "TUTONG", 1, "MIST", "bgm_map_tutong", "", 900,
+		[{"s": "B-NET SIM", "p": "portrait_zaki", "t": "VR Trial 06: Zero-visibility Tasek Merimbun CQC & Eagle Eye drill!"}],
+		[{"s": "B-NET SIM", "p": "portrait_zaki", "t": "Trial 06 cleared!"}],
+		[_e("lancer", Vector2i(3, 3)), _e("lancer", Vector2i(8, 3)), _e("monolith", Vector2i(6, 2))], "")
+	m["SIM7"] = _m("SIM7", "SIM-07: Meridian Talon Duel (VR)", "BELAIT", 0, "CLEAR", "bgm_rival_meridian", "", 1100,
+		[{"s": "B-NET SIM", "p": "portrait_iskandar", "t": "VR Trial 07: Simulated clash vs Meridian Dynamics Talon Squadron!"}],
+		[{"s": "B-NET SIM", "p": "portrait_iskandar", "t": "Trial 07 cleared!"}],
+		[_e("meridian_ace", Vector2i(6, 2)), _e("meridian", Vector2i(3, 4)), _e("meridian", Vector2i(8, 4))], "")
+	m["SIM8"] = _m("SIM8", "SIM-08: Three-Way Chaos Sim (VR)", "BELAIT", 0, "CLEAR", "bgm_rival_meridian", "", 1200,
+		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "VR Trial 08: Three-Way Faction simulation—Enggang vs Meridian vs Hantu!"}],
+		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "Trial 08 cleared!"}],
+		[_e("meridian_ace", Vector2i(3, 2)), _e("meridian", Vector2i(8, 2)), _e("monolith", Vector2i(6, 4)), _e("lancer", Vector2i(4, 5))], "")
+	m["SIM8"]["three_way"] = true
+	m["SIM9"] = _m("SIM9", "SIM-09: Canopy High-Ground (VR)", "TEMBURONG", 0, "RAIN", "bgm_temburong_canopy", "", 1250,
+		[{"s": "B-NET SIM", "p": "portrait_zaki", "t": "VR Trial 09: Ulu Temburong elevated skybridges under tropical rain!"}],
+		[{"s": "B-NET SIM", "p": "portrait_zaki", "t": "Trial 09 cleared!"}],
+		[_e("strider", Vector2i(3, 1)), _e("strider", Vector2i(8, 1)), _e("monolith", Vector2i(6, 3))], "")
+	m["SIM10"] = _m("SIM10", "SIM-10: Resonance Surge Lab (VR)", "TEMBURONG", 1, "MIST", "bgm_temburong_canopy", "", 1350,
+		[{"s": "B-NET SIM", "p": "portrait_meiling", "t": "VR Trial 10: Master even-turn +3 AP Resonance Surges against heavy armor!"}],
+		[{"s": "B-NET SIM", "p": "portrait_meiling", "t": "Trial 10 cleared!"}],
+		[_e("monolith", Vector2i(4, 2)), _e("monolith", Vector2i(7, 2)), _e("conductor", Vector2i(6, 4))], "")
+	m["SIM10"]["resonance_surge"] = true
+	m["SIM11"] = _m("SIM11", "SIM-11: Sovereign Bastion (VR)", "BRUNEI_MUARA", 0, "GALE", "bgm_boss_conductor", "", 1600,
+		[{"s": "B-NET SIM", "p": "portrait_rashid", "t": "VR Trial 11: Veteran gauntlet—Vance Holo + Conductor Escort!"}],
+		[{"s": "B-NET SIM", "p": "portrait_rashid", "t": "Trial 11 cleared!"}],
+		[_e("conductor", Vector2i(4, 2)), _e("meridian_ace", Vector2i(7, 2)), _e("strider", Vector2i(3, 4)), _e("monolith", Vector2i(8, 4))], "")
+	m["SIM12"] = _m("SIM12", "SIM-12: Apex Wawasan Gauntlet (VR)", "BRUNEI_MUARA", 0, "RAIN", "bgm_finale_apex", "", 2400,
+		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "VR Trial 12 (ULTIMATE): Prime Conductor + Twin Conductors under Resonance Surge!"}],
+		[{"s": "B-NET SIM", "p": "portrait_hadi", "t": "ULTIMATE TRIAL CLEARED! Squadron Enggang is unmatched!"}],
+		[_e("prime_conductor", Vector2i(6, 1)), _e("conductor", Vector2i(3, 3)), _e("conductor", Vector2i(8, 3))], "")
+	m["SIM12"]["resonance_surge"] = true
 
 	return m
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./Misi Wawasan 2035.sh</path>
+    <name>Misi Wawasan 2035</name>
+    <desc>Original tactical mech RPG set in eco-futuristic Brunei Darussalam (2035). Command Squadron Enggang across 42 missions, 4 Brunei districts, 5-part modular Keris Frames, 16 Battle Skills, and B-NET 2035—built natively for 640x480 ARM64 handhelds.</desc>
+    <releasedate>20261218T000000</releasedate>
+    <developer>Misi Wawasan Studio</developer>
+    <publisher>Misi Wawasan Studio</publisher>
+    <genre>Strategy / RPG</genre>
+    <image>./misiwawasan2035/cover.png</image>
+    <thumbnail>./misiwawasan2035/screenshot.png</thumbnail>
+  </game>
+</gameList>

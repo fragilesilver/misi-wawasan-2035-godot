@@ -143,8 +143,10 @@ func _rebuild_preview(p: Dictionary) -> void:
 func _refresh() -> void:
 	var p := _current_pilot()
 	var wpns := CampaignDatabase.get_weapons()
+	var bp := GameState.get_pilot_backpack(p)
 	var w := GameState.calc_loadout_weight(p)
-	var out: int = int(p["output"])
+	var out: int = GameState.calc_effective_output(p)
+	var eff_ap: int = GameState.calc_effective_max_ap(p)
 	var light := " [LIGHT +5%EVA +1AP]" if float(w) <= float(out) * 0.85 else ""
 
 	var tab_names: Array[String] = ["EQUIP", "CORE SKILLS", "SHOP"]
@@ -160,10 +162,11 @@ func _refresh() -> void:
 	var max_slots := 6 if bool(GameState.story_flags.get("choir_handshake", false)) else 4
 	var cur_sk: Array = p.get("skills", [])
 	var prof_str := GameState.format_proficiency_line(p.get("proficiency", {}))
-	_stats_lbl.text = "FRAME: %s\nWEIGHT / OUTPUT: %d / %d%s\nMAX AP: %d   EVADE: %d%%\nBODY HP: %d   ARMOR: %d\nLEGS: %s  |  SKILLS: %d/%d\nPROF: %s\nR-ARM: %s\nL-ARM: %s\nSHIELD: %s\n\n%s" % [
-		String(p["mech"]), w, out, light, int(p["max_ap"]), int(p["evade"]),
-		int(p["body_hp"]), int(p["armor"]), String(p["leg_class"]), cur_sk.size(), max_slots,
-		prof_str, rw_name, lw_name, "EQUIPPED" if bool(p["shield"]) else "OFF", notice
+	_stats_lbl.text = "FRAME: %s\nWEIGHT / OUTPUT: %d / %d%s\nMAX AP: %d   EVADE: %d%%\nBODY HP: %d   ARMOR: %d\nPACK: %s (Rep:%d Slv:%d)\nLEGS: %s  |  SKILLS: %d/%d\nPROF: %s\nR-ARM: %s\nL-ARM: %s\n\n%s" % [
+		String(p["mech"]), w, out, light, eff_ap, int(p["evade"]),
+		int(p["body_hp"]), int(p["armor"]), String(bp["name"]), int(bp["repair"]), int(bp["salvage_range"]),
+		String(p["leg_class"]), cur_sk.size(), max_slots,
+		prof_str, rw_name, lw_name, notice
 	]
 
 	if tab_mode == 0:
@@ -171,6 +174,7 @@ func _refresh() -> void:
 			"R-ARM WEAPON:  < %s >" % rw_name,
 			"L-ARM WEAPON:  < %s >" % lw_name,
 			"LEGS MODULE:   < %s >" % String(p["leg_class"]),
+			"BACKPACK:      < %s >" % String(bp["name"]),
 			"BUCKLER SHIELD: < %s >" % ("ON" if bool(p["shield"]) else "OFF"),
 			"PAINT SCHEME:  < %s >" % String(p["palette"]).to_upper(),
 			"OPEN CORE COMPUTER SKILLS ->",
@@ -179,12 +183,8 @@ func _refresh() -> void:
 		for i in range(slots.size()):
 			lines.append((">> " if i == row_idx else "   ") + slots[i])
 		lines.append("")
-		lines.append("OWNED WEAPONS (%d):" % GameState.weapon_inventory.size())
-		var wn: PackedStringArray = []
-		for wid in GameState.weapon_inventory:
-			if wpns.has(wid):
-				wn.append((wpns[wid] as WeaponData).display_name)
-		lines.append(", ".join(wn))
+		lines.append("PACK INFO: " + String(bp["desc"]))
+		lines.append("OWNED WEAPONS (%d) | PACKS (%d)" % [GameState.weapon_inventory.size(), GameState.backpack_inventory.size()])
 		_list_lbl.text = "\n".join(lines)
 		_prompt_lbl.text = "[Up/Down] Slot  [Left/Right/A] Cycle  [L1/R1] Pilot  [Y] Skills/Shop  [B] Hub"
 	elif tab_mode == 1:
@@ -213,7 +213,7 @@ func _refresh() -> void:
 		var s1 := mini(shop.size(), s0 + win_sz)
 		for i in range(s0, s1):
 			var it: Dictionary = shop[i]
-			var owned := (String(it["kind"]) == "WEAPON" and String(it["id"]) in GameState.weapon_inventory)
+			var owned := (String(it["kind"]) == "WEAPON" and String(it["id"]) in GameState.weapon_inventory) or (String(it["kind"]) == "BACKPACK" and String(it["id"]) in GameState.backpack_inventory)
 			var tag := " [OWNED]" if owned else " (%d)" % int(it["price"])
 			lines.append(("> " if i == row_idx else "  ") + String(it["name"]) + tag)
 		var sel: Dictionary = shop[row_idx % shop.size()]
@@ -243,11 +243,11 @@ func _input(event: InputEvent) -> void:
 
 	if tab_mode == 0:
 		if event.is_action_pressed("move_up"):
-			row_idx = (row_idx - 1 + 6) % 6
+			row_idx = (row_idx - 1 + 7) % 7
 			AudioMgr.play_ui("sfx_ui_cursor")
 			_refresh()
 		elif event.is_action_pressed("move_down"):
-			row_idx = (row_idx + 1) % 6
+			row_idx = (row_idx + 1) % 7
 			AudioMgr.play_ui("sfx_ui_cursor")
 			_refresh()
 		elif event.is_action_pressed("move_right") or event.is_action_pressed("move_left") or event.is_action_pressed("btn_a"):
@@ -315,12 +315,37 @@ func cycle_paint_scheme(delta: int) -> String:
 	return String(p["palette"])
 
 
+func cycle_backpack(delta: int) -> String:
+	var p := _current_pilot()
+	var backup := p.duplicate(true)
+	var inv := GameState.backpack_inventory
+	var cur := inv.find(String(p.get("backpack", "bp_standard")))
+	if cur < 0:
+		cur = 0
+	var nxt := (cur + delta + inv.size()) % inv.size()
+	p["backpack"] = inv[nxt]
+	if GameState.calc_loadout_weight(p) > GameState.calc_effective_output(p):
+		for k in backup.keys():
+			p[k] = backup[k]
+		notice = "OVERWEIGHT for that Backpack! Swap lighter arms or tune Reactor."
+		AudioMgr.play_ui("sfx_ui_error")
+	else:
+		var bp := GameState.get_pilot_backpack(p)
+		notice = "Equipped %s!" % String(bp["name"])
+		AudioMgr.play_sfx("sfx_hangar_equip")
+	_refresh()
+	return String(p["backpack"])
+
+
 func _cycle_equip(delta: int) -> void:
 	var p := _current_pilot()
-	if row_idx == 4:
-		cycle_paint_scheme(delta)
+	if row_idx == 3:
+		cycle_backpack(delta)
 		return
 	if row_idx == 5:
+		cycle_paint_scheme(delta)
+		return
+	if row_idx == 6:
 		tab_mode = 1
 		row_idx = 0
 		AudioMgr.play_ui("sfx_ui_tab")
@@ -342,14 +367,14 @@ func _cycle_equip(delta: int) -> void:
 		p["leg_class"] = classes[nxt]
 		p["legs_key"] = keys[nxt]
 		p["evade"] = 22 if nxt == 1 else (8 if nxt == 2 else 14)
-	elif row_idx == 3:
+	elif row_idx == 4:
 		p["shield"] = not bool(p["shield"])
 
-	if GameState.calc_loadout_weight(p) > int(p["output"]):
+	if GameState.calc_loadout_weight(p) > GameState.calc_effective_output(p):
 		# Reject overweight build cleanly!
 		for k in backup.keys():
 			p[k] = backup[k]
-		notice = "OVERWEIGHT! Exceeds Output (%d). Tune Reactor in Shop!" % int(p["output"])
+		notice = "OVERWEIGHT! Exceeds Output (%d). Equip Pelantar-HV Pack or Tune Reactor!" % GameState.calc_effective_output(p)
 		AudioMgr.play_ui("sfx_ui_error")
 	else:
 		notice = "Part mounted cleanly!"
@@ -361,7 +386,7 @@ func _buy_shop_item(it: Dictionary) -> void:
 	var price: int = int(it["price"])
 	var kind := String(it["kind"])
 	var iid := String(it["id"])
-	if kind == "WEAPON" and iid in GameState.weapon_inventory:
+	if (kind == "WEAPON" and iid in GameState.weapon_inventory) or (kind == "BACKPACK" and iid in GameState.backpack_inventory):
 		notice = "Already in Hangar inventory!"
 		AudioMgr.play_ui("sfx_ui_error")
 		_refresh()
@@ -377,6 +402,9 @@ func _buy_shop_item(it: Dictionary) -> void:
 	if kind == "WEAPON":
 		GameState.weapon_inventory.append(iid)
 		notice = "Purchased %s! Switch to Equip tab." % String(it["name"])
+	elif kind == "BACKPACK":
+		GameState.backpack_inventory.append(iid)
+		notice = "Purchased %s! Mount on Equip tab." % String(it["name"])
 	elif kind == "LEGS":
 		if not (iid in GameState.leg_inventory):
 			GameState.leg_inventory.append(iid)

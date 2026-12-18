@@ -17,9 +17,9 @@ func _assert(cond: bool, msg: String) -> void:
 func _ready() -> void:
 	print("=== MISI WAWASAN 2035 — PHASE 4 FULL CAMPAIGN VERIFICATION ===")
 
-	# 1. Verify CampaignDatabase completeness (23 Main + 7 Side + 3 Sim = 33 missions)
+	# 1. Verify CampaignDatabase completeness (23 Main + 7 Side + 12 VR Sim = 42 missions)
 	var all_m := CampaignDatabase.get_all_missions()
-	_assert(all_m.size() == 33, "CampaignDatabase contains all 33 missions (23 Main + 7 Side + 3 Sim)")
+	_assert(all_m.size() == 42, "CampaignDatabase contains all 42 missions (23 Main + 7 Side + 12 VR Sim)")
 
 	# 2. Boot TitleScreen, CampaignHub, HangarScreen, BNetTerminal cleanly
 	for s_key in ["title", "hub", "hangar", "bnet"]:
@@ -299,9 +299,25 @@ func _ready() -> void:
 	add_child(h2)
 	var old_pal := String(GameState.squad_roster["hadi"]["palette"])
 	var new_pal := h2.cycle_paint_scheme(1)
-	_assert(new_pal != old_pal and CampaignDatabase.get_shop_catalog().size() == 13,
-		"Hangar Paint Shop repaints live (%s -> %s) & Shop includes Hull/Limb tuning (13 items)" % [old_pal, new_pal])
+	_assert(new_pal != old_pal and CampaignDatabase.get_shop_catalog().size() == 15,
+		"Hangar Paint Shop repaints live (%s -> %s) & Shop includes Backpacks/Hull/Limb tuning (15 items)" % [old_pal, new_pal])
+	var old_bp := String(GameState.squad_roster["hadi"]["backpack"])
+	var new_bp := h2.cycle_backpack(1)
+	_assert(new_bp != old_bp and CampaignDatabase.get_backpacks().size() == 5,
+		"Hangar swaps modular Backpacks live (%s -> %s, 5 packs total)" % [old_bp, new_bp])
 	h2.free()
+
+	# 5g. Verify v1.5.0 S-Rank Medal Tracking (keeps best rank, persists in Save/Load) & Expanded Multi-Speaker Story Scenes
+	GameState.record_mission_rank("M1", "B")
+	GameState.record_mission_rank("M1", "S")
+	GameState.record_mission_rank("M1", "A")  # Should NOT downgrade S -> A!
+	_assert(String(GameState.mission_ranks.get("M1", "")) == "S" and GameState.count_s_ranks() >= 1,
+		"S-Rank Medal tracker records highest rank cleanly (B -> S, ignores A downgrade)")
+	var m1_intro: Array = CampaignDatabase.get_mission("M1")["intro"]
+	var m4_intro: Array = CampaignDatabase.get_mission("M4")["intro"]
+	var m16_intro: Array = CampaignDatabase.get_mission("M16")["intro"]
+	_assert(m1_intro.size() >= 4 and m4_intro.size() >= 4 and m16_intro.size() >= 4,
+		"Key campaign turning points (M1, M4, M16) feature expanded 4+ line multi-speaker scenes")
 
 	GameState.completed_missions = ["M1", "M2"]
 	var hub_ps: PackedScene = load(SceneRouter.SCENES["hub"])

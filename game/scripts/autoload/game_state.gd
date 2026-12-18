@@ -7,6 +7,7 @@ var current_mission_id: String = "M1"
 var active_mission_id: String = "M1"
 var is_side_or_sim: bool = false
 var completed_missions: Array[String] = []
+var mission_ranks: Dictionary = {}   # mission_id -> "S" / "A" / "B" (best earned rank)
 var unlocked_side_ops: Array[String] = ["S1", "S2"]
 var credits: int = 1200
 var total_salvaged: int = 0
@@ -17,6 +18,7 @@ var story_flags: Dictionary = {}
 var bnet_unlocked_vaults: Array[String] = []
 var weapon_inventory: Array[String] = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg"]
 var leg_inventory: Array[String] = ["legs_biped", "legs_hover", "legs_heavy"]
+var backpack_inventory: Array[String] = ["bp_standard", "bp_repair", "bp_salvage"]
 
 # Persistent customizable Squad Roster (Dict of pilot_id -> config dict)
 var squad_roster: Dictionary = {}
@@ -36,10 +38,15 @@ func reset_new_campaign(keep_ng_plus: bool = false) -> void:
 		bnet_unlocked_vaults.clear()
 		weapon_inventory = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg", "helang_r35", "missile_pod"]
 		leg_inventory = ["legs_biped", "legs_hover", "legs_heavy"]
+		backpack_inventory = ["bp_standard", "bp_repair", "bp_salvage"]
+		mission_ranks.clear()
 		credits = 1200
 	else:
 		ng_plus_count += 1
 		credits += 1500
+		for bp in ["bp_reactor", "bp_turbo"]:
+			if not (bp in backpack_inventory):
+				backpack_inventory.append(bp)
 
 	route = "SHARED"
 	current_mission_id = "M1"
@@ -61,7 +68,7 @@ func _init_default_roster() -> void:
 			"id": "hadi", "pilot": "Lt. Hadi", "callsign": "ENGGANG-1", "mech": "Keris-01 Mk.II",
 			"palette": "hadi", "portrait": "res://assets/portraits/portrait_hadi.png",
 			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
-			"r_wpn": "itp35", "l_wpn": "vkeris", "shield": true, "repair": 1, "salvage_range": 1,
+			"r_wpn": "itp35", "l_wpn": "vkeris", "shield": true, "backpack": "bp_standard", "repair": 1, "salvage_range": 1,
 			"body_hp": 145, "arm_hp": 80, "leg_hp": 95, "armor": 12, "evade": 14,
 			"max_ap": 12, "output": 100, "skills": ["over", "armb", "dtap", "ehold"],
 			"proficiency": {"MELEE": 40, "ASSAULT": 40, "RAIL": 0, "MISSILE": 0, "EMP": 0}
@@ -70,7 +77,7 @@ func _init_default_roster() -> void:
 			"id": "nura", "pilot": "Sgt. Nura", "callsign": "PELANDUK-2", "mech": "Perahu-H4 Custom",
 			"palette": "nura", "portrait": "res://assets/portraits/portrait_nura.png",
 			"leg_class": "HOVER", "legs_key": "legs_hover", "body_key": "body_keris",
-			"r_wpn": "sg12", "l_wpn": "shockk", "shield": false, "repair": 2, "salvage_range": 2,
+			"r_wpn": "sg12", "l_wpn": "shockk", "shield": false, "backpack": "bp_salvage", "repair": 2, "salvage_range": 2,
 			"body_hp": 125, "arm_hp": 72, "leg_hp": 88, "armor": 10, "evade": 22,
 			"max_ap": 12, "output": 95, "skills": ["seject", "dtap", "over"],
 			"proficiency": {"MELEE": 90, "ASSAULT": 40, "RAIL": 0, "MISSILE": 0, "EMP": 0}
@@ -79,7 +86,7 @@ func _init_default_roster() -> void:
 			"id": "surya", "pilot": "Cpl. Surya", "callsign": "HELANG-3", "mech": "Besi-IX Bastion",
 			"palette": "surya", "portrait": "res://assets/portraits/portrait_surya.png",
 			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
-			"r_wpn": "helang_r35", "l_wpn": "missile_pod", "shield": true, "repair": 1, "salvage_range": 1,
+			"r_wpn": "helang_r35", "l_wpn": "missile_pod", "shield": true, "backpack": "bp_reactor", "repair": 1, "salvage_range": 1,
 			"body_hp": 165, "arm_hp": 88, "leg_hp": 115, "armor": 15, "evade": 8,
 			"max_ap": 12, "output": 120, "skills": ["corep", "over", "ehold"],
 			"proficiency": {"MELEE": 0, "ASSAULT": 0, "RAIL": 90, "MISSILE": 40, "EMP": 0}
@@ -88,7 +95,7 @@ func _init_default_roster() -> void:
 			"id": "meiling", "pilot": "Dr. Mei-Ling", "callsign": "BAYU-4", "mech": "Kupu-EW Survey",
 			"palette": "meiling", "portrait": "res://assets/portraits/portrait_meiling.png",
 			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
-			"r_wpn": "petir01", "l_wpn": "bayusmg", "shield": false, "repair": 1, "salvage_range": 1,
+			"r_wpn": "petir01", "l_wpn": "bayusmg", "shield": false, "backpack": "bp_repair", "repair": 3, "salvage_range": 1,
 			"body_hp": 118, "arm_hp": 70, "leg_hp": 86, "armor": 9, "evade": 18,
 			"max_ap": 12, "output": 95, "skills": ["empsurge", "over"],
 			"proficiency": {"MELEE": 0, "ASSAULT": 35, "RAIL": 0, "MISSILE": 0, "EMP": 90}
@@ -97,7 +104,7 @@ func _init_default_roster() -> void:
 			"id": "iskandar", "pilot": "Capt. Iskandar", "callsign": "HARIMAU-5", "mech": "Perisai-IV Vanguard",
 			"palette": "iskandar", "portrait": "res://assets/portraits/portrait_iskandar.png",
 			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
-			"r_wpn": "perisai_ac", "l_wpn": "vkeris", "shield": true, "repair": 1, "salvage_range": 1,
+			"r_wpn": "perisai_ac", "l_wpn": "vkeris", "shield": true, "backpack": "bp_reactor", "repair": 1, "salvage_range": 1,
 			"body_hp": 175, "arm_hp": 94, "leg_hp": 120, "armor": 16, "evade": 10,
 			"max_ap": 14, "output": 125, "skills": ["armb", "dtap", "ehold"],
 			"proficiency": {"MELEE": 90, "ASSAULT": 180, "RAIL": 35, "MISSILE": 0, "EMP": 0}
@@ -106,7 +113,7 @@ func _init_default_roster() -> void:
 			"id": "zaki", "pilot": "Awang Zaki", "callsign": "RIMBA-6", "mech": "Rimba-S2 Canopy",
 			"palette": "zaki", "portrait": "res://assets/portraits/portrait_zaki.png",
 			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
-			"r_wpn": "rimba_rail", "l_wpn": "bayusmg", "shield": false, "repair": 1, "salvage_range": 1,
+			"r_wpn": "rimba_rail", "l_wpn": "bayusmg", "shield": false, "backpack": "bp_turbo", "repair": 0, "salvage_range": 1,
 			"body_hp": 130, "arm_hp": 76, "leg_hp": 96, "armor": 11, "evade": 24,
 			"max_ap": 14, "output": 105, "skills": ["legsw", "corep", "over"],
 			"proficiency": {"MELEE": 35, "ASSAULT": 90, "RAIL": 180, "MISSILE": 0, "EMP": 35}
@@ -118,12 +125,14 @@ func get_deployable_pilots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for pid in unlocked_pilots:
 		if squad_roster.has(pid):
-			_ensure_pilot_proficiency(squad_roster[pid])
+			_ensure_pilot_fields(squad_roster[pid])
 			out.append(squad_roster[pid])
 	return out
 
 
-func _ensure_pilot_proficiency(p: Dictionary) -> void:
+func _ensure_pilot_fields(p: Dictionary) -> void:
+	if not p.has("backpack") or String(p["backpack"]).is_empty():
+		p["backpack"] = "bp_standard"
 	if not p.has("proficiency") or not (p["proficiency"] is Dictionary):
 		p["proficiency"] = {"MELEE": 0, "ASSAULT": 0, "RAIL": 0, "MISSILE": 0, "EMP": 0}
 	else:
@@ -131,6 +140,22 @@ func _ensure_pilot_proficiency(p: Dictionary) -> void:
 		for k in CombatCalculator.PROFICIENCY_KEYS:
 			if not prof.has(k):
 				prof[k] = 0
+
+
+func get_pilot_backpack(p: Dictionary) -> Dictionary:
+	var bps := CampaignDatabase.get_backpacks()
+	var bid := String(p.get("backpack", "bp_standard"))
+	return bps.get(bid, bps["bp_standard"])
+
+
+func calc_effective_output(p: Dictionary) -> int:
+	var bp := get_pilot_backpack(p)
+	return int(p["output"]) + int(bp["output_bonus"])
+
+
+func calc_effective_max_ap(p: Dictionary) -> int:
+	var bp := get_pilot_backpack(p)
+	return mini(26, int(p["max_ap"]) + int(bp["ap_bonus"]))
 
 
 func get_proficiency_rank(xp: int) -> Dictionary:
@@ -141,7 +166,7 @@ func add_weapon_xp(pilot_id: String, family: int, amount: int) -> bool:
 	if not squad_roster.has(pilot_id):
 		return false
 	var p: Dictionary = squad_roster[pilot_id]
-	_ensure_pilot_proficiency(p)
+	_ensure_pilot_fields(p)
 	var fkey := CombatCalculator.family_key(family)
 	var prof: Dictionary = p["proficiency"]
 	var old_xp: int = int(prof.get(fkey, 0))
@@ -178,6 +203,8 @@ func calc_loadout_weight(p: Dictionary) -> int:
 		w += lw.weight
 	if bool(p["shield"]):
 		w += 8
+	var bp := get_pilot_backpack(p)
+	w += int(bp["weight"])
 	return w
 
 
@@ -202,6 +229,7 @@ func complete_mission(mission_id: String, rank: String, salvaged: int) -> void:
 	total_salvaged += salvaged
 	if not (mission_id in completed_missions):
 		completed_missions.append(mission_id)
+	record_mission_rank(mission_id, rank)
 
 	var new_pilot := String(m.get("unlock_pilot", ""))
 	if not new_pilot.is_empty() and not (new_pilot in unlocked_pilots):
@@ -249,12 +277,28 @@ func try_unlock_vault(code: String) -> Dictionary:
 	return {"ok": false, "msg": "ACCESS DENIED: Invalid passcode [%s]." % up}
 
 
+func record_mission_rank(mission_id: String, rank: String) -> void:
+	var order := {"B": 1, "A": 2, "S": 3}
+	var cur := String(mission_ranks.get(mission_id, ""))
+	if int(order.get(rank, 0)) > int(order.get(cur, 0)):
+		mission_ranks[mission_id] = rank
+
+
+func count_s_ranks() -> int:
+	var n := 0
+	for r in mission_ranks.values():
+		if String(r) == "S":
+			n += 1
+	return n
+
+
 func to_save_dict() -> Dictionary:
 	return {
-		"version": 1,
+		"version": 2,
 		"route": route,
 		"current_mission_id": current_mission_id,
 		"completed_missions": completed_missions,
+		"mission_ranks": mission_ranks,
 		"unlocked_side_ops": unlocked_side_ops,
 		"credits": credits,
 		"total_salvaged": total_salvaged,
@@ -264,6 +308,7 @@ func to_save_dict() -> Dictionary:
 		"bnet_unlocked_vaults": bnet_unlocked_vaults,
 		"weapon_inventory": weapon_inventory,
 		"leg_inventory": leg_inventory,
+		"backpack_inventory": backpack_inventory,
 		"unlocked_pilots": unlocked_pilots,
 		"squad_roster": squad_roster,
 	}
@@ -274,6 +319,8 @@ func from_save_dict(d: Dictionary) -> void:
 	current_mission_id = String(d.get("current_mission_id", "M1"))
 	completed_missions.clear()
 	for x in d.get("completed_missions", []): completed_missions.append(String(x))
+	var mr: Variant = d.get("mission_ranks", {})
+	mission_ranks = mr.duplicate(true) if mr is Dictionary else {}
 	unlocked_side_ops.clear()
 	for x in d.get("unlocked_side_ops", ["S1", "S2"]): unlocked_side_ops.append(String(x))
 	credits = int(d.get("credits", 1200))
@@ -287,12 +334,14 @@ func from_save_dict(d: Dictionary) -> void:
 	for x in d.get("weapon_inventory", ["itp35", "vkeris"]): weapon_inventory.append(String(x))
 	leg_inventory.clear()
 	for x in d.get("leg_inventory", ["legs_biped", "legs_hover", "legs_heavy"]): leg_inventory.append(String(x))
+	backpack_inventory.clear()
+	for x in d.get("backpack_inventory", ["bp_standard", "bp_repair", "bp_salvage"]): backpack_inventory.append(String(x))
 	unlocked_pilots.clear()
 	for x in d.get("unlocked_pilots", ["hadi", "nura", "surya", "meiling"]): unlocked_pilots.append(String(x))
 	var sr: Variant = d.get("squad_roster", {})
 	if sr is Dictionary and not sr.is_empty():
 		squad_roster = sr.duplicate(true)
 		for pid in squad_roster.keys():
-			_ensure_pilot_proficiency(squad_roster[pid])
+			_ensure_pilot_fields(squad_roster[pid])
 	else:
 		_init_default_roster()

@@ -21,6 +21,9 @@ cp "$PKG_SRC/misiwawasan2035/port.json" "$STAGE/misiwawasan2035/"
 cp "$PKG_SRC/misiwawasan2035/misiwawasan2035.gptk" "$STAGE/misiwawasan2035/"
 [ -f "$PKG_SRC/misiwawasan2035/cover.png" ] && cp "$PKG_SRC/misiwawasan2035/cover.png" "$STAGE/misiwawasan2035/"
 [ -f "$PKG_SRC/misiwawasan2035/screenshot.png" ] && cp "$PKG_SRC/misiwawasan2035/screenshot.png" "$STAGE/misiwawasan2035/"
+[ -f "$PKG_SRC/misiwawasan2035/README.txt" ] && cp "$PKG_SRC/misiwawasan2035/README.txt" "$STAGE/misiwawasan2035/"
+[ -f "$PKG_SRC/misiwawasan2035/gameinfo.xml" ] && cp "$PKG_SRC/misiwawasan2035/gameinfo.xml" "$STAGE/misiwawasan2035/"
+[ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$STAGE/misiwawasan2035/LICENSE.txt"
 
 echo "[1/3] Exporting self-contained game.pck via Godot 4.4..."
 "$GODOT_BIN" --headless --path "$GAME_DIR" \

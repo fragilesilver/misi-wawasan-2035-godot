@@ -305,12 +305,13 @@ static func resolve_attack(
 			"shielded": shielded, "hex_hit": false, "part_broke": just_broke
 		})
 
-	# EMP AP Drain & Jamming + AP Siphon skill
+	# EMP AP Drain & Jamming + AP Siphon skill (respects Bayu Turbo Pack emp_resist!)
 	if (weapon.ap_drain > 0 or ap_siphon_active) and total_damage > 0 and defender.is_alive():
 		var drain := 0
 		if weapon.ap_drain > 0:
 			drain += weapon.ap_drain * (2 if emp_surge_active else 1) + (1 if grid.weather == "RAIN" else 0)
-			defender.emp_jam_turns = maxi(defender.emp_jam_turns, 1)
+			if not defender.emp_resist:
+				defender.emp_jam_turns = maxi(defender.emp_jam_turns, 1)
 		if ap_siphon_active:
 			drain += 2
 			ap_refund += 2
