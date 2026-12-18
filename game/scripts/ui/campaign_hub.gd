@@ -4,7 +4,7 @@ extends Control
 ## - Deploy Next Main Mission (or FM3-style Route Split Choice / Finale Ending Choice!)
 ## - Side Operations Board (S1-S7), Mobile Hangar, B-NET 2035 Terminal, 10-Slot Save/Load.
 
-enum Mode { MAIN, SIDE_OPS, REPLAY, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
+enum Mode { MAIN, SIDE_OPS, REPLAY, RIBBONS, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
 
 var mode: Mode = Mode.MAIN
 var menu_idx: int = 0
@@ -26,8 +26,9 @@ const MAIN_ITEMS: Array[Dictionary] = [
 	{"id": "REPLAY", "label": "REPLAY CLEARED MISSIONS"},
 	{"id": "HANGAR", "label": "MOBILE HANGAR (EQUIP / PAINT / SHOP)"},
 	{"id": "BNET", "label": "B-NET 2035 TERMINAL"},
+	{"id": "RIBBONS", "label": "SERVICE RIBBONS (MEDALS)"},
 	{"id": "BANTER", "label": "TEH TARIK LOUNGE (SQUAD TALK)"},
-	{"id": "OPTIONS", "label": "OPTIONS (CUTAWAY / AUDIO / PAD)"},
+	{"id": "OPTIONS", "label": "OPTIONS (DIFFICULTY / AUDIO / PAD)"},
 	{"id": "SAVE", "label": "SAVE CAMPAIGN (10 SLOTS)"},
 	{"id": "TITLE", "label": "RETURN TO TITLE SCREEN"},
 ]
@@ -226,10 +227,11 @@ func _refresh() -> void:
 			_map_district = String(nxt["district"])
 			var pilots_txt := ", ".join(GameState.unlocked_pilots).to_upper()
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C\n\nACTIVE SQUAD:\n%s\n\nCOMPLETED: %d  |  S-RANKS: %d\nB-NET VAULTS: %d / 7" % [
+			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C  |  DIFF: %s\n\nACTIVE SQUAD:\n%s\n\nCLEARED: %d  |  S-RANKS: %d\nVAULTS: %d/7  |  RIBBONS: %d/10" % [
 				String(nxt["title"]), String(nxt["district"]), String(nxt["weather"]),
-				int(nxt["reward"]), pilots_txt, GameState.completed_missions.size(),
-				GameState.count_s_ranks(), GameState.bnet_unlocked_vaults.size()
+				int(nxt["reward"]), String(SaveMgr.settings.get("difficulty", "STANDARD")),
+				pilots_txt, GameState.completed_missions.size(),
+				GameState.count_s_ranks(), GameState.bnet_unlocked_vaults.size(), GameState.unlocked_ribbons.size()
 			]
 			_prompt_lbl.text = "[D-Pad] Select    [A / Z] Open    [B / X] Clear Notice"
 
@@ -276,6 +278,24 @@ func _refresh() -> void:
 				]
 				_prompt_lbl.text = "[Up/Down] Choose Mission    [A / Z] Replay Op    [B / X] Back"
 
+		Mode.RIBBONS:
+			GameState.evaluate_ribbons()
+			var ribs := GameState.get_ribbon_catalog()
+			sub_idx = clampi(sub_idx, 0, ribs.size() - 1)
+			var lines: PackedStringArray = ["WAWASAN SERVICE RIBBONS (%d/10):" % GameState.unlocked_ribbons.size(), ""]
+			for i in range(ribs.size()):
+				var r: Dictionary = ribs[i]
+				var got := String(r["id"]) in GameState.unlocked_ribbons
+				lines.append(("> " if i == sub_idx else "  ") + ("[★] " if got else "[ ] ") + String(r["name"]))
+			_left_lbl.text = "\n".join(lines)
+			var sel_r: Dictionary = ribs[sub_idx]
+			var earned := String(sel_r["id"]) in GameState.unlocked_ribbons
+			_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
+			_right_lbl.text = "SERVICE RIBBON: %s\nSTATUS: %s\n--------------------------------\n\nREQUIREMENT:\n%s\n\nEarned ribbons carry over across New Game+ runs!" % [
+				String(sel_r["name"]), "EARNED [★]" if earned else "LOCKED", String(sel_r["desc"])
+			]
+			_prompt_lbl.text = "[Up / Down] Inspect Ribbon    [B / X] Back to Hub"
+
 		Mode.BANTER:
 			var lines: PackedStringArray = ["TEH TARIK LOUNGE — SQUAD BANTER:", ""]
 			for i in range(BANTER_TOPICS.size()):
@@ -291,18 +311,20 @@ func _refresh() -> void:
 			var bv := int(round(float(SaveMgr.settings.get("bgm_volume", 1.0)) * 100))
 			var sv := int(round(float(SaveMgr.settings.get("sfx_volume", 1.0)) * 100))
 			var ab := "EAST=OK (NINTENDO)" if bool(SaveMgr.settings.get("swap_ab", false)) else "SOUTH=OK (PORTMASTER)"
+			var df := String(SaveMgr.settings.get("difficulty", "STANDARD"))
 			var rows := [
 				"BATTLE CUTAWAYS:  < %s >" % cm,
 				"BGM VOLUME:       < %d%% >" % bv,
 				"SFX VOLUME:       < %d%% >" % sv,
 				"FACE BUTTONS:     < %s >" % ab,
+				"DIFFICULTY:       < %s >" % df,
 			]
 			var lines: PackedStringArray = ["SYSTEM OPTIONS (SAVED AUTOMATICALLY):", ""]
 			for i in range(rows.size()):
 				lines.append((">> " if i == sub_idx else "   ") + rows[i])
 			_left_lbl.text = "\n".join(lines)
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• FULL / FAST / SKIP: Control 2.5D combat cutaway speed.\n• FACE BUTTONS: Choose South=OK (standard PortMaster/Xbox) or East=OK (matches printed 'A' on Anbernic RG35XX).\n\nAll settings persist cleanly in user://saves/settings.json."
+			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• FULL / FAST / SKIP: Combat cutaway pacing.\n• FACE BUTTONS: South=OK (PortMaster) or East=OK (Nintendo/Anbernic printed 'A').\n• DIFFICULTY: STANDARD (1x), ACE (+25% Enemy HP & Credits), VETERAN (+45% HP & +50% Credits).\n\nSaved automatically in user://saves/settings.json."
 			_prompt_lbl.text = "[Up/Down] Setting   [Left/Right/A] Change   [B / X] Save & Back"
 
 		Mode.SAVE_SLOTS:
@@ -373,6 +395,10 @@ func _input(event: InputEvent) -> void:
 						SceneRouter.goto("hangar")
 					"BNET":
 						SceneRouter.goto("bnet")
+					"RIBBONS":
+						mode = Mode.RIBBONS
+						sub_idx = 0
+						_refresh()
 					"BANTER":
 						mode = Mode.BANTER
 						sub_idx = 0
@@ -428,6 +454,21 @@ func _input(event: InputEvent) -> void:
 					AudioMgr.play_ui("sfx_ui_confirm")
 					SceneRouter.goto("battle")
 
+		Mode.RIBBONS:
+			var ribs := GameState.get_ribbon_catalog()
+			if event.is_action_pressed("move_up"):
+				sub_idx = (sub_idx - 1 + ribs.size()) % ribs.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				sub_idx = (sub_idx + 1) % ribs.size()
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+
 		Mode.BANTER:
 			if event.is_action_pressed("move_up"):
 				sub_idx = (sub_idx - 1 + BANTER_TOPICS.size()) % BANTER_TOPICS.size()
@@ -444,11 +485,11 @@ func _input(event: InputEvent) -> void:
 
 		Mode.OPTIONS:
 			if event.is_action_pressed("move_up"):
-				sub_idx = (sub_idx - 1 + 4) % 4
+				sub_idx = (sub_idx - 1 + 5) % 5
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_down"):
-				sub_idx = (sub_idx + 1) % 4
+				sub_idx = (sub_idx + 1) % 5
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("btn_a"):
@@ -469,9 +510,14 @@ func _input(event: InputEvent) -> void:
 					if si < 0: si = 3
 					SaveMgr.settings["sfx_volume"] = vols2[(si + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
-				else:
+				elif sub_idx == 3:
 					SaveMgr.settings["swap_ab"] = not bool(SaveMgr.settings.get("swap_ab", false))
 					SaveMgr.apply_input_settings()
+				else:
+					var diffs := ["STANDARD", "ACE", "VETERAN"]
+					var di := diffs.find(String(SaveMgr.settings.get("difficulty", "STANDARD")))
+					if di < 0: di = 0
+					SaveMgr.settings["difficulty"] = diffs[(di + step + 3) % 3]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_refresh()
@@ -521,6 +567,7 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("btn_a"):
 				var is_true := sub_idx == 1 and bool(GameState.story_flags.get("choir_handshake", false))
 				GameState.ending_achieved = "SOVEREIGN SILENCE" if sub_idx == 0 else ("HARMONIC WAWASAN (TRUE ENDING)" if is_true else "HARMONIC WAWASAN")
+				GameState.evaluate_ribbons()
 				AudioMgr.play_ui("sfx_bnet_unlock")
 				AudioMgr.play_bgm("bgm_victory")
 				mode = Mode.ENDING_VIEW

@@ -354,6 +354,74 @@ static func resolve_attack(
 	}
 
 
+static func find_link_supporter(
+	attacker: MechUnit, defender: MechUnit, all_units: Array[MechUnit]
+) -> Dictionary:
+	var best_u: MechUnit = null
+	var best_w: WeaponData = null
+	var best_d := 999
+	for u in all_units:
+		if u == attacker or u.team != attacker.team or u.is_convoy or not u.is_active_combatant():
+			continue
+		if u.current_ap < 3:
+			continue
+		var d := manhattan(u.grid_pos, defender.grid_pos)
+		var w := u.get_best_counter_weapon(d)
+		if w != null and d < best_d:
+			best_d = d
+			best_u = u
+			best_w = w
+	if best_u == null:
+		return {}
+	return {"unit": best_u, "weapon": best_w}
+
+
+static func resolve_link_support(
+	supporter: MechUnit, defender: MechUnit, weapon: WeaponData,
+	grid: TacticalGrid, rng: RandomNumberGenerator
+) -> Dictionary:
+	if not defender.is_alive() or not supporter.is_active_combatant() or supporter.current_ap < 2:
+		return {"total_damage": 0, "hex_shattered": false, "target_destroyed": false}
+	supporter.current_ap = maxi(0, supporter.current_ap - 2)
+	var atk_elev := grid.get_elevation(supporter.grid_pos)
+	var def_elev := grid.get_elevation(defender.grid_pos)
+	var def_cover := grid.get_cover_bonuses(defender.grid_pos)
+	var hit_pct := mini(99, calc_hit_chance(supporter, defender, weapon, atk_elev, def_elev, def_cover, grid.weather) + 10)
+	var w_mult := get_weather_damage_mult(weapon.damage_type, grid.weather)
+	var total_dmg := 0
+	var hex_shattered := false
+	var shots := maxi(1, mini(weapon.hits, 3))
+	for _i in range(shots):
+		if not defender.is_alive():
+			break
+		if rng.randi_range(1, 100) > hit_pct:
+			continue
+		if defender.hex_shield_hp > 0:
+			var hm := 2.0 if weapon.damage_type == WeaponData.DamageType.EMP else 1.0
+			var hd := maxi(1, int(round(float(weapon.power_per_hit) * 0.65 * w_mult * hm)))
+			defender.hex_shield_hp = maxi(0, defender.hex_shield_hp - hd)
+			total_dmg += hd
+			if defender.hex_shield_hp == 0:
+				hex_shattered = true
+			continue
+		var part_key := _pick_intact_part(defender, rng)
+		var c_mult := get_coating_mult(defender.coating, weapon.damage_type, false)
+		var part_dict: Dictionary = defender.parts[part_key]
+		var defense := float(part_dict["armor"]) * (1.0 + float(def_cover.get("def", 0.0)))
+		var dmg := maxi(1, int(floor(float(weapon.power_per_hit) * 0.65 * w_mult * c_mult - defense)))
+		part_dict["hp"] = maxi(0, int(part_dict["hp"]) - dmg)
+		total_dmg += dmg
+	if int(defender.parts["body"]["hp"]) <= 0:
+		defender.destroyed = true
+	return {
+		"supporter": supporter.callsign,
+		"weapon": weapon.display_name,
+		"total_damage": total_dmg,
+		"hex_shattered": hex_shattered,
+		"target_destroyed": defender.destroyed,
+	}
+
+
 static func _pick_intact_part(defender: MechUnit, rng: RandomNumberGenerator) -> String:
 	var weights := {"body": 40, "l_arm": 20, "r_arm": 20, "legs": 20}
 	var pool: Array[String] = []

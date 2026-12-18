@@ -10,6 +10,7 @@ var settings: Dictionary = {
 	"bgm_volume": 1.0,        # 1.0 / 0.6 / 0.3 / 0.0
 	"sfx_volume": 1.0,        # 1.0 / 0.6 / 0.3 / 0.0
 	"swap_ab": false,         # false = South=OK (PortMaster/Xbox), true = East=OK (Nintendo/Anbernic printed A)
+	"difficulty": "STANDARD", # STANDARD / ACE / VETERAN
 }
 
 
@@ -99,6 +100,7 @@ func load_settings() -> void:
 	settings["bgm_volume"] = float(d.get("bgm_volume", 1.0))
 	settings["sfx_volume"] = float(d.get("sfx_volume", 1.0))
 	settings["swap_ab"] = bool(d.get("swap_ab", false))
+	settings["difficulty"] = String(d.get("difficulty", "STANDARD"))
 
 
 func slot_path(slot: int) -> String:

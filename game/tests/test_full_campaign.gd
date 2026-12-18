@@ -337,6 +337,10 @@ func _ready() -> void:
 	var new_bp := h2.cycle_backpack(1)
 	_assert(new_bp != old_bp and CampaignDatabase.get_backpacks().size() == 5,
 		"Hangar swaps modular Backpacks live (%s -> %s, 5 packs total)" % [old_bp, new_bp])
+	var pr_name := h2.apply_quick_preset()
+	var hadi_p: Dictionary = GameState.squad_roster["hadi"]
+	_assert(not pr_name.is_empty() and GameState.calc_loadout_weight(hadi_p) <= GameState.calc_effective_output(hadi_p),
+		"Hangar Quick-Role Preset [%s] equips valid Weight <= Output loadout cleanly" % pr_name)
 	h2.free()
 
 	# 5g. Verify v1.5.0 S-Rank Medal Tracking (keeps best rank, persists in Save/Load) & Expanded Multi-Speaker Story Scenes
@@ -352,12 +356,47 @@ func _ready() -> void:
 		"Key campaign turning points (M1, M4, M16) feature expanded 4+ line multi-speaker scenes")
 
 	GameState.completed_missions = ["M1", "M2"]
+	GameState.evaluate_ribbons()
+	_assert(GameState.get_ribbon_catalog().size() == 10 and ("FIRST_SIGNAL" in GameState.unlocked_ribbons) and ("KAMPONG_GUARDIAN" in GameState.unlocked_ribbons),
+		"Wawasan Service Ribbons catalog (10 medals) auto-unlocks earned milestones cleanly")
+
 	var hub_ps: PackedScene = load(SceneRouter.SCENES["hub"])
 	var hub_v14: CampaignHub = hub_ps.instantiate()
 	add_child(hub_v14)
-	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 9,
-		"CampaignHub initializes Brunei 4-District Tactical Map & Replay Cleared Missions menu")
+	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 10,
+		"CampaignHub initializes Brunei 4-District Tactical Map, Service Ribbons & Replay menu")
 	hub_v14.free()
+
+	# 5i. Verify v1.7.0 Squad Link Fire Support & Difficulty Scaling (STANDARD vs VETERAN)
+	SaveMgr.settings["difficulty"] = "STANDARD"
+	GameState.active_mission_id = "M1"
+	var b_std: BattleScene = battle_ps.instantiate()
+	add_child(b_std)
+	var std_enemy_hp: int = int(b_std.units[b_std.units.size() - 1].parts["body"]["max_hp"])
+	# Test FM3 Squad Link Fire
+	var link_atk: MechUnit = b_std.units[0]
+	var link_sup: MechUnit = b_std.units[1]
+	var link_foe: MechUnit = b_std.units[b_std.units.size() - 1]
+	link_atk.grid_pos = Vector2i(5, 5)
+	link_sup.grid_pos = Vector2i(6, 5)
+	link_sup.current_ap = 8
+	link_foe.grid_pos = Vector2i(6, 4)
+	var l_found := CombatCalculator.find_link_supporter(link_atk, link_foe, b_std.units)
+	var l_rng := RandomNumberGenerator.new()
+	l_rng.seed = 7
+	var l_res := CombatCalculator.resolve_link_support(l_found["unit"], link_foe, l_found["weapon"], b_std.grid, l_rng) if not l_found.is_empty() else {}
+	_assert(not l_found.is_empty() and link_sup.current_ap == 6 and int(l_res.get("total_damage", 0)) > 0,
+		"FM3 Squad Link Fire triggers ally support volley (-2 AP, %d dmg)" % int(l_res.get("total_damage", 0)))
+	b_std.free()
+
+	SaveMgr.settings["difficulty"] = "VETERAN"
+	var b_vet: BattleScene = battle_ps.instantiate()
+	add_child(b_vet)
+	var vet_enemy_hp: int = int(b_vet.units[b_vet.units.size() - 1].parts["body"]["max_hp"])
+	_assert(vet_enemy_hp > std_enemy_hp, "VETERAN difficulty scales enemy Body HP cleanly (%d > %d)" % [vet_enemy_hp, std_enemy_hp])
+	b_vet.free()
+	SaveMgr.settings["difficulty"] = "STANDARD"
+	SaveMgr.save_settings()
 
 	# 6. Verify H700 RAM ceiling (<300 MB total process VmRSS) after loading all 4 districts + all UI scenes!
 	var static_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0

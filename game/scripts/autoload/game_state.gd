@@ -15,6 +15,7 @@ var ng_plus_count: int = 0
 var ending_achieved: String = ""
 
 var story_flags: Dictionary = {}
+var unlocked_ribbons: Array[String] = []
 var bnet_unlocked_vaults: Array[String] = []
 var weapon_inventory: Array[String] = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg"]
 var leg_inventory: Array[String] = ["legs_biped", "legs_hover", "legs_heavy"]
@@ -36,6 +37,7 @@ func reset_new_campaign(keep_ng_plus: bool = false) -> void:
 	if not keep_ng_plus:
 		ng_plus_count = 0
 		bnet_unlocked_vaults.clear()
+		unlocked_ribbons.clear()
 		weapon_inventory = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg", "helang_r35", "missile_pod"]
 		leg_inventory = ["legs_biped", "legs_hover", "legs_heavy"]
 		backpack_inventory = ["bp_standard", "bp_repair", "bp_salvage"]
@@ -47,6 +49,7 @@ func reset_new_campaign(keep_ng_plus: bool = false) -> void:
 		for bp in ["bp_reactor", "bp_turbo"]:
 			if not (bp in backpack_inventory):
 				backpack_inventory.append(bp)
+		evaluate_ribbons()
 
 	route = "SHARED"
 	current_mission_id = "M1"
@@ -177,6 +180,62 @@ func add_weapon_xp(pilot_id: String, family: int, amount: int) -> bool:
 	return new_letter != old_letter
 
 
+func get_ribbon_catalog() -> Array[Dictionary]:
+	return [
+		{"id": "FIRST_SIGNAL", "name": "Bandar First Responder", "desc": "Clear M1: Bandar Showcase."},
+		{"id": "KAMPONG_GUARDIAN", "name": "Wawasan S-Rank Crest", "desc": "Earn an [S] Readiness Rank on any mission."},
+		{"id": "GHOST_HIJACKER", "name": "Field Salvage Specialist", "desc": "Capture or Field Hijack an enemy frame."},
+		{"id": "SALVAGE_BARON", "name": "Bengkel Master Salvager", "desc": "Salvage 5 or more intact frames total."},
+		{"id": "BNET_CODEBREAKER", "name": "B-NET Cryptographer", "desc": "Decrypt 3 Arkib Perisai passcode vaults."},
+		{"id": "ARCHIVIST_PRIME", "name": "Arkib Perisai Prime", "desc": "Decrypt all 7 B-NET passcode vaults."},
+		{"id": "WEAPON_MASTER", "name": "Ace Marksman (Rank S)", "desc": "Reach Rank S Weapon Proficiency on any pilot."},
+		{"id": "VR_CHAMPION", "name": "Simulasi Tempur Ace", "desc": "Clear 4 or more VR Combat Simulator trials."},
+		{"id": "WAWASAN_HERO", "name": "Guardian of 2035", "desc": "Complete Act III & achieve a Campaign Ending."},
+		{"id": "DUAL_DESTINY", "name": "Dual-Route Veteran", "desc": "Launch a New Game+ campaign."},
+	]
+
+
+func evaluate_ribbons() -> Array[String]:
+	var newly: Array[String] = []
+	var grant := func(rid: String) -> void:
+		if not (rid in unlocked_ribbons):
+			unlocked_ribbons.append(rid)
+			newly.append(rid)
+	if "M1" in completed_missions:
+		grant.call("FIRST_SIGNAL")
+	if count_s_ranks() >= 1:
+		grant.call("KAMPONG_GUARDIAN")
+	if total_salvaged >= 1:
+		grant.call("GHOST_HIJACKER")
+	if total_salvaged >= 5:
+		grant.call("SALVAGE_BARON")
+	if bnet_unlocked_vaults.size() >= 3:
+		grant.call("BNET_CODEBREAKER")
+	if bnet_unlocked_vaults.size() >= 7:
+		grant.call("ARCHIVIST_PRIME")
+	var has_s_prof := false
+	for pid in squad_roster.keys():
+		var prof: Variant = squad_roster[pid].get("proficiency", {})
+		if prof is Dictionary:
+			for xp in prof.values():
+				if int(xp) >= 500:
+					has_s_prof = true
+					break
+	if has_s_prof:
+		grant.call("WEAPON_MASTER")
+	var sim_cnt := 0
+	for cid in completed_missions:
+		if cid.begins_with("SIM"):
+			sim_cnt += 1
+	if sim_cnt >= 4:
+		grant.call("VR_CHAMPION")
+	if not ending_achieved.is_empty():
+		grant.call("WAWASAN_HERO")
+	if ng_plus_count >= 1:
+		grant.call("DUAL_DESTINY")
+	return newly
+
+
 func format_proficiency_line(prof: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var labels := {"MELEE": "MEL", "ASSAULT": "ASL", "RAIL": "RAL", "MISSILE": "MSL", "EMP": "EMP"}
@@ -225,11 +284,14 @@ func select_route(chosen_route: String) -> void:
 func complete_mission(mission_id: String, rank: String, salvaged: int) -> void:
 	var m := CampaignDatabase.get_mission(mission_id)
 	var rank_bonus := 300 if rank == "S" else (150 if rank == "A" else 0)
-	credits += int(m["reward"]) + rank_bonus + salvaged * 250
+	var diff := String(SaveMgr.settings.get("difficulty", "STANDARD"))
+	var diff_mult := 1.5 if diff == "VETERAN" else (1.25 if diff == "ACE" else 1.0)
+	credits += int(round(float(int(m["reward"]) + rank_bonus) * diff_mult)) + salvaged * 250
 	total_salvaged += salvaged
 	if not (mission_id in completed_missions):
 		completed_missions.append(mission_id)
 	record_mission_rank(mission_id, rank)
+	evaluate_ribbons()
 
 	var new_pilot := String(m.get("unlock_pilot", ""))
 	if not new_pilot.is_empty() and not (new_pilot in unlocked_pilots):
@@ -273,6 +335,7 @@ func try_unlock_vault(code: String) -> Dictionary:
 					var sid := String(v["reward_id"])
 					if not (sid in unlocked_side_ops):
 						unlocked_side_ops.append(sid)
+			evaluate_ribbons()
 			return {"ok": true, "msg": "UNLOCKED: %s\n%s" % [String(v["name"]), String(v["desc"])]}
 	return {"ok": false, "msg": "ACCESS DENIED: Invalid passcode [%s]." % up}
 
@@ -305,6 +368,7 @@ func to_save_dict() -> Dictionary:
 		"ng_plus_count": ng_plus_count,
 		"ending_achieved": ending_achieved,
 		"story_flags": story_flags,
+		"unlocked_ribbons": unlocked_ribbons,
 		"bnet_unlocked_vaults": bnet_unlocked_vaults,
 		"weapon_inventory": weapon_inventory,
 		"leg_inventory": leg_inventory,
@@ -328,6 +392,8 @@ func from_save_dict(d: Dictionary) -> void:
 	ng_plus_count = int(d.get("ng_plus_count", 0))
 	ending_achieved = String(d.get("ending_achieved", ""))
 	story_flags = d.get("story_flags", {}).duplicate(true)
+	unlocked_ribbons.clear()
+	for x in d.get("unlocked_ribbons", []): unlocked_ribbons.append(String(x))
 	bnet_unlocked_vaults.clear()
 	for x in d.get("bnet_unlocked_vaults", []): bnet_unlocked_vaults.append(String(x))
 	weapon_inventory.clear()

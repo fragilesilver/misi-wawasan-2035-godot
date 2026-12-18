@@ -8,7 +8,8 @@ const PALETTE_SHADER: Shader = preload("res://shaders/mech_palette_swap.gdshader
 var pilot_idx: int = 0
 var tab_mode: int = 0  # 0=EQUIP, 1=CORE SKILLS, 2=SHOP
 var row_idx: int = 0
-var notice: String = "Pak Cik Latif: Swap parts, slot Core Skills, or tune reactors!"
+var preset_idx: int = 0
+var notice: String = "Pak Cik Latif: Swap parts, press [X] for Role Preset, or slot Skills!"
 
 const SKILL_IDS: Array[String] = [
 	"over", "armb", "legsw", "corep", "dtap", "seject", "empsurge", "ehold",
@@ -187,7 +188,7 @@ func _refresh() -> void:
 		lines.append("PACK INFO: " + String(bp["desc"]))
 		lines.append("OWNED WEAPONS (%d) | PACKS (%d)" % [GameState.weapon_inventory.size(), GameState.backpack_inventory.size()])
 		_list_lbl.text = "\n".join(lines)
-		_prompt_lbl.text = "[Up/Down] Slot  [Left/Right/A] Cycle  [L1/R1] Pilot  [Y] Skills/Shop  [B] Hub"
+		_prompt_lbl.text = "[Up/Dn] Slot [L/R] Cycle [X] Role Preset [L1/R1] Pilot [Y] Tab [B] Hub"
 	elif tab_mode == 1:
 		var sk_db := CampaignDatabase.get_skills()
 		var lines: PackedStringArray = ["CORE COMPUTER SKILLS (%d / %d SLOTS) [%d/16]:" % [cur_sk.size(), max_slots, row_idx + 1], ""]
@@ -254,6 +255,8 @@ func _input(event: InputEvent) -> void:
 		elif event.is_action_pressed("move_right") or event.is_action_pressed("move_left") or event.is_action_pressed("btn_a"):
 			var delta := -1 if event.is_action_pressed("move_left") else 1
 			_cycle_equip(delta)
+		elif event.is_action_pressed("btn_x"):
+			apply_quick_preset()
 	elif tab_mode == 1:
 		if event.is_action_pressed("move_up"):
 			row_idx = (row_idx - 1 + SKILL_IDS.size()) % SKILL_IDS.size()
@@ -301,6 +304,46 @@ func toggle_skill_slot(sid: String) -> bool:
 	AudioMgr.play_sfx("sfx_hangar_equip")
 	_refresh()
 	return true
+
+
+func apply_quick_preset() -> String:
+	var p := _current_pilot()
+	var presets: Array[Dictionary] = [
+		{"name": "VANGUARD", "r": ["perisai_ac", "itp35", "sg12"], "l": ["vkeris3", "vkeris", "shockk"], "leg": "BIPED", "lkey": "legs_biped", "bp": "bp_standard", "sh": true},
+		{"name": "SKIRMISHER", "r": ["sg12", "bayusmg", "itp35"], "l": ["shockk", "vkeris", "bayusmg"], "leg": "HOVER", "lkey": "legs_hover", "bp": "bp_salvage", "sh": false},
+		{"name": "SNIPER", "r": ["rimba_rail", "helang_r35", "itp35"], "l": ["bayusmg", "vkeris", "sg12"], "leg": "BIPED", "lkey": "legs_biped", "bp": "bp_reactor", "sh": false},
+		{"name": "SUPPORT", "r": ["petir_ex", "petir01", "itp35"], "l": ["bayusmg", "vkeris", "sg12"], "leg": "HOVER", "lkey": "legs_hover", "bp": "bp_repair", "sh": false},
+	]
+	var pr: Dictionary = presets[preset_idx % presets.size()]
+	preset_idx = (preset_idx + 1) % presets.size()
+	var backup := p.duplicate(true)
+	for wid in pr["r"]:
+		if wid in GameState.weapon_inventory:
+			p["r_wpn"] = wid
+			break
+	for wid in pr["l"]:
+		if wid in GameState.weapon_inventory:
+			p["l_wpn"] = wid
+			break
+	p["leg_class"] = String(pr["leg"])
+	p["legs_key"] = String(pr["lkey"])
+	p["evade"] = 22 if String(pr["leg"]) == "HOVER" else (8 if String(pr["leg"]) == "HEAVY" else 14)
+	p["shield"] = bool(pr["sh"])
+	if String(pr["bp"]) in GameState.backpack_inventory:
+		p["backpack"] = String(pr["bp"])
+	if GameState.calc_loadout_weight(p) > GameState.calc_effective_output(p):
+		p["shield"] = false
+	if GameState.calc_loadout_weight(p) > GameState.calc_effective_output(p):
+		for k in backup.keys():
+			p[k] = backup[k]
+		notice = "Preset [%s] exceeds Output! Tune Reactor first." % String(pr["name"])
+		AudioMgr.play_ui("sfx_ui_error")
+		_refresh()
+		return ""
+	notice = "Applied [%s] Quick-Role Preset!" % String(pr["name"])
+	AudioMgr.play_sfx("sfx_hangar_equip")
+	_refresh()
+	return String(pr["name"])
 
 
 func cycle_paint_scheme(delta: int) -> String:

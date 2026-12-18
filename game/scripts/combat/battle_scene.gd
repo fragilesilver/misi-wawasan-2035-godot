@@ -237,6 +237,16 @@ func _spawn_enemy_archetype(arch: String, pos: Vector2i, idx: int, wpns: Diction
 	cfg["faction"] = "MERIDIAN" if (arch == "meridian" or arch == "meridian_ace") else "HANTU"
 	cfg["pos"] = pos
 	cfg["facing"] = Vector2i.DOWN
+	var diff := String(SaveMgr.settings.get("difficulty", "STANDARD"))
+	if diff == "ACE" or diff == "VETERAN":
+		var hp_mult := 1.45 if diff == "VETERAN" else 1.25
+		var ap_add := 4 if diff == "VETERAN" else 2
+		cfg["body_hp"] = int(round(float(cfg["body_hp"]) * hp_mult))
+		cfg["arm_hp"] = int(round(float(cfg["arm_hp"]) * hp_mult))
+		cfg["leg_hp"] = int(round(float(cfg["leg_hp"]) * hp_mult))
+		cfg["max_ap"] = int(cfg.get("max_ap", 12)) + ap_add
+		if diff == "VETERAN" and int(cfg.get("hex_shield", 0)) > 0:
+			cfg["hex_shield"] = int(cfg["hex_shield"]) + 30
 	_create_unit(cfg)
 
 
@@ -1154,6 +1164,23 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 
 	await cutaway.play_exchange(attacker, defender, weapon, atk_res, counter_wpn, counter_res, counter_ap)
 
+	# FM3-Style Squad Link Fire Support (coordinated ally volley if enemy still standing!)
+	if attacker.team == MechUnit.Team.PLAYER and defender.is_active_combatant():
+		var link_info := CombatCalculator.find_link_supporter(attacker, defender, units)
+		if not link_info.is_empty():
+			var sup_u: MechUnit = link_info["unit"]
+			var sup_w: WeaponData = link_info["weapon"]
+			var lres := CombatCalculator.resolve_link_support(sup_u, defender, sup_w, grid, _rng)
+			var ldmg: int = int(lres["total_damage"])
+			if ldmg > 0:
+				GameState.add_weapon_xp(sup_u.unit_id, int(sup_w.family), 10)
+				if GameState.squad_roster.has(sup_u.unit_id):
+					sup_u.proficiency = GameState.squad_roster[sup_u.unit_id]["proficiency"].duplicate(true)
+				AudioMgr.play_sfx(sup_w.sfx_fire)
+				VfxMgr.spawn_one_shot(self, sup_w.vfx_impact, defender.position + Vector2(0, -14))
+				_spawn_map_popup(defender.position, "LINK %s -%d!" % [sup_u.callsign, ldmg], Color("#6FFFE9"))
+				add_battle_log("LINK SUPPORT %s -> %s: -%d dmg" % [sup_u.callsign, defender.callsign, ldmg])
+
 	_sync_unit_transforms()
 	_rebuild_threat_overlay()
 	if not prof_rank_up_msg.is_empty():
@@ -1362,8 +1389,10 @@ func _refresh_hud() -> void:
 	for u in units:
 		if u.team == MechUnit.Team.ENEMY and u.is_active_combatant():
 			enemies_left += 1
-	_top_lbl.text = "%s  |  T%02d  |  %s  |  HOSTILES:%d  SALVAGE:%d" % [
-		String(mission_cfg["title"]), turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
+	var diff := String(SaveMgr.settings.get("difficulty", "STANDARD"))
+	var d_tag := " [%s]" % ("VET" if diff == "VETERAN" else diff) if diff != "STANDARD" else ""
+	_top_lbl.text = "%s%s | T%02d | %s | FOES:%d SLV:%d" % [
+		String(mission_cfg["title"]), d_tag, turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
 	]
 
 	var focus := _unit_at(grid.cursor_tile)
@@ -1392,8 +1421,10 @@ func _refresh_hud() -> void:
 		var tgt := valid_targets[target_idx]
 		var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
 		var ctr_txt := "YES (%d AP)" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "NO COUNTER!"
-		_preview_lbl.text = "TARGET: %s  [L1/R1 Switch]\nWPN: %s (%d AP)   HIT: %d%%\nEST DMG: %dx%d   ELEV:%+d%% FLANK:+%d%%\nCOUNTER: %s   SHIELD: %d%%" % [
-			tgt.callsign, active_weapon.display_name, active_weapon.ap_cost, int(prev["hit_pct"]),
+		var link_info := CombatCalculator.find_link_supporter(selected_unit, tgt, units)
+		var link_txt := "  LINK:+%s" % (link_info["unit"] as MechUnit).callsign if not link_info.is_empty() else ""
+		_preview_lbl.text = "TARGET: %s%s\nWPN: %s (%d AP)   HIT: %d%%\nEST DMG: %dx%d   ELEV:%+d%% FLANK:+%d%%\nCOUNTER: %s   SHIELD: %d%%" % [
+			tgt.callsign, link_txt, active_weapon.display_name, active_weapon.ap_cost, int(prev["hit_pct"]),
 			int(prev["est_per_hit"]), int(prev["hits"]), int(prev["elev_mod"]), int(prev["flank_mod"]),
 			ctr_txt, int(prev["shield_chance"])
 		]
