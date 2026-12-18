@@ -238,13 +238,19 @@ static func get_all_missions() -> Dictionary:
 
 	m["M2"] = _m("M2", "M2: Stilts Under Fire", "BRUNEI_MUARA", 1, "RAIN", "bgm_kampong_ayer", "M3", 750,
 		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Cyber-Kampong Ayer is under fire! Hold the hydrology relays and protect the stilt walkways!"},
-		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "My Perahu-H4 glides straight across the river channels. Shock-Eject them so we can Field Capture their chassis!"}],
-		[{"s": "SGT. NURA", "p": "portrait_nura", "t": "Kampong Ayer is safe! Next stop: SOAS Bridge—Dr. Mei-Ling's convoy is pinned down!"}],
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "My Perahu-H4 glides straight across the river channels for 1 AP! Let me flank them over the water."},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Careful of that wide Aegis Monolith—its Obsidian Hex Shield absorbs gunfire, so hit it with EMP in this rain!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "And if any pilot ejects, move close for Field Capture (4AP) or Field Hijack (3AP) before they re-board!"}],
+		[{"s": "SGT. NURA", "p": "portrait_nura", "t": "Kampong Ayer is safe! Pak Cik Latif's boatyard didn't even lose a single stilt."},
+		 {"s": "COL. RASHID", "p": "portrait_rashid", "t": "No rest yet—Dr. Mei-Ling's research convoy is pinned down mid-span on the SOAS Bridge!"}],
 		[_e("echo", Vector2i(8, 4)), _e("lancer", Vector2i(3, 5)), _e("monolith", Vector2i(6, 3))], "nura")
 
 	m["M3"] = _m("M3", "M3: Crossing the SOAS Span", "BRUNEI_MUARA", 2, "GALE", "bgm_map_soas", "M4", 850,
-		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Helang-3 arriving from the western pylon! Coastal Gale is heavy—protect Dr. Mei-Ling's CONVOY-01 while my Railgun clears the Striders!"}],
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Thank you, Squadron Enggang. The signal behind Gelombang Senyap isn't ordinary jamming—let's get back to Bandar Command."}],
+		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Helang-3 arriving from the western pylon! Coastal Gale is howling—keep CONVOY-01 alive at all costs!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Two Signal Striders have locked onto our bridge lane! Gale winds cut long-range Missile & Rail accuracy beyond 3 tiles."},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Then we push forward together and coordinate Squad Link Fire! Keep CONVOY-01 above 75% HP for an Escort Bonus!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Thank you, Squadron Enggang. The signal behind Gelombang Senyap isn't ordinary jamming—it's echoing our own grid."},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Get those logs to Bandar Command. Something much bigger is moving toward Golden Dome Perimeter."}],
 		[_e("strider", Vector2i(4, 2)), _e("strider", Vector2i(7, 2)), _e("lancer", Vector2i(5, 5))], "surya")
 	m["M3"]["escort_convoy"] = true
 
@@ -262,13 +268,19 @@ static func get_all_missions() -> Dictionary:
 
 	# ACT II — ROUTE A: PERISAI DAULAT (M5A - M11A)
 	m["M5A"] = _m("M5A", "M5A: High Ground of Tutong", "TUTONG", 0, "CLEAR", "bgm_map_tutong", "M6A", 900,
-		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Harimau-5 holding Bukit Ambog Solar Terraces! Seize the upper Relay Pads for +2 AP and push these ghosts back!"}],
-		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Well fought, Lt. Hadi. Royal Coastal Defense is with Squadron Enggang—onward to Belait!"}],
+		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Harimau-5 holding Bukit Ambog Solar Terraces! Glad Col. Rashid sent Squadron Enggang west."},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "That Perisai-IV Vanguard looks built to anchor a frontline, Captain. Where's the breach?"},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Strider snipers on the upper terrace! Claim the Relay Pads for +2 AP and push them off our high ground!"}],
+		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Clean execution, Lt. Hadi. Royal Coastal Defense is proud to ride with Squadron Enggang."},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Sensors show jammed buoys along the Tutong mangrove belt—we'll need to clear them before reaching Belait."}],
 		[_e("strider", Vector2i(5, 1)), _e("lancer", Vector2i(3, 3)), _e("echo", Vector2i(8, 3))], "iskandar")
 
 	m["M6A"] = _m("M6A", "M6A: Roots of Iron", "TUTONG", 1, "MIST", "bgm_map_tutong", "M7A", 950,
-		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Dense peat mist over the Tutong mangroves. Watch long-range accuracy and flush them out up close!"}],
-		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Buoy logs show Meridian Dynamics cut the coastal alarm grid deliberately... what are they hiding in Kuala Belait?"}],
+		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Peat mist is thick over the Tutong mangroves—long-range accuracy drops 20% past 3 tiles."},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Perfect weather for shotguns and Vibro-Keris! My hover jets don't bog down in mangrove mud either."},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Watch the Aegis Monolith guarding the estuary buoy—shatter its Hex Shield and keep moving!"}],
+		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Wait—look at the buoy maintenance logs. Meridian Dynamics cut the coastal alarm grid *before* the Quiet Tide hit!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "That wasn't an accident. Move out to Kuala Belait Shipyard—we're getting answers."}],
 		[_e("echo", Vector2i(3, 3)), _e("echo", Vector2i(8, 3)), _e("monolith", Vector2i(6, 2))], "")
 
 	m["M7A"] = _m("M7A", "M7A: Salvage Rights (KB Shipyard)", "BELAIT", 0, "CLEAR", "bgm_rival_meridian", "M8A", 1100,
@@ -283,19 +295,28 @@ static func get_all_missions() -> Dictionary:
 	m["M7A"]["boss_bark"] = "VANCE: 'Hmph—Bruneian pilots have teeth! Talon Squadron, switch to live-fire protocol!'"
 
 	m["M8A"] = _m("M8A", "M8A: Seria Burn", "BELAIT", 0, "CLEAR", "bgm_belait_industrial", "M9A", 1150,
-		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "My hometown—Seria Energy Corridor! Shoot the glowing Hydrogen Pipelines when hostiles cluster near them for a 3x3 thermal blast!"}],
-		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Substation is intact. Seria still stands!"}],
+		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "My hometown—Seria Energy Corridor! Twin Monoliths are advancing straight on the clean-hydrogen substation!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Look at those pressurized cyan Hydrogen Pipelines—can we use them to crack their Hex Shields?"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Foreman Hj. Bakar already vented the main line! One 3AP blast triggers a 3x3 thermal shockwave—just keep our squad clear!"}],
+		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Substation holding steady at 100%. Seria still stands!"},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Alert on coastal radar—Vespera Vance's Talon Squadron is blocking the causeway to Champion-IX!"}],
 		[_e("monolith", Vector2i(4, 3)), _e("monolith", Vector2i(7, 3)), _e("strider", Vector2i(6, 1))], "")
 
 	m["M9A"] = _m("M9A", "M9A: Corporate Friction", "BELAIT", 0, "GALE", "bgm_rival_meridian", "M10A", 1200,
-		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Meridian Security Directive 9 is active. Surrender your frames or face Talon Squadron!"}],
-		[{"s": "SGT. NURA", "p": "portrait_nura", "t": "Grabbed a Meridian packet drop! Check B-NET—there's a passcode clue linking to Champion-IX!"}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Meridian Security Directive 9 is active. Turn back, Enggang—you have no idea what sleeps beneath Champion-IX."},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "If you opened a Pandora's box in Bruneian waters, Vance, you don't get to lock us out of our own rig!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Talon frames are fast—watch their flanking arcs and link fire to bring Valkyrie-0 down!"}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "...Tch. Fine. If you're stubborn enough to walk into Cole's mess, take the deck codes—you'll need them."},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Whoa—she just dropped an encrypted packet! Check B-NET later, there's a vault clue inside!"}],
 		[_e("meridian_ace", Vector2i(6, 2)), _e("meridian", Vector2i(3, 4)), _e("meridian", Vector2i(8, 4))], "")
 	m["M9A"]["boss_bark"] = "VANCE: 'Armor breached?! Fine—Valkyrie-0 going full output!'"
 
 	m["M10A"] = _m("M10A", "M10A: Storm Over Champion", "BELAIT", 0, "GALE", "bgm_map_soas", "M11A", 1250,
-		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Breaching Champion-IX Offshore Rig! Meridian's illegal subsea siphon is right below this derrick!"}],
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Outer deck clear! Massive resonance spike surging up the central bore-shaft!"}],
+		[{"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Touchdown on Champion-IX Offshore Rig! Meridian's illegal subsea siphon is rattling the entire steel deck!"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Gale force gusts over open sea—watch long-range rail drift and use the rig's pipelines to shred that Monolith!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Meridian guards and Hantu frames are crowding the outer derrick—clear a path to the central bore-shaft!"}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Outer deck clear—wait, the bore-shaft hatch is glowing violet!"},
+		 {"s": "CAPT. ISKANDAR", "p": "portrait_iskandar", "t": "Brace for impact! Massive resonance spike surging straight up from the seabed!"}],
 		[_e("meridian", Vector2i(3, 2)), _e("monolith", Vector2i(6, 2)), _e("strider", Vector2i(8, 3))], "")
 
 	m["M11A"] = _m("M11A", "M11A: The Subsea Siphon", "BELAIT", 0, "RAIN", "bgm_boss_conductor", "M12", 1500,
@@ -310,33 +331,51 @@ static func get_all_missions() -> Dictionary:
 
 	# ACT II — ROUTE B: GEMA RIMBA (M5B - M11B)
 	m["M5B"] = _m("M5B", "M5B: Bangar Lifeline", "TEMBURONG", 0, "RAIN", "bgm_temburong_canopy", "M6B", 900,
-		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Rimba-6 on overwatch! Welcome to Temburong, Squadron Enggang. Let's keep Bangar's river wharf standing!"}],
-		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "The rainforest always warns you when something's off. I'll guide you up to the Ulu Canopy Array."}],
+		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Rimba-6 on overwatch! Welcome to Temburong, Squadron Enggang—even the hornbills went quiet before these frames landed."},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Zaki! Good to see your Rimba-S2 Canopy frame in one piece. Is the Bangar river wharf holding?"},
+		 {"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Barely! Tropical rain is pouring—let's sweep the wharf together and link up with the Ulu Canopy Array!"}],
+		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "The rainforest always warns you when something's off. Follow my trail up to the Ulu skybridges."},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Fighting above emerald treetops? Beats fighting in a parking garage any day!"}],
 		[_e("echo", Vector2i(3, 2)), _e("echo", Vector2i(8, 2)), _e("lancer", Vector2i(5, 4))], "zaki")
 
 	m["M6B"] = _m("M6B", "M6B: Walk Above the Clouds", "TEMBURONG", 0, "RAIN", "bgm_temburong_canopy", "M7B", 950,
-		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Ulu Temburong Canopy Skybridges! Hold the high walkways and let the monsoon supercharge Mei-Ling's EMP!"}],
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Dish rebooted! The harmonic signature isn't alien attack code—it's echoing from Tasek Merimbun!"}],
+		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Ulu Temburong Canopy Skybridges—60 meters above the forest floor! Seize the high walkways for +15% accuracy and damage."},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Monsoon rain is supercharging my Petir-01 EMP! Clear the hostiles around the dish so I can triangulate the Quiet Tide."},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Watch that Strider perched on the upper ridge—advance in pairs for Squad Link Fire!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Dish rebooted! Wait... this harmonic pattern isn't an invasion order—it's a distress ping echoing from Tasek Merimbun!"},
+		 {"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "The blackwater heritage lake in Tutong? Then we'd better see what they're searching for."}],
 		[_e("lancer", Vector2i(4, 2)), _e("strider", Vector2i(7, 1)), _e("echo", Vector2i(6, 4))], "")
 
 	m["M7B"] = _m("M7B", "M7B: Blackwater Ghosts", "TUTONG", 1, "MIST", "bgm_map_tutong", "M8B", 1100,
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Tasek Merimbun Mist Basin... Look! The Hantu Isyarat aren't harming civilian buoys—they're searching for a stolen frequency!"}],
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "They mirrored our B-NET radio chatter because they're trying to communicate... and someone jammed the reply!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Tasek Merimbun Mist Basin... Look closely! The Hantu Isyarat aren't firing on the heritage pavilion—they're scanning the water!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Scanning or not, that Monolith just locked weapons on our approach! Mist cuts accuracy past 3 tiles—close in!"},
+		 {"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Keep your rear guarded with Rotate Facing—in peat mist, ambushes hit hard!"}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "They mirrored our B-NET radio chatter because they're trying to answer a call... and someone jammed the reply!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "I traced the jamming spike back to Temburong's ridge relay—and the encryption signature belongs to Meridian Dynamics!"}],
 		[_e("echo", Vector2i(3, 3)), _e("lancer", Vector2i(8, 3)), _e("monolith", Vector2i(6, 2))], "")
 
 	m["M8B"] = _m("M8B", "M8B: Broken Echo", "TEMBURONG", 0, "CLEAR", "bgm_rival_meridian", "M9B", 1150,
-		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Caught red-handed! Meridian Dynamics black-ops planting signal scramblers on our ridge relay!"}],
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Recovered Acoustic Ghost 04 logs—Meridian tapped an ancient planetary Sentinel beneath Belait's seabed!"}],
+		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Caught red-handed! Meridian Dynamics black-ops bolting signal scramblers onto Brunei's ridge relay!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "That's why the Sentinel frames went hostile—Meridian drowned out our acoustic handshake with weaponized noise!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Strip those scramblers and capture their ace's telemetry logs! Squadron Enggang, move in!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Got the Acoustic Ghost 04 logs! Meridian drilled into an ancient planetary Sentinel beneath Belait's seabed to harvest free energy!"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "Unbelievable—they poked a sleeping guardian and blamed Brunei when it woke up angry!"}],
 		[_e("meridian", Vector2i(4, 2)), _e("meridian", Vector2i(7, 2)), _e("meridian_ace", Vector2i(6, 4))], "")
 
 	m["M9B"] = _m("M9B", "M9B: Monsoon Ambush", "TEMBURONG", 0, "RAIN", "bgm_temburong_canopy", "M10B", 1200,
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Hold the canopy tower while I compile the peaceful Wawasan harmonic handshake!"}],
-		[{"s": "SGT. NURA", "p": "portrait_nura", "t": "Translation finished! Now we head straight into Bio-Dome Sector 4!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Hold the canopy relay tower while my Kupu-EW compiles the peaceful Wawasan harmonic handshake!"},
+		 {"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Hostile Strider and Monolith closing through the downpour—EMP and Link Fire will melt them!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Keep uploading, Doc! Nothing gets past Enggang's shield wall!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Translation complete! The harmonic key is locked into our comms—now we broadcast it inside Bio-Dome Sector 4!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Let's go talk to a giant mechanical ghost the Bruneian way—politely, with a Vibro-Keris ready just in case."}],
 		[_e("lancer", Vector2i(3, 2)), _e("strider", Vector2i(8, 2)), _e("monolith", Vector2i(5, 3))], "")
 
 	m["M10B"] = _m("M10B", "M10B: Glass & Vine", "TEMBURONG", 1, "MIST", "bgm_temburong_canopy", "M11B", 1250,
-		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Bio-Dome Sector 4's resonance spire is surging every even turn—stand on Relay Pads during Resonance Surge for +3 AP!"}],
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "The sub-floor chamber is open. The Conductor waiting inside is listening."}],
+		[{"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "Inside Bio-Dome Sector 4! The glass resonance spire pulses on every even turn—stand on Relay Pads for +3 AP!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Twin Monoliths guarding the sub-floor chamber... break their Hex Shields cleanly without shattering the dome."},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Ride the even-turn Resonance Surges and clear the inner sanctuary!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "The sub-floor vault doors are opening on their own..."},
+		 {"s": "AWANG ZAKI", "p": "portrait_zaki", "t": "A Conductor is waiting inside—and for the first time, it isn't firing first. It's listening."}],
 		[_e("monolith", Vector2i(4, 2)), _e("monolith", Vector2i(7, 2)), _e("strider", Vector2i(6, 4))], "")
 	m["M10B"]["resonance_surge"] = true
 
@@ -353,25 +392,37 @@ static func get_all_missions() -> Dictionary:
 
 	# ACT III — WAWASAN ASCENDANT (Reconvergence M12 - M16)
 	m["M12"] = _m("M12", "M12: Return to Muara Port", "BRUNEI_MUARA", 1, "CLEAR", "bgm_kampong_ayer", "M13", 1300,
-		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Squadron Enggang reunited! Marcus Cole hijacked the Sentinel grid—clear Muara Container Port and reopen our lifeline!"}],
-		[{"s": "SGT. NURA", "p": "portrait_nura", "t": "Port secured—look toward Bandar! They're converging on Golden Dome Relay!"}],
+		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Squadron Enggang reunited! Marcus Cole triggered a hostile override across the Sentinel grid—Muara Container Port is locked down!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Meridian escorts fighting side by side with hijacked Hantu frames? Cole's completely lost it!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Reopen Muara's sea lanes and smash that blockade—Bandar needs every supply carrier we've got!"}],
+		[{"s": "SGT. NURA", "p": "portrait_nura", "t": "Port secured! Wait—look west toward Bandar Seri Begawan!"},
+		 {"s": "COL. RASHID", "p": "portrait_rashid", "t": "A full Conductor vanguard is converging on Golden Dome Relay! All units, scramble to the capital!"}],
 		[_e("meridian", Vector2i(3, 3)), _e("monolith", Vector2i(6, 2)), _e("strider", Vector2i(8, 3))], "")
 
 	m["M13"] = _m("M13", "M13: Siege of Golden Dome Relay", "BRUNEI_MUARA", 0, "RAIN", "bgm_boss_conductor", "M14", 1400,
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Right back where this began—Golden Dome Plaza! Kampong Ayer volunteers routed emergency power to the Relay Pads. Hold the capital!"}],
-		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Bandar stands unbroken! Launch the assault on Champion-IX's Subsea Tether and finish this!"}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "Right back where this began—Golden Dome Plaza! Kampong Ayer engineers routed backup power straight into the Relay Pads!"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "A Conductor, a Meridian Ace, and a Monolith in pouring rain... they're throwing everything at the capital!"},
+		 {"s": "COL. RASHID", "p": "portrait_rashid", "t": "Every citizen in Bandar is watching Squadron Enggang tonight. Hold the plaza and break their siege!"}],
+		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Bandar stands unbroken! Civic grids are green across all four districts!"},
+		 {"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Now we take the fight to Champion-IX's Subsea Tether and shut down Cole's override once and for all!"}],
 		[_e("conductor", Vector2i(6, 2)), _e("meridian_ace", Vector2i(3, 3)), _e("monolith", Vector2i(8, 3))], "")
 	m["M13"]["boss_bark"] = "CONDUCTOR: '...CAPITAL RELAY HOLDING... MAXIMUM HARMONIC OUTPUT!'"
 
 	m["M14"] = _m("M14", "M14: Subsea Conduit Breach", "BELAIT", 0, "GALE", "bgm_map_soas", "M15", 1500,
-		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Cole lost control of Suara Pertama. Show me Squadron Enggang has the resolve to finish what Meridian started!"}],
-		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "The Tether Core elevator is unlocked. One last push into the heart of the Quiet Tide!"}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Hold it, Enggang-1. Cole lost control of Suara Pertama—if you go down that elevator unprepared, you'll never surface."},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Then step aside, Vance, or fight with us! Brunei's future is down that shaft!"},
+		 {"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Prove Squadron Enggang is strong enough to survive what's waiting below! Valkyrie-0 engaging!"}],
+		[{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "...Hmph. You really are the finest squad in Borneo. The Tether Core elevator is unlocked—go finish what Meridian broke."},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Squadron Enggang descending into the Subsea Tether Core! Stay sharp!"}],
 		[_e("meridian_ace", Vector2i(5, 2)), _e("monolith", Vector2i(3, 4)), _e("strider", Vector2i(8, 4))], "")
 	m["M14"]["boss_bark"] = "VANCE: 'Not bad, Enggang-1! Break through me and go stop Cole!'"
 
 	m["M15"] = _m("M15", "M15: The Quiet Tide (Part 1)", "BELAIT", 0, "RAIN", "bgm_finale_apex", "M16", 1600,
-		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Inside the Subsea Tether Core! Ride the even-turn Resonance Surges on the Relay Pads and break the Conductor vanguard!"}],
-		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Conduit shields are down! Dawn is breaking above Bandar—to the summit!"}],
+		[{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Inside the Subsea Tether Core! Twin Conductors are channeling Marcus Cole's override loop!"},
+		 {"s": "CPL. SURYA", "p": "portrait_surya", "t": "The floor conduits are pulsing every even turn—stand on Relay Pads for +3 AP Resonance Surges!"},
+		 {"s": "SGT. NURA", "p": "portrait_nura", "t": "Shatter their Hex Shields with EMP and pipeline blasts—one last wall before the apex!"}],
+		[{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Conduit locks shattered! Wait—the prime core is ascending straight up the tether toward Bandar's skyline!"},
+		 {"s": "LT. HADI", "p": "portrait_hadi", "t": "Dawn is breaking over Brunei Darussalam. All Keris Frames to full output—to the summit!"}],
 		[_e("conductor", Vector2i(4, 2)), _e("conductor", Vector2i(7, 2)), _e("monolith", Vector2i(6, 4))], "")
 	m["M15"]["resonance_surge"] = true
 	m["M15"]["boss_bark"] = "CONDUCTORS: '...TETHER CORE CRITICAL... AWAKENING SUARA PERTAMA!'"
@@ -579,4 +630,61 @@ static func get_glossary() -> Array[Dictionary]:
 		{"term": "Pemandu (Conductor)", "def": "Elite Sentinel command frames speaking in warped radio echoes."},
 		{"term": "Enggang / Pelanduk / Helang", "def": "Hornbill (Hadi), Mousedeer (Nura), Eagle (Surya)—Bornean wildlife callsigns of Squadron Enggang."},
 		{"term": "Counter-AP (3 / 2 / 1)", "def": "Counter-attacking costs remaining AP by distance: 3 AP (1-2 tiles), 2 AP (3-4), 1 AP (5+). Bank AP wisely!"},
+	]
+
+
+static func get_bgm_jukebox() -> Array[Dictionary]:
+	return [
+		{"track": "bgm_title", "title": "01. Wawasan Overture", "zone": "Title Screen", "desc": "Golden anthem blending Nusantara gong harmonics with futuristic synth brass."},
+		{"track": "bgm_hub_bnet", "title": "02. B-NET 2035 Pulse", "zone": "Command Deck / B-NET", "desc": "Cool midnight-indigo sovereign intranet groove for mission planning."},
+		{"track": "bgm_hangar", "title": "03. Bengkel Ayer Garage", "zone": "Mobile Hangar", "desc": "Hydraulic servo rhythms and warm electric piano for mech tuning."},
+		{"track": "bgm_briefing", "title": "04. Sovereign Alert", "zone": "Route Split / Briefings", "desc": "Tense tactical pulse before critical Brunei defense decisions."},
+		{"track": "bgm_kampong_ayer", "title": "05. Stilts & Neon Tide", "zone": "Brunei-Muara / Kampong Ayer", "desc": "122 BPM signature water-village tactical theme with bright synth leads."},
+		{"track": "bgm_map_soas", "title": "06. Crossing the SOAS Span", "zone": "SOAS Bridge / Offshore", "desc": "High-tempo coastal gale march across Borneo's longest sea bridge."},
+		{"track": "bgm_map_tutong", "title": "07. Tasek Merimbun Mist", "zone": "Tutong Heritage Lake", "desc": "Atmospheric pentatonic mystery theme echoing over blackwater peat mist."},
+		{"track": "bgm_belait_industrial", "title": "08. Seria Energy Corridor", "zone": "Belait Industrial Spine", "desc": "Driving heavy-metal bassline for Belait's hydrogen refineries and rigs."},
+		{"track": "bgm_temburong_canopy", "title": "09. Emerald Canopy Array", "zone": "Ulu Temburong Rainforest", "desc": "Shimmering rainforest arpeggios suspended 60m above the treetops."},
+		{"track": "bgm_rival_meridian", "title": "10. Talon Directive 9", "zone": "Meridian Dynamics Clash", "desc": "Aggressive razor-sharp corporate ace theme for Vespera Vance."},
+		{"track": "bgm_boss_conductor", "title": "11. Choir of the Quiet Tide", "zone": "Conductor Boss Encounters", "desc": "Haunting dissonant synth choir pulsing alongside Hex Shield surges."},
+		{"track": "bgm_finale_apex", "title": "12. Dawn of 2035 (Apex)", "zone": "M15-M16 Final Confrontation", "desc": "Full-throttle climax rallying all four districts of Brunei Darussalam."},
+		{"track": "bgm_victory", "title": "13. Wawasan Readiness Clear", "zone": "Mission Victory", "desc": "Triumphant royal brass fanfare celebrating Squadron Enggang's triumph."},
+		{"track": "bgm_defeat", "title": "14. Signal Lost", "zone": "Mission Failure", "desc": "Somber low-pass static fade when Keris Frames fall offline."},
+	]
+
+
+static func get_mech_encyclopedia() -> Array[Dictionary]:
+	return [
+		{"id": "keris", "name": "Keris-01 Mk.II", "pilot": "Lt. Hadi (ENGGANG-1)", "faction": "SQUADRON ENGGANG",
+		 "body": "body_keris", "legs": "legs_biped", "bp": "backpack_std", "r_arm": "arm_rifle", "l_arm": "arm_melee", "pal": "hadi",
+		 "role": "Balanced Command Vanguard (Biped)", "lore": "Brunei ITP's flagship Keris Frame. Crown-crest sensor dome paired with a wavy Vibro-Keris blade and ITP-35 assault rifle."},
+		{"id": "perahu", "name": "Perahu-H4 Custom", "pilot": "Sgt. Nura (PELANDUK-2)", "faction": "SQUADRON ENGGANG",
+		 "body": "body_perahu", "legs": "legs_hover", "bp": "backpack_salvage", "r_arm": "arm_shotgun", "l_arm": "arm_melee", "pal": "nura",
+		 "role": "High-Speed Hover Salvager (Hover)", "lore": "Tuned at Kg. Tamoi boatyards with twin hydro-intakes. Glides over Brunei River water for 1 AP and excels at Shock-Eject Field Capture."},
+		{"id": "besi", "name": "Besi-IX Bastion", "pilot": "Cpl. Surya (HELANG-3)", "faction": "SQUADRON ENGGANG",
+		 "body": "body_besi", "legs": "legs_heavy", "bp": "backpack_reactor", "r_arm": "arm_railgun", "l_arm": "arm_missile", "pal": "surya",
+		 "role": "Heavy Rail & Missile Fortress (Heavy)", "lore": "Engineered in Seria's industrial yards with massive reactive shoulder blocks and high-output Pelantar reactor cores."},
+		{"id": "kupu", "name": "Kupu-EW Survey", "pilot": "Dr. Mei-Ling (BAYU-4)", "faction": "SQUADRON ENGGANG",
+		 "body": "body_kupu", "legs": "legs_biped", "bp": "backpack_repair", "r_arm": "arm_emp", "l_arm": "arm_rifle", "pal": "meiling",
+		 "role": "Electronic Warfare & EMP Medic (Biped)", "lore": "Temburong research chassis fitted with a dorsal AWACS radome and Petir-01 EMP Emitter capable of shattering Obsidian Hex Shields."},
+		{"id": "perisai", "name": "Perisai-IV Vanguard", "pilot": "Capt. Iskandar (HARIMAU-5)", "faction": "ROYAL COASTAL DEFENSE",
+		 "body": "body_perisai", "legs": "legs_heavy", "bp": "backpack_reactor", "r_arm": "arm_rifle", "l_arm": "arm_melee", "pal": "iskandar",
+		 "role": "Route A Heavy Royal Commander (Heavy)", "lore": "Ceremonial gold V-crest heavy frame guarding Tutong and Belait. Combines Perisai autocannon suppression with unyielding armor."},
+		{"id": "rimba", "name": "Rimba-S2 Canopy", "pilot": "Awang Zaki (RIMBA-6)", "faction": "TEMBURONG RANGERS",
+		 "body": "body_rimba", "legs": "legs_biped", "bp": "backpack_turbo", "r_arm": "arm_railgun", "l_arm": "arm_rifle", "pal": "zaki",
+		 "role": "Route B Stealth Canopy Sniper (Biped)", "lore": "Agile rainforest ranger frame with a hooded optical cowl and tall sniper rangefinder mast built for 60m skybridge overwatch."},
+		{"id": "hantu", "name": "Echo-Drone / Signal Lancer", "pilot": "Autonomous / Mirrored", "faction": "HANTU ISYARAT",
+		 "body": "body_hantu", "legs": "legs_hover", "bp": "backpack_std", "r_arm": "arm_rifle", "l_arm": "arm_melee", "pal": "hantu_drone",
+		 "role": "Fast Recon & Skirmisher (Hover/Biped)", "lore": "Obsidian-and-violet modular frames that emerged during Gelombang Senyap, echoing Brunei's own B-NET radio chatter."},
+		{"id": "strider", "name": "Signal Strider", "pilot": "Sentinel Recon Core", "faction": "HANTU ISYARAT",
+		 "body": "body_strider", "legs": "legs_biped", "bp": "backpack_turbo", "r_arm": "arm_railgun", "l_arm": "arm_rifle", "pal": "hantu_drone",
+		 "role": "Long-Range Precision Sniper (Biped)", "lore": "Asymmetric high-ground hunter mounting a towering optical rangefinder mast and Phase Railgun."},
+		{"id": "monolith", "name": "Aegis Monolith", "pilot": "Sentinel Bastion Core", "faction": "HANTU ISYARAT",
+		 "body": "body_monolith", "legs": "legs_heavy", "bp": "backpack_reactor", "r_arm": "arm_missile", "l_arm": "arm_shield", "pal": "hantu_elite",
+		 "role": "Hex-Shielded Heavy Bastion (Heavy)", "lore": "Armored fortress chassis projecting a 70 HP Obsidian Hex Shield from its chest emitter. Vulnerable to rain-boosted EMP & pipelines."},
+		{"id": "meridian", "name": "Talon-M5 / Valkyrie-0", "pilot": "Vespera Vance & Contractors", "faction": "MERIDIAN DYNAMICS",
+		 "body": "body_meridian", "legs": "legs_biped", "bp": "backpack_turbo", "r_arm": "arm_rifle", "l_arm": "arm_melee", "pal": "meridian",
+		 "role": "Corporate Aero-Interceptor (Biped)", "lore": "Sleek angular PMC frames deployed by Meridian Dynamics to seize the Belait subsea siphon. High evasion and burst fire."},
+		{"id": "prime", "name": "Suara Pertama (Prime)", "pilot": "Apex Sentinel Core", "faction": "SENTINEL ARCHIVE",
+		 "body": "body_prime", "legs": "legs_hover", "bp": "backpack_reactor", "r_arm": "arm_railgun", "l_arm": "arm_emp", "pal": "hantu_boss",
+		 "role": "Crowned Apex Resonance Boss (Hover)", "lore": "The sovereign guardian beneath Borneo's seabed, crowned with floating harmonic dorsal fins and a 120 HP Obsidian Hex Shield."},
 	]

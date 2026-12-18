@@ -79,7 +79,7 @@ func _init_default_roster() -> void:
 		"nura": {
 			"id": "nura", "pilot": "Sgt. Nura", "callsign": "PELANDUK-2", "mech": "Perahu-H4 Custom",
 			"palette": "nura", "portrait": "res://assets/portraits/portrait_nura.png",
-			"leg_class": "HOVER", "legs_key": "legs_hover", "body_key": "body_keris",
+			"leg_class": "HOVER", "legs_key": "legs_hover", "body_key": "body_perahu",
 			"r_wpn": "sg12", "l_wpn": "shockk", "shield": false, "backpack": "bp_salvage", "repair": 2, "salvage_range": 2,
 			"body_hp": 125, "arm_hp": 72, "leg_hp": 88, "armor": 10, "evade": 22,
 			"max_ap": 12, "output": 95, "skills": ["seject", "dtap", "over"],
@@ -88,7 +88,7 @@ func _init_default_roster() -> void:
 		"surya": {
 			"id": "surya", "pilot": "Cpl. Surya", "callsign": "HELANG-3", "mech": "Besi-IX Bastion",
 			"palette": "surya", "portrait": "res://assets/portraits/portrait_surya.png",
-			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
+			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_besi",
 			"r_wpn": "helang_r35", "l_wpn": "missile_pod", "shield": true, "backpack": "bp_reactor", "repair": 1, "salvage_range": 1,
 			"body_hp": 165, "arm_hp": 88, "leg_hp": 115, "armor": 15, "evade": 8,
 			"max_ap": 12, "output": 120, "skills": ["corep", "over", "ehold"],
@@ -97,7 +97,7 @@ func _init_default_roster() -> void:
 		"meiling": {
 			"id": "meiling", "pilot": "Dr. Mei-Ling", "callsign": "BAYU-4", "mech": "Kupu-EW Survey",
 			"palette": "meiling", "portrait": "res://assets/portraits/portrait_meiling.png",
-			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
+			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_kupu",
 			"r_wpn": "petir01", "l_wpn": "bayusmg", "shield": false, "backpack": "bp_repair", "repair": 3, "salvage_range": 1,
 			"body_hp": 118, "arm_hp": 70, "leg_hp": 86, "armor": 9, "evade": 18,
 			"max_ap": 12, "output": 95, "skills": ["empsurge", "over"],
@@ -106,7 +106,7 @@ func _init_default_roster() -> void:
 		"iskandar": {
 			"id": "iskandar", "pilot": "Capt. Iskandar", "callsign": "HARIMAU-5", "mech": "Perisai-IV Vanguard",
 			"palette": "iskandar", "portrait": "res://assets/portraits/portrait_iskandar.png",
-			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_keris",
+			"leg_class": "HEAVY", "legs_key": "legs_heavy", "body_key": "body_perisai",
 			"r_wpn": "perisai_ac", "l_wpn": "vkeris", "shield": true, "backpack": "bp_reactor", "repair": 1, "salvage_range": 1,
 			"body_hp": 175, "arm_hp": 94, "leg_hp": 120, "armor": 16, "evade": 10,
 			"max_ap": 14, "output": 125, "skills": ["armb", "dtap", "ehold"],
@@ -115,7 +115,7 @@ func _init_default_roster() -> void:
 		"zaki": {
 			"id": "zaki", "pilot": "Awang Zaki", "callsign": "RIMBA-6", "mech": "Rimba-S2 Canopy",
 			"palette": "zaki", "portrait": "res://assets/portraits/portrait_zaki.png",
-			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_keris",
+			"leg_class": "BIPED", "legs_key": "legs_biped", "body_key": "body_rimba",
 			"r_wpn": "rimba_rail", "l_wpn": "bayusmg", "shield": false, "backpack": "bp_turbo", "repair": 0, "salvage_range": 1,
 			"body_hp": 130, "arm_hp": 76, "leg_hp": 96, "armor": 11, "evade": 24,
 			"max_ap": 14, "output": 105, "skills": ["legsw", "corep", "over"],
@@ -138,6 +138,13 @@ func _ensure_pilot_fields(p: Dictionary) -> void:
 		p["backpack"] = "bp_standard"
 	if not p.has("proficiency") or not (p["proficiency"] is Dictionary):
 		p["proficiency"] = {"MELEE": 0, "ASSAULT": 0, "RAIL": 0, "MISSILE": 0, "EMP": 0}
+	var custom_bodies := {
+		"nura": "body_perahu", "surya": "body_besi", "meiling": "body_kupu",
+		"iskandar": "body_perisai", "zaki": "body_rimba",
+	}
+	var pid := String(p.get("id", ""))
+	if custom_bodies.has(pid) and String(p.get("body_key", "body_keris")) == "body_keris":
+		p["body_key"] = custom_bodies[pid]
 	else:
 		var prof: Dictionary = p["proficiency"]
 		for k in CombatCalculator.PROFICIENCY_KEYS:

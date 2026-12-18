@@ -4,16 +4,21 @@ extends Control
 ## - Deploy Next Main Mission (or FM3-style Route Split Choice / Finale Ending Choice!)
 ## - Side Operations Board (S1-S7), Mobile Hangar, B-NET 2035 Terminal, 10-Slot Save/Load.
 
-enum Mode { MAIN, SIDE_OPS, REPLAY, RIBBONS, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
+enum Mode { MAIN, SIDE_OPS, REPLAY, RIBBONS, ARCHIVE, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
 
 var mode: Mode = Mode.MAIN
 var menu_idx: int = 0
 var sub_idx: int = 0
+var archive_tab: int = 0          # 0 = Mech Encyclopedia (11 chassis), 1 = BGM Jukebox (14 tracks)
+var playing_jukebox_track: String = ""
 
 var _top_lbl: Label
 var _left_lbl: Label
 var _right_lbl: Label
 var _portrait: TextureRect
+var _mech_preview: Node2D
+var _mech_mat: ShaderMaterial
+var _mech_layers: Dictionary = {}
 var _brunei_map: Control
 var _map_district: String = "BRUNEI_MUARA"
 var _map_pulse: float = 0.0
@@ -27,6 +32,7 @@ const MAIN_ITEMS: Array[Dictionary] = [
 	{"id": "HANGAR", "label": "MOBILE HANGAR (EQUIP / PAINT / SHOP)"},
 	{"id": "BNET", "label": "B-NET 2035 TERMINAL"},
 	{"id": "RIBBONS", "label": "SERVICE RIBBONS (MEDALS)"},
+	{"id": "ARCHIVE", "label": "MECH DOSSIER & BGM JUKEBOX"},
 	{"id": "BANTER", "label": "TEH TARIK LOUNGE (SQUAD TALK)"},
 	{"id": "OPTIONS", "label": "OPTIONS (DIFFICULTY / AUDIO / PAD)"},
 	{"id": "SAVE", "label": "SAVE CAMPAIGN (10 SLOTS)"},
@@ -97,6 +103,20 @@ func _build_ui() -> void:
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
 	rp.add_child(_portrait)
+
+	# Live 96x96 Palette-Swapped Mech Silhouette Preview (shown in Mech Encyclopedia!)
+	_mech_preview = Node2D.new()
+	_mech_preview.position = Vector2(54, 62)
+	_mech_preview.visible = false
+	rp.add_child(_mech_preview)
+	_mech_mat = ShaderMaterial.new()
+	_mech_mat.shader = load("res://shaders/mech_palette_swap.gdshader")
+	for layer_name in ["bp", "legs", "l_arm", "body", "r_arm"]:
+		var sp := Sprite2D.new()
+		sp.material = _mech_mat
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_mech_preview.add_child(sp)
+		_mech_layers[layer_name] = sp
 
 	# Crisp procedural 4-District Brunei Darussalam Tactical Map widget (208x98)
 	_brunei_map = Control.new()
@@ -211,6 +231,11 @@ func _refresh() -> void:
 	var rt_name := "ACT I: SHARED" if GameState.route == "SHARED" else ("ROUTE A: PERISAI DAULAT" if GameState.route == "ROUTE_A" else "ROUTE B: GEMA RIMBA")
 	var pct := mini(100, int(round(float(GameState.completed_missions.size()) * 100.0 / 23.0)))
 	_top_lbl.text = "HANGAR HUB | %s | %d%% | %d BND-C | SLV:%d" % [rt_name, pct, GameState.credits, GameState.total_salvaged]
+	var show_mech := (mode == Mode.ARCHIVE and archive_tab == 0)
+	if _mech_preview != null:
+		_mech_preview.visible = show_mech
+	if _portrait != null:
+		_portrait.visible = not show_mech
 
 	match mode:
 		Mode.MAIN:
@@ -295,6 +320,42 @@ func _refresh() -> void:
 				String(sel_r["name"]), "EARNED [★]" if earned else "LOCKED", String(sel_r["desc"])
 			]
 			_prompt_lbl.text = "[Up / Down] Inspect Ribbon    [B / X] Back to Hub"
+
+		Mode.ARCHIVE:
+			if archive_tab == 0:
+				var mechs := CampaignDatabase.get_mech_encyclopedia()
+				sub_idx = clampi(sub_idx, 0, mechs.size() - 1)
+				var lines: PackedStringArray = ["[MECH DOSSIER]  |   BGM JUKEBOX", ""]
+				for i in range(mechs.size()):
+					var prefix := "> " if i == sub_idx else "  "
+					lines.append(prefix + String(mechs[i]["name"]))
+				_left_lbl.text = "\n".join(lines)
+				var m_entry: Dictionary = mechs[sub_idx]
+				_update_mech_dossier_preview(m_entry)
+				_right_lbl.text = "%s\nPILOT: %s\nFACTION: %s\nROLE: %s\n--------------------------------\n%s" % [
+					String(m_entry["name"]), String(m_entry["pilot"]), String(m_entry["faction"]),
+					String(m_entry["role"]), String(m_entry["lore"])
+				]
+				_prompt_lbl.text = "[Up/Down] Chassis   [L1/R1/Left/Right] BGM Jukebox   [B] Back"
+			else:
+				var tracks := CampaignDatabase.get_bgm_jukebox()
+				sub_idx = clampi(sub_idx, 0, tracks.size() - 1)
+				var win_s := 11
+				var s0 := clampi(sub_idx - 5, 0, maxi(0, tracks.size() - win_s))
+				var s1 := mini(tracks.size(), s0 + win_s)
+				var lines: PackedStringArray = [" MECH DOSSIER   |  [BGM JUKEBOX]", ""]
+				for i in range(s0, s1):
+					var tr: Dictionary = tracks[i]
+					var playing_mark := " ♪" if String(tr["track"]) == playing_jukebox_track else ""
+					lines.append(("> " if i == sub_idx else "  ") + String(tr["title"]) + playing_mark)
+				_left_lbl.text = "\n".join(lines)
+				var sel_t: Dictionary = tracks[sub_idx]
+				_portrait.texture = load("res://assets/portraits/portrait_meiling.png")
+				var now_str := playing_jukebox_track if not playing_jukebox_track.is_empty() else "bgm_hub_bnet"
+				_right_lbl.text = "SOUND TEST // 14-TRACK OST\n\nTRACK: %s\nZONE:  %s\nNOW PLAYING: %s\n--------------------------------\n%s\n\nPress [A] to play this track live!" % [
+					String(sel_t["title"]), String(sel_t["zone"]), now_str, String(sel_t["desc"])
+				]
+				_prompt_lbl.text = "[Up/Down] Track   [A] Play BGM   [L1/R1] Mech Dossier   [B] Back"
 
 		Mode.BANTER:
 			var lines: PackedStringArray = ["TEH TARIK LOUNGE — SQUAD BANTER:", ""]
@@ -401,6 +462,11 @@ func _input(event: InputEvent) -> void:
 						mode = Mode.RIBBONS
 						sub_idx = 0
 						_refresh()
+					"ARCHIVE":
+						mode = Mode.ARCHIVE
+						archive_tab = 0
+						sub_idx = 0
+						_refresh()
 					"BANTER":
 						mode = Mode.BANTER
 						sub_idx = 0
@@ -467,6 +533,35 @@ func _input(event: InputEvent) -> void:
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+
+		Mode.ARCHIVE:
+			if event.is_action_pressed("btn_l1") or event.is_action_pressed("btn_r1") or event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
+				archive_tab = 1 - archive_tab
+				sub_idx = 0
+				AudioMgr.play_ui("sfx_ui_tab")
+				_refresh()
+			elif event.is_action_pressed("move_up"):
+				var cnt := CampaignDatabase.get_mech_encyclopedia().size() if archive_tab == 0 else CampaignDatabase.get_bgm_jukebox().size()
+				sub_idx = (sub_idx - 1 + cnt) % cnt
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("move_down"):
+				var cnt2 := CampaignDatabase.get_mech_encyclopedia().size() if archive_tab == 0 else CampaignDatabase.get_bgm_jukebox().size()
+				sub_idx = (sub_idx + 1) % cnt2
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_a") and archive_tab == 1:
+				var tracks := CampaignDatabase.get_bgm_jukebox()
+				var tr_id := String(tracks[clampi(sub_idx, 0, tracks.size() - 1)]["track"])
+				play_jukebox_track(tr_id)
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				if not playing_jukebox_track.is_empty():
+					playing_jukebox_track = ""
+					AudioMgr.play_bgm("bgm_hub_bnet")
 				mode = Mode.MAIN
 				AudioMgr.play_ui("sfx_ui_cancel")
 				_refresh()
@@ -589,3 +684,34 @@ func _input(event: InputEvent) -> void:
 				_refresh()
 			elif event.is_action_pressed("btn_b"):
 				SceneRouter.goto("title")
+
+
+func _update_mech_dossier_preview(entry: Dictionary) -> void:
+	if _mech_mat == null or _mech_layers.is_empty():
+		return
+	FactionPalette.apply_to_material(_mech_mat, String(entry.get("pal", "hadi")))
+	var keys := {
+		"bp": String(entry.get("bp", "backpack_std")),
+		"legs": String(entry.get("legs", "legs_biped")),
+		"body": String(entry.get("body", "body_keris")),
+		"r_arm": String(entry.get("r_arm", "arm_rifle")),
+		"l_arm": String(entry.get("l_arm", "arm_melee")),
+	}
+	for k in keys.keys():
+		var sp: Sprite2D = _mech_layers[k]
+		var path := "res://assets/sprites/%s_96.png" % keys[k]
+		if ResourceLoader.exists(path):
+			sp.texture = load(path)
+			sp.visible = true
+		else:
+			sp.visible = false
+	(_mech_layers["l_arm"] as Sprite2D).flip_h = true
+	(_mech_layers["l_arm"] as Sprite2D).position = Vector2(-10, 0)
+	(_mech_layers["r_arm"] as Sprite2D).position = Vector2(10, 0)
+	(_mech_layers["bp"] as Sprite2D).position = Vector2(-8, -4)
+
+
+func play_jukebox_track(track_id: String) -> void:
+	playing_jukebox_track = track_id
+	AudioMgr.play_bgm(track_id)
+	AudioMgr.play_ui("sfx_ui_confirm")

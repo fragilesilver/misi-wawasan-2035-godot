@@ -363,8 +363,36 @@ func _ready() -> void:
 	var hub_ps: PackedScene = load(SceneRouter.SCENES["hub"])
 	var hub_v14: CampaignHub = hub_ps.instantiate()
 	add_child(hub_v14)
-	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 10,
-		"CampaignHub initializes Brunei 4-District Tactical Map, Service Ribbons & Replay menu")
+	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 11,
+		"CampaignHub initializes Brunei 4-District Map, Service Ribbons, Archive/Jukebox & Replay menu")
+
+	# 5k. Verify v1.9.0 Distinct Hero Chassis Sprites, Full 23-Mission Multi-Speaker Story, Mech Encyclopedia & BGM Jukebox
+	var hero_bodies: Array[String] = ["body_perahu", "body_besi", "body_kupu", "body_perisai", "body_rimba"]
+	var missing_hb := 0
+	for hb in hero_bodies:
+		for sz in ["48", "96"]:
+			if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hb, sz]):
+				missing_hb += 1
+	_assert(missing_hb == 0 and String(GameState.squad_roster["nura"]["body_key"]) == "body_perahu" and String(GameState.squad_roster["iskandar"]["body_key"]) == "body_perisai",
+		"All 5 custom Hero Keris chassis sprites exist (48x48 & 96x96) and map to Squad Enggang roster")
+
+	var short_main_intros := 0
+	for mid_k in all_m.keys():
+		if String(mid_k).begins_with("M"):
+			var intro_arr: Array = all_m[mid_k]["intro"]
+			if intro_arr.size() < 3:
+				short_main_intros += 1
+	_assert(short_main_intros == 0, "All 23 Main Missions (Act I-III, Route A & B) feature expanded 3+ line multi-speaker scenes")
+
+	hub_v14.mode = CampaignHub.Mode.ARCHIVE
+	hub_v14.archive_tab = 0
+	hub_v14._refresh()
+	var mech_enc_ok := CampaignDatabase.get_mech_encyclopedia().size() == 11 and hub_v14._mech_preview.visible
+	hub_v14.archive_tab = 1
+	hub_v14.play_jukebox_track("bgm_finale_apex")
+	hub_v14._refresh()
+	_assert(mech_enc_ok and CampaignDatabase.get_bgm_jukebox().size() == 14 and hub_v14.playing_jukebox_track == "bgm_finale_apex",
+		"CampaignHub Archive renders 11-chassis Mech Encyclopedia (live 96x96 shader preview) & 14-track BGM Jukebox")
 	hub_v14.free()
 
 	# 5i. Verify v1.7.0 Squad Link Fire Support & Difficulty Scaling (STANDARD vs VETERAN)
