@@ -18,7 +18,7 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
 - **Dual-Route Campaign (42 Total Missions) + Brunei 4-District Tactical Map, S-Rank Medals & Replay:** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with multi-speaker story scenes, Dual Endings, New Game+, live procedural Brunei 4-District map + progress tracker, per-mission **S-Rank Medal Tracking**, **Mission Replay Board**, **7 Side Operations (`S1–S7`)**, and all **12 VR Combat Simulator Trials (`SIM1–SIM12`)**.
 - **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (progressive `SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + **8-Palette Live Paint Shop** + Hull/Limb Shop Tuning + 16-Skill Core Computer Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
 - **Tactical Clarity & FM3 Depth:** Isometric **Facing Direction Chevrons** (`ROTATE FACING (0AP)` + auto-face on Hold), high-contrast **Weapon Range & Valid Target Highlighting** (plus red pipeline, gold salvage, and movement-reach previews), **FM3 Squad Link Fire Support** (nearby ready allies with `≥3 AP` coordinate an automatic `-2 AP` follow-up volley), ejected-mech **`FIELD HIJACK (3AP)`** (convert enemy frame into a live mid-battle ally!), **`SCAVENGE CORE (2AP)`**, **`FIELD CAPTURE (4AP)`**, **Stranded Pilot 2-Turn Re-Board Threat**, flank-seeking & hazard-aware AI with Boss Emergency Repair, **In-Battle Combat Log / Intel**, custom visual sprites for all 5 Backpacks, and 2.5D cutaway parallax camera panning.
-- **Difficulty Modes, Service Ribbons & Hangar Presets (`v1.7.0`):** Choose **`STANDARD` / `ACE` (`1.25×` HP, `+2` AP, `+25%` Credits) / `VETERAN` (`1.45×` HP, `+4` AP, `+30` Boss Hex Shield, `+50%` Credits)** in Campaign Hub Options, earn **10 Wawasan Service Ribbons** tracked in the Command Deck Medal Cabinet, and equip valid **`Weight ≤ Output`** builds in one click via **`[X]` Quick-Role Loadout Presets** (`VANGUARD`, `SKIRMISHER`, `SNIPER`, `SUPPORT`) in the Mobile Hangar.
+- **Difficulty Modes, Service Ribbons & Hangar Presets (`v1.7.0`) + Tactical QoL (`v1.8.0`):** Choose **`STANDARD` / `ACE` / `VETERAN`** and **`ENEMY SPEED: NORMAL / FAST (2×)`** (or hold `[A]` during enemy turns!), arrange squad formations in **Pre-Battle Deploy Phase**, inspect **MVP & newly unlocked Service Ribbons** in the After-Action Report, read the 5-page **Tactical Field Manual (`HOW TO PLAY`)** from Title or Pause Menu, earn **10 Wawasan Service Ribbons**, and swap builds via **`[X]` Quick-Role Loadout Presets**.
 
 ---
 
@@ -59,6 +59,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`81/81` checks passing):
+- Automated headless Godot 4.4 verification suites (`86/86` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

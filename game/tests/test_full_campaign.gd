@@ -394,8 +394,36 @@ func _ready() -> void:
 	add_child(b_vet)
 	var vet_enemy_hp: int = int(b_vet.units[b_vet.units.size() - 1].parts["body"]["max_hp"])
 	_assert(vet_enemy_hp > std_enemy_hp, "VETERAN difficulty scales enemy Body HP cleanly (%d > %d)" % [vet_enemy_hp, std_enemy_hp])
+
+	# 5j. Verify v1.8.0 Pre-Battle Deploy Phase, Fast Enemy Speed, After-Action Report & 5-Page Tactical Manual
+	b_vet._finish_dialogue()
+	_assert(b_vet.state == BattleScene.State.DEPLOY_PHASE and b_vet.deploy_zone.size() >= 5,
+		"Pre-Battle DEPLOY_PHASE activates with %d blue deployment tiles" % b_vet.deploy_zone.size())
+	var u0: MechUnit = b_vet.units[0]
+	var u1: MechUnit = b_vet.units[1]
+	var p0 := u0.grid_pos
+	var p1 := u1.grid_pos
+	var swapped := b_vet.swap_deploy_unit(u0, p1)
+	b_vet.confirm_deploy_formation()
+	_assert(swapped and u0.grid_pos == p1 and u1.grid_pos == p0 and b_vet.state == BattleScene.State.CURSOR_FREE,
+		"Pre-Battle Deploy swaps squad positions cleanly and locks into Turn 1")
+
+	SaveMgr.settings["enemy_speed"] = "FAST"
+	b_vet.is_player_phase = false
+	_assert(b_vet.is_fast_enemy_phase(), "Fast Enemy Phase (2x) toggle activates cleanly during enemy turns")
+
+	b_vet.pilot_stats["hadi"] = {"callsign": "Enggang-1", "dmg": 145, "kills": 2, "links": 1}
+	var aar := b_vet.build_after_action_report("S", 850, 400, PackedStringArray(["First Signal"]))
+	_assert(aar.contains("SQUAD MVP: * Enggang-1 *") and aar.contains("NEW SERVICE RIBBONS: First Signal!"),
+		"Post-Battle After-Action Report renders MVP, payout & newly unlocked Service Ribbons")
+
+	b_vet.open_tactical_manual(2)
+	_assert(TacticalManual.get_pages().size() == 5 and b_vet.manual_visible and b_vet._inspect_lbl.text.contains("LINK FIRE"),
+		"5-Page Tactical Field Manual loads cleanly from Pause Menu & Title Screen")
+
 	b_vet.free()
 	SaveMgr.settings["difficulty"] = "STANDARD"
+	SaveMgr.settings["enemy_speed"] = "NORMAL"
 	SaveMgr.save_settings()
 
 	# 6. Verify H700 RAM ceiling (<300 MB total process VmRSS) after loading all 4 districts + all UI scenes!

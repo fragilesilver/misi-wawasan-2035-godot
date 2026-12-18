@@ -8,6 +8,11 @@ var _menu_lbl: Label
 var _status_lbl: Label
 var _load_mode: bool = false
 var _slot_idx: int = 1
+var _manual_mode: bool = false
+var _manual_page: int = 0
+var _manual_box: ColorRect
+var _manual_title: Label
+var _manual_body: Label
 
 
 func _ready() -> void:
@@ -103,6 +108,30 @@ func _build_ui() -> void:
 	_status_lbl.add_theme_font_size_override("font_size", 10)
 	add_child(_status_lbl)
 
+	# 5-Page D-Pad Tactical Field Manual Overlay
+	_manual_box = ColorRect.new()
+	_manual_box.color = Color(0.043, 0.071, 0.125, 0.96)
+	_manual_box.position = Vector2(36, 44)
+	_manual_box.size = Vector2(568, 392)
+	_manual_box.visible = false
+	add_child(_manual_box)
+	_border(_manual_box, Color("#E6B84C"))
+
+	_manual_title = Label.new()
+	_manual_title.position = Vector2(16, 14)
+	_manual_title.size = Vector2(536, 24)
+	_manual_title.add_theme_color_override("font_color", Color("#E6B84C"))
+	_manual_title.add_theme_font_size_override("font_size", 13)
+	_manual_box.add_child(_manual_title)
+
+	_manual_body = Label.new()
+	_manual_body.position = Vector2(16, 48)
+	_manual_body.size = Vector2(536, 326)
+	_manual_body.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_manual_body.add_theme_color_override("font_color", Color("#F1F5F9"))
+	_manual_body.add_theme_font_size_override("font_size", 11)
+	_manual_box.add_child(_manual_body)
+
 
 func _border(r: ColorRect, col: Color) -> void:
 	for rect in [
@@ -123,12 +152,21 @@ func _rebuild_menu() -> void:
 	_items.append({"id": "NEW", "label": "NEW CAMPAIGN (ACT I: FIRST SIGNAL)"})
 	_items.append({"id": "LOAD", "label": "LOAD CAMPAIGN SAVE (10 SLOTS)"})
 	_items.append({"id": "SIM", "label": "QUICK SKIRMISH (CYBER-KAMPONG AYER)"})
+	_items.append({"id": "MANUAL", "label": "HOW TO PLAY (TACTICAL MANUAL)"})
 	_items.append({"id": "QUIT", "label": "EXIT TO PORTMASTER / DESKTOP"})
 	_idx = clampi(_idx, 0, _items.size() - 1)
 	_refresh()
 
 
 func _refresh() -> void:
+	_manual_box.visible = _manual_mode
+	if _manual_mode:
+		var pages := TacticalManual.get_pages()
+		_manual_page = clampi(_manual_page, 0, pages.size() - 1)
+		_manual_title.text = "MISI WAWASAN 2035 — %s" % String(pages[_manual_page]["title"])
+		_manual_body.text = String(pages[_manual_page]["body"])
+		_status_lbl.text = "[Left / Right / L1 / R1] Turn Page    [B / X] Close Manual"
+		return
 	if _load_mode:
 		var lines: PackedStringArray = ["SELECT SAVE SLOT TO LOAD:", ""]
 		for s in range(1, SaveMgr.MAX_SLOTS + 1):
@@ -147,6 +185,22 @@ func _refresh() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _manual_mode:
+		var pcnt := TacticalManual.get_pages().size()
+		if event.is_action_pressed("move_left") or event.is_action_pressed("btn_l1"):
+			_manual_page = (_manual_page - 1 + pcnt) % pcnt
+			AudioMgr.play_ui("sfx_ui_tab")
+			_refresh()
+		elif event.is_action_pressed("move_right") or event.is_action_pressed("btn_r1") or event.is_action_pressed("btn_a"):
+			_manual_page = (_manual_page + 1) % pcnt
+			AudioMgr.play_ui("sfx_ui_tab")
+			_refresh()
+		elif event.is_action_pressed("btn_b") or event.is_action_pressed("btn_start"):
+			_manual_mode = false
+			AudioMgr.play_ui("sfx_ui_cancel")
+			_refresh()
+		return
+
 	if _load_mode:
 		if event.is_action_pressed("move_up"):
 			_slot_idx = SaveMgr.MAX_SLOTS if _slot_idx <= 1 else _slot_idx - 1
@@ -203,5 +257,10 @@ func _input(event: InputEvent) -> void:
 				GameState.is_side_or_sim = true
 				AudioMgr.play_ui("sfx_ui_confirm")
 				SceneRouter.goto("battle")
+			"MANUAL":
+				_manual_mode = true
+				_manual_page = 0
+				AudioMgr.play_ui("sfx_ui_tab")
+				_refresh()
 			"QUIT":
 				get_tree().quit(0)

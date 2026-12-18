@@ -30,6 +30,7 @@ var highlight_path: Array[Vector2i] = []
 var highlight_range: Array[Vector2i] = []
 var highlight_attack: Array[Vector2i] = []
 var highlight_threat: Array[Vector2i] = []
+var highlight_deploy: Array[Vector2i] = []
 var cursor_tile: Vector2i = Vector2i(4, 10)
 var _pulse: float = 0.0
 
@@ -356,6 +357,8 @@ func grid_to_world(c: Vector2i, elev_override: int = -1) -> Vector2:
 
 
 func _draw_overlays() -> void:
+	for tile in highlight_deploy:
+		_draw_diamond(tile, Color(0.22, 0.56, 0.98, 0.34), Color("#60A5FA"), 1.8)
 	for tile in highlight_threat:
 		_draw_diamond(tile, Color(0.90, 0.22, 0.27, 0.30), Color(1.0, 0.30, 0.35, 0.85), 1.5)
 	for tile in highlight_move.keys():

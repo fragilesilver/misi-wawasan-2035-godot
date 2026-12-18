@@ -5,7 +5,7 @@ extends Node2D
 ## deploys customized Squad Enggang mechs from GameState, supports Belait Hydrogen Pipeline blasts,
 ## Pilot Ejection & Field Capture, and Mid-Battle Quick-Suspend saves.
 
-enum State { DIALOGUE, CURSOR_FREE, MOVE_PREVIEW, ACTION_MENU, TARGET_SELECT, BUSY, PAUSE_MENU, MISSION_END }
+enum State { DIALOGUE, DEPLOY_PHASE, CURSOR_FREE, MOVE_PREVIEW, ACTION_MENU, TARGET_SELECT, BUSY, PAUSE_MENU, MISSION_END }
 
 var state: State = State.DIALOGUE
 var mission_cfg: Dictionary = {}
@@ -16,6 +16,13 @@ var _outro_mode: bool = false
 var _last_victory: bool = false
 var _boss_bark_fired: bool = false
 var _manual_facing_set: bool = false
+var _resumed_from_quick: bool = false
+var deploy_zone: Array[Vector2i] = []
+var _deploy_selected: MechUnit = null
+var manual_visible: bool = false
+var manual_page: int = 0
+var pilot_stats: Dictionary = {}   # unit_id -> {callsign, dmg, kills, links}
+var prof_rank_ups: Array[String] = []
 
 var grid: TacticalGrid
 var cutaway: CutawayStage
@@ -110,6 +117,7 @@ func _ready() -> void:
 		AudioMgr.stop_ambience()
 
 	if not GameState.pending_quick_state.is_empty():
+		_resumed_from_quick = true
 		_apply_quick_snapshot(GameState.pending_quick_state)
 		GameState.pending_quick_state.clear()
 		SaveMgr.clear_quick_suspend()
@@ -123,13 +131,18 @@ func _spawn_mission_units() -> void:
 	var sks := CampaignDatabase.get_skills()
 
 	# Deploy customized Squad Enggang pilots from GameState (up to 4-5 slots on bottom edge)
+	deploy_zone.clear()
 	var deploy_slots: Array[Vector2i] = [Vector2i(4, 10), Vector2i(7, 10), Vector2i(5, 11), Vector2i(6, 11), Vector2i(3, 10)]
+	var extra_deploy: Array[Vector2i] = [Vector2i(2, 10), Vector2i(8, 10), Vector2i(4, 11), Vector2i(7, 11), Vector2i(5, 10), Vector2i(6, 10)]
 	var roster := GameState.get_deployable_pilots()
 	for i in range(mini(roster.size(), deploy_slots.size())):
 		var p: Dictionary = roster[i]
 		var slot_pos := deploy_slots[i]
 		if not grid.is_walkable(slot_pos):
 			slot_pos = Vector2i(5, 10)
+		if not (slot_pos in deploy_zone):
+			deploy_zone.append(slot_pos)
+		pilot_stats[String(p["id"])] = {"callsign": String(p["callsign"]), "dmg": 0, "kills": 0, "links": 0}
 		var p_skills: Array[SkillData] = []
 		for sid in p.get("skills", []):
 			if sks.has(sid):
@@ -149,6 +162,9 @@ func _spawn_mission_units() -> void:
 			"weight": GameState.calc_loadout_weight(p), "output": GameState.calc_effective_output(p), "skills": p_skills,
 			"faction": "PLAYER", "proficiency": p.get("proficiency", {}).duplicate(true)
 		})
+	for ex in extra_deploy:
+		if grid.is_walkable(ex) and not (ex in deploy_zone) and deploy_zone.size() < 9:
+			deploy_zone.append(ex)
 
 	# Optional Escort Convoy unit (M3 SOAS Span, S2 Tamu Dawn Supply Run)
 	if bool(mission_cfg.get("escort_convoy", false)):
@@ -506,11 +522,12 @@ func _build_hud() -> void:
 	_inspect_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_inspect_box.add_child(_inspect_lbl)
 
-	_end_box = _panel(Vector2(108, 116), Vector2(424, 224), Color("#E6B84C"))
+	_end_box = _panel(Vector2(44, 58), Vector2(552, 356), Color("#E6B84C"))
 	_end_box.visible = false
 	_hud.add_child(_end_box)
-	_end_lbl = _lbl(Vector2(16, 16), Vector2(392, 192), Color("#F1F5F9"), 12)
-	_end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_lbl = _lbl(Vector2(18, 14), Vector2(516, 328), Color("#F1F5F9"), 11)
+	_end_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_end_box.add_child(_end_lbl)
 
 
@@ -589,6 +606,23 @@ func _input(event: InputEvent) -> void:
 		AudioMgr.play_ui("sfx_ui_tab")
 		return
 
+	if manual_visible:
+		var pcnt := TacticalManual.get_pages().size()
+		if event.is_action_pressed("move_left") or event.is_action_pressed("btn_l1"):
+			manual_page = (manual_page - 1 + pcnt) % pcnt
+			open_tactical_manual(manual_page)
+			AudioMgr.play_ui("sfx_ui_tab")
+		elif event.is_action_pressed("move_right") or event.is_action_pressed("btn_r1") or event.is_action_pressed("btn_a"):
+			manual_page = (manual_page + 1) % pcnt
+			open_tactical_manual(manual_page)
+			AudioMgr.play_ui("sfx_ui_tab")
+		elif event.is_action_pressed("btn_b") or event.is_action_pressed("btn_x") or event.is_action_pressed("btn_start"):
+			manual_visible = false
+			inspect_visible = false
+			_inspect_box.visible = false
+			AudioMgr.play_ui("sfx_ui_cancel")
+		return
+
 	if inspect_visible:
 		if event.is_action_pressed("btn_x") or event.is_action_pressed("btn_b"):
 			inspect_visible = false
@@ -596,7 +630,7 @@ func _input(event: InputEvent) -> void:
 			AudioMgr.play_ui("sfx_ui_cancel")
 		return
 
-	if event.is_action_pressed("btn_x") and (state == State.CURSOR_FREE or state == State.MOVE_PREVIEW or state == State.TARGET_SELECT):
+	if event.is_action_pressed("btn_x") and (state == State.DEPLOY_PHASE or state == State.CURSOR_FREE or state == State.MOVE_PREVIEW or state == State.TARGET_SELECT):
 		var target_u := _unit_at(grid.cursor_tile)
 		if target_u == null:
 			target_u = selected_unit
@@ -626,6 +660,8 @@ func _input(event: InputEvent) -> void:
 				else:
 					_finish_dialogue()
 
+		State.DEPLOY_PHASE:
+			_handle_deploy_phase(event)
 		State.CURSOR_FREE:
 			_handle_cursor_free(event)
 		State.MOVE_PREVIEW:
@@ -649,19 +685,104 @@ func _finish_dialogue() -> void:
 	_dlg_box.visible = false
 	_unit_card.visible = true
 	_preview_card.visible = true
+	if not _resumed_from_quick and turn_number == 1 and not deploy_zone.is_empty():
+		state = State.DEPLOY_PHASE
+		_deploy_selected = null
+		grid.highlight_deploy = deploy_zone.duplicate()
+		_show_phase_banner("PRE-BATTLE DEPLOY — SWAP SQUAD / [START] BEGIN", Color("#60A5FA"), 12, 0.95)
+		_refresh_hud()
+		return
 	state = State.CURSOR_FREE
 	_show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
 	_refresh_hud()
+
+
+func swap_deploy_unit(u: MechUnit, dest: Vector2i) -> bool:
+	if u == null or u.team != MechUnit.Team.PLAYER or u.is_convoy:
+		return false
+	if not (dest in deploy_zone):
+		return false
+	var occupant := _unit_at(dest)
+	if occupant != null and occupant != u:
+		if occupant.team != MechUnit.Team.PLAYER or occupant.is_convoy:
+			return false
+		var old_pos := u.grid_pos
+		u.grid_pos = dest
+		occupant.grid_pos = old_pos
+		occupant.facing = Vector2i.UP
+	else:
+		u.grid_pos = dest
+	u.facing = Vector2i.UP
+	_sync_unit_transforms()
+	return true
+
+
+func confirm_deploy_formation() -> void:
+	_deploy_selected = null
+	grid.highlight_deploy.clear()
+	state = State.CURSOR_FREE
+	AudioMgr.play_ui("sfx_ui_confirm")
+	_show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+	_refresh_hud()
+
+
+func _handle_deploy_phase(event: InputEvent) -> void:
+	var dir := _read_dpad(event)
+	if dir != Vector2i.ZERO:
+		_move_cursor(dir)
+		return
+	if event.is_action_pressed("btn_l1") or event.is_action_pressed("btn_r1"):
+		_cycle_ready_player(1 if event.is_action_pressed("btn_r1") else -1)
+		return
+	if event.is_action_pressed("btn_start") or event.is_action_pressed("btn_y"):
+		confirm_deploy_formation()
+		return
+	if event.is_action_pressed("btn_b"):
+		if _deploy_selected != null:
+			_deploy_selected = null
+			AudioMgr.play_ui("sfx_ui_cancel")
+			_refresh_hud()
+		return
+	if event.is_action_pressed("btn_a"):
+		if _deploy_selected == null:
+			var u := _unit_at(grid.cursor_tile)
+			if u != null and u.team == MechUnit.Team.PLAYER and not u.is_convoy:
+				_deploy_selected = u
+				AudioMgr.play_ui("sfx_ui_confirm")
+				_refresh_hud()
+			else:
+				AudioMgr.play_ui("sfx_ui_error")
+		else:
+			if swap_deploy_unit(_deploy_selected, grid.cursor_tile):
+				AudioMgr.play_ui("sfx_ui_confirm")
+				_deploy_selected = null
+				_refresh_hud()
+			else:
+				AudioMgr.play_ui("sfx_ui_error")
 
 
 func _pause_options() -> Array[String]:
 	return [
 		"END PLAYER PHASE",
 		"COMBAT LOG / INTEL",
+		"HOW TO PLAY (MANUAL)",
 		"CUTAWAY MODE: %s" % String(SaveMgr.settings.get("cutaway_mode", "FULL")),
+		"ENEMY SPEED: %s" % String(SaveMgr.settings.get("enemy_speed", "NORMAL")),
 		"QUICK-SUSPEND & EXIT",
 		"RETREAT TO HANGAR HUB",
 		"RESUME BATTLE",
+	]
+
+
+func open_tactical_manual(page_idx: int = 0) -> void:
+	var pages := TacticalManual.get_pages()
+	manual_page = clampi(page_idx, 0, pages.size() - 1)
+	manual_visible = true
+	inspect_visible = true
+	_inspect_box.visible = true
+	_inspect_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
+	_inspect_lbl.text = "%s\n----------------------------------------\n%s\n\n[Left/Right/L1/R1] Flip Page   [B/X] Close" % [
+		String(pages[manual_page]["title"]), String(pages[manual_page]["body"])
 	]
 
 
@@ -723,22 +844,34 @@ func _handle_pause_menu(event: InputEvent) -> void:
 				open_combat_log()
 				AudioMgr.play_ui("sfx_ui_tab")
 			2:
+				_action_box.visible = false
+				state = State.CURSOR_FREE
+				open_tactical_manual(0)
+				AudioMgr.play_ui("sfx_ui_tab")
+			3:
 				var modes := ["FULL", "FAST", "SKIP"]
 				var ci := modes.find(String(SaveMgr.settings.get("cutaway_mode", "FULL")))
 				SaveMgr.settings["cutaway_mode"] = modes[(ci + 1) % 3]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_render_pause_menu(_pause_options())
-			3:
+			4:
+				var spds := ["NORMAL", "FAST"]
+				var ei := spds.find(String(SaveMgr.settings.get("enemy_speed", "NORMAL")))
+				SaveMgr.settings["enemy_speed"] = spds[(ei + 1) % 2]
+				SaveMgr.save_settings()
+				AudioMgr.play_ui("sfx_ui_tab")
+				_render_pause_menu(_pause_options())
+			5:
 				_action_box.visible = false
 				SaveMgr.save_quick_suspend(build_quick_snapshot())
 				AudioMgr.play_ui("sfx_bnet_unlock")
 				SceneRouter.goto("title")
-			4:
+			6:
 				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_cancel")
 				SceneRouter.goto("hub")
-			5:
+			7:
 				_action_box.visible = false
 				state = State.CURSOR_FREE
 				_refresh_hud()
@@ -1145,12 +1278,17 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 		total_player_dmg_taken += dmg_tot
 	var prof_rank_up_msg := ""
 	if attacker.team == MechUnit.Team.PLAYER and not attacker.is_convoy:
+		if pilot_stats.has(attacker.unit_id):
+			pilot_stats[attacker.unit_id]["dmg"] = int(pilot_stats[attacker.unit_id]["dmg"]) + dmg_tot
+			if bool(atk_res.get("target_destroyed", false)) or bool(atk_res.get("pilot_ejected", false)):
+				pilot_stats[attacker.unit_id]["kills"] = int(pilot_stats[attacker.unit_id]["kills"]) + 1
 		var ranked_up := GameState.add_weapon_xp(attacker.unit_id, int(weapon.family), 25)
 		if GameState.squad_roster.has(attacker.unit_id):
 			attacker.proficiency = GameState.squad_roster[attacker.unit_id]["proficiency"].duplicate(true)
 		if ranked_up:
 			var r_info := CombatCalculator.get_unit_proficiency(attacker, int(weapon.family))
 			prof_rank_up_msg = "%s %s PROFICIENCY -> RANK %s!" % [attacker.callsign, CombatCalculator.family_key(int(weapon.family)), String(r_info["letter"])]
+			prof_rank_ups.append("%s %s->%s" % [attacker.callsign, CombatCalculator.family_key(int(weapon.family)), String(r_info["letter"])])
 
 	var dist := CombatCalculator.manhattan(attacker.grid_pos, defender.grid_pos)
 	var counter_wpn := defender.get_best_counter_weapon(dist)
@@ -1173,6 +1311,11 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 			var lres := CombatCalculator.resolve_link_support(sup_u, defender, sup_w, grid, _rng)
 			var ldmg: int = int(lres["total_damage"])
 			if ldmg > 0:
+				if pilot_stats.has(sup_u.unit_id):
+					pilot_stats[sup_u.unit_id]["dmg"] = int(pilot_stats[sup_u.unit_id]["dmg"]) + ldmg
+					pilot_stats[sup_u.unit_id]["links"] = int(pilot_stats[sup_u.unit_id]["links"]) + 1
+					if defender.destroyed:
+						pilot_stats[sup_u.unit_id]["kills"] = int(pilot_stats[sup_u.unit_id]["kills"]) + 1
 				GameState.add_weapon_xp(sup_u.unit_id, int(sup_w.family), 10)
 				if GameState.squad_roster.has(sup_u.unit_id):
 					sup_u.proficiency = GameState.squad_roster[sup_u.unit_id]["proficiency"].duplicate(true)
@@ -1206,6 +1349,10 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 		_refresh_hud()
 
 
+func is_fast_enemy_phase() -> bool:
+	return (not is_player_phase) and (String(SaveMgr.settings.get("enemy_speed", "NORMAL")) == "FAST" or Input.is_action_pressed("btn_a"))
+
+
 func _begin_enemy_phase() -> void:
 	is_player_phase = false
 	state = State.BUSY
@@ -1221,9 +1368,9 @@ func _begin_enemy_phase() -> void:
 	for ru in reboarded:
 		_sync_unit_transforms()
 		_spawn_map_popup(ru.position, "PILOT RE-BOARDED!", Color("#E63946"))
-		await _show_phase_banner("%s PILOT RE-BOARDED MECH!" % ru.callsign, Color("#E63946"), 13, 0.90)
+		await _show_phase_banner("%s PILOT RE-BOARDED MECH!" % ru.callsign, Color("#E63946"), 13, 0.45 if is_fast_enemy_phase() else 0.90)
 
-	await _show_phase_banner("ENEMY PHASE — HOSTILES MOVING", Color("#E63946"))
+	await _show_phase_banner("ENEMY PHASE — HOSTILES MOVING%s" % (" [2x]" if is_fast_enemy_phase() else ""), Color("#E63946"), 15, 0.35 if is_fast_enemy_phase() else 0.75)
 
 	var players := _team_units(MechUnit.Team.PLAYER)
 	var enemies := _team_units(MechUnit.Team.ENEMY)
@@ -1242,7 +1389,7 @@ func _begin_enemy_phase() -> void:
 				VfxMgr.spawn_one_shot(self, "heal", enemy.position + Vector2(0, -14))
 				_spawn_map_popup(enemy.position, "BOSS REPAIR +%d HP" % rep_amt, Color("#F4A261"))
 				add_battle_log("%s used Repair Pack (+%d HP)" % [enemy.callsign, rep_amt])
-				await get_tree().create_timer(0.32).timeout
+				await get_tree().create_timer(0.10 if is_fast_enemy_phase() else 0.32).timeout
 		var hostile_pool: Array[MechUnit] = players
 		if is_three_way:
 			hostile_pool = get_hostile_targets_for(enemy)
@@ -1260,7 +1407,7 @@ func _begin_enemy_phase() -> void:
 			enemy.current_ap = maxi(0, enemy.current_ap - cost)
 			grid.cursor_tile = dest
 			_camera.position = grid.grid_to_world(dest)
-			await get_tree().create_timer(0.14).timeout
+			await get_tree().create_timer(0.04 if is_fast_enemy_phase() else 0.14).timeout
 
 		var tgt: MechUnit = plan["target"]
 		var wpn: WeaponData = plan["weapon"]
@@ -1316,6 +1463,46 @@ func _show_phase_banner(txt: String, col: Color, fsize: int = 16, dur: float = 0
 	_banner_box.visible = false
 
 
+func build_after_action_report(rank: String, earned_credits: int, escort_bonus: int, new_ribbon_names: PackedStringArray) -> String:
+	var s_note := "(S-Rank: <=6 Turns & <140 Dmg)"
+	var lines: PackedStringArray = [
+		"MISSION CLEAR — %s" % String(mission_cfg["title"]),
+		"==============================================",
+		"WAWASAN READINESS RANK: [ %s ]   %s" % [rank, s_note],
+		"TURNS: %d  |  DMG TAKEN: %d  |  SALVAGE: %d" % [turn_number, total_player_dmg_taken, frames_captured],
+		"PAYOUT: +%d BND-C%s   |   TOTAL: %d BND-C" % [
+			earned_credits,
+			(" (Escort +%d!)" % escort_bonus) if escort_bonus > 0 else "",
+			GameState.credits
+		],
+		"----------------------------------------------",
+		"SQUAD AFTER-ACTION LEDGER:",
+	]
+	var mvp_name := "—"
+	var mvp_score := -1
+	for uid in pilot_stats.keys():
+		var st: Dictionary = pilot_stats[uid]
+		var dmg: int = int(st["dmg"])
+		var k: int = int(st["kills"])
+		var lnk: int = int(st["links"])
+		var score := dmg + k * 50 + lnk * 20
+		if score > mvp_score:
+			mvp_score = score
+			mvp_name = String(st["callsign"])
+		lines.append("  %-10s  DMG:%-4d  KO:%d  LINK:%d" % [String(st["callsign"]), dmg, k, lnk])
+	if mvp_score > 0:
+		lines.append("SQUAD MVP: * %s *" % mvp_name)
+	if not prof_rank_ups.is_empty():
+		lines.append("PROFICIENCY UP: " + ", ".join(prof_rank_ups))
+	if not salvaged_weapons.is_empty():
+		lines.append("SALVAGED GEAR: " + ", ".join(salvaged_weapons))
+	if not new_ribbon_names.is_empty():
+		lines.append("NEW SERVICE RIBBONS: " + ", ".join(new_ribbon_names) + "!")
+	lines.append("")
+	lines.append("[A / START] Continue to Mission Debrief")
+	return "\n".join(lines)
+
+
 func _check_battle_end() -> bool:
 	var active_players := 0
 	var active_enemies := 0
@@ -1349,20 +1536,25 @@ func _check_battle_end() -> bool:
 				claim_salvaged_gear(u)
 		frames_captured += unmanned_enemies
 		var rank := "S" if (turn_number <= 6 and total_player_dmg_taken < 140) else ("A" if turn_number <= 9 else "B")
+		var prev_ribbons := GameState.unlocked_ribbons.duplicate()
+		var prev_credits := GameState.credits
 		GameState.complete_mission(String(mission_cfg["id"]), rank, frames_captured)
-		var escort_line := ""
+		var escort_bonus := 0
 		if convoy_unit != null and convoy_unit.is_alive():
 			var c_hp := int(convoy_unit.parts["body"]["hp"])
 			var c_max := int(convoy_unit.parts["body"]["max_hp"])
 			if c_hp * 100 >= c_max * 75:
 				GameState.credits += 400
-				escort_line = "\nESCORT BONUS (>75% HP): +400 BND-C!"
-		var gear_line := ("\nSALVAGED GEAR: " + ", ".join(salvaged_weapons)) if not salvaged_weapons.is_empty() else ""
+				escort_bonus = 400
+		var earned_credits := GameState.credits - prev_credits
+		var new_ribbon_names: PackedStringArray = []
+		for r in GameState.get_ribbon_catalog():
+			var rid := String(r["id"])
+			if (rid in GameState.unlocked_ribbons) and not (rid in prev_ribbons):
+				new_ribbon_names.append(String(r["name"]))
 		_last_victory = true
 		_end_box.visible = true
-		_end_lbl.text = "MISSION CLEAR — %s\n\nWAWASAN READINESS RANK:  [ %s ]\nTURNS: %d  |  DAMAGE TAKEN: %d\nINTACT FRAMES SALVAGED: %d%s%s\nTOTAL CREDITS: %d BND-C\n\n[A / START] Continue to Debrief" % [
-			String(mission_cfg["title"]), rank, turn_number, total_player_dmg_taken, frames_captured, escort_line, gear_line, GameState.credits
-		]
+		_end_lbl.text = build_after_action_report(rank, earned_credits, escort_bonus, new_ribbon_names)
 		state = State.MISSION_END
 		AudioMgr.stop_ambience()
 		AudioMgr.play_bgm("bgm_victory")
@@ -1417,7 +1609,12 @@ func _refresh_hud() -> void:
 		]
 	_paper_doll.queue_redraw()
 
-	if state == State.TARGET_SELECT and not valid_targets.is_empty():
+	if state == State.DEPLOY_PHASE:
+		if _deploy_selected != null:
+			_preview_lbl.text = "RELOCATING: %s\nMove cursor to any BLUE deploy tile & press [A]\nto place or swap squadmates.\n[B] Cancel pick   [Start / Y] Lock Formation" % _deploy_selected.callsign
+		else:
+			_preview_lbl.text = "PRE-BATTLE FORMATION (%s)\nPress [A] on a Squad Mech to reposition/swap\non BLUE tiles. [X] Inspect Enemies/Terrain.\nPress [Start] or [Y] to START TURN 01!" % String(mission_cfg["title"])
+	elif state == State.TARGET_SELECT and not valid_targets.is_empty():
 		var tgt := valid_targets[target_idx]
 		var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
 		var ctr_txt := "YES (%d AP)" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "NO COUNTER!"
@@ -1475,7 +1672,7 @@ func _refresh_hud() -> void:
 			String(mission_cfg["title"]), String(mission_cfg["district"]), obj_txt
 		]
 
-	_prompt_lbl.text = "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
+	_prompt_lbl.text = "[D-Pad] Move  [A] Swap Mech  [X] Inspect  [Start/Y] Begin Battle!" if state == State.DEPLOY_PHASE else "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
 	if _minimap != null:
 		_minimap.queue_redraw()
 
@@ -1592,10 +1789,11 @@ func _animate_unit_walk(unit: MechUnit, path: Array[Vector2i]) -> void:
 		else:
 			AudioMgr.play_sfx("sfx_mech_step_wood", 0.06)
 
+		var step_dur := 0.022 if is_fast_enemy_phase() else 0.055
 		var mid_pos := (unit.position + target_pos) * 0.5 + Vector2(0, 0 if unit.leg_class == "HOVER" else -6)
 		var tw := create_tween()
-		tw.tween_property(unit, "position", mid_pos.round(), 0.055)
-		tw.tween_property(unit, "position", target_pos.round(), 0.055)
+		tw.tween_property(unit, "position", mid_pos.round(), step_dur)
+		tw.tween_property(unit, "position", target_pos.round(), step_dur)
 		await tw.finished
 		unit.grid_pos = step_tile
 	_sync_unit_transforms()

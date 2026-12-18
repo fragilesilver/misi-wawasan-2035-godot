@@ -312,19 +312,21 @@ func _refresh() -> void:
 			var sv := int(round(float(SaveMgr.settings.get("sfx_volume", 1.0)) * 100))
 			var ab := "EAST=OK (NINTENDO)" if bool(SaveMgr.settings.get("swap_ab", false)) else "SOUTH=OK (PORTMASTER)"
 			var df := String(SaveMgr.settings.get("difficulty", "STANDARD"))
+			var es := String(SaveMgr.settings.get("enemy_speed", "NORMAL"))
 			var rows := [
 				"BATTLE CUTAWAYS:  < %s >" % cm,
 				"BGM VOLUME:       < %d%% >" % bv,
 				"SFX VOLUME:       < %d%% >" % sv,
 				"FACE BUTTONS:     < %s >" % ab,
 				"DIFFICULTY:       < %s >" % df,
+				"ENEMY SPEED:      < %s >" % es,
 			]
 			var lines: PackedStringArray = ["SYSTEM OPTIONS (SAVED AUTOMATICALLY):", ""]
 			for i in range(rows.size()):
 				lines.append((">> " if i == sub_idx else "   ") + rows[i])
 			_left_lbl.text = "\n".join(lines)
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• FULL / FAST / SKIP: Combat cutaway pacing.\n• FACE BUTTONS: South=OK (PortMaster) or East=OK (Nintendo/Anbernic printed 'A').\n• DIFFICULTY: STANDARD (1x), ACE (+25% Enemy HP & Credits), VETERAN (+45% HP & +50% Credits).\n\nSaved automatically in user://saves/settings.json."
+			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• CUTAWAYS & ENEMY SPEED: Tune combat pacing (hold [A] in battle to fast-forward anytime!).\n• FACE BUTTONS: South=OK (PortMaster) or East=OK (Nintendo/Anbernic printed 'A').\n• DIFFICULTY: STANDARD (1x), ACE (+25% HP & Credits), VETERAN (+45% HP & +50% Credits).\n\nSaved automatically in user://saves/settings.json."
 			_prompt_lbl.text = "[Up/Down] Setting   [Left/Right/A] Change   [B / X] Save & Back"
 
 		Mode.SAVE_SLOTS:
@@ -485,11 +487,11 @@ func _input(event: InputEvent) -> void:
 
 		Mode.OPTIONS:
 			if event.is_action_pressed("move_up"):
-				sub_idx = (sub_idx - 1 + 5) % 5
+				sub_idx = (sub_idx - 1 + 6) % 6
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_down"):
-				sub_idx = (sub_idx + 1) % 5
+				sub_idx = (sub_idx + 1) % 6
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("btn_a"):
@@ -513,11 +515,16 @@ func _input(event: InputEvent) -> void:
 				elif sub_idx == 3:
 					SaveMgr.settings["swap_ab"] = not bool(SaveMgr.settings.get("swap_ab", false))
 					SaveMgr.apply_input_settings()
-				else:
+				elif sub_idx == 4:
 					var diffs := ["STANDARD", "ACE", "VETERAN"]
 					var di := diffs.find(String(SaveMgr.settings.get("difficulty", "STANDARD")))
 					if di < 0: di = 0
 					SaveMgr.settings["difficulty"] = diffs[(di + step + 3) % 3]
+				else:
+					var spds := ["NORMAL", "FAST"]
+					var ei := spds.find(String(SaveMgr.settings.get("enemy_speed", "NORMAL")))
+					if ei < 0: ei = 0
+					SaveMgr.settings["enemy_speed"] = spds[(ei + step + 2) % 2]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_refresh()
