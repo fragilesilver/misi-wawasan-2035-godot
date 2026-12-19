@@ -466,6 +466,11 @@ func _ready() -> void:
 				missing_v20 += 1
 	_assert(missing_v20 == 0, "All 28 upgraded v2.0.0 modular mech part families exist at 48x48 & 96x96 (56/56 PNGs)")
 
+	# 5m. Verify v2.1.0 Console Button Glyphs (PromptBar) & Tactical Pixel Icons
+	var parsed_g := PromptBar._parse_prompts("[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu")
+	_assert(parsed_g.size() == 7 and b_vet._prompt_lbl is PromptBar and b_vet._top_icons != null and b_vet._action_icons != null,
+		"v2.1.0 PromptBar parses all 7 handheld button glyphs & BattleScene initializes Weather/Action pixel icons")
+
 	b_vet.free()
 	SaveMgr.settings["difficulty"] = "STANDARD"
 	SaveMgr.settings["enemy_speed"] = "NORMAL"

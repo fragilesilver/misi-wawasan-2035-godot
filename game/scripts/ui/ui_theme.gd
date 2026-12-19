@@ -148,3 +148,149 @@ static func draw_meter(canvas: CanvasItem, rect: Rect2, ratio: float, fill_col: 
 		for i in range(1, segments):
 			var sx := rect.position.x + roundf(step * float(i))
 			canvas.draw_line(Vector2(sx, rect.position.y + 1), Vector2(sx, rect.position.y + rect.size.y - 1), Color(0.03, 0.06, 0.11, 0.90), 1.0)
+
+
+static func glyph_width(glyph_id: String) -> float:
+	match glyph_id:
+		"A", "B", "X", "Y": return 14.0
+		"DPAD", "DPAD_LR": return 15.0
+		"L1", "R1": return 19.0
+		"START": return 34.0
+		"SELECT": return 36.0
+		"HOLD": return 28.0
+		_: return maxf(18.0, float(glyph_id.length()) * 6.5 + 6.0)
+
+
+static func draw_button_glyph(canvas: CanvasItem, left_mid: Vector2, glyph_id: String) -> void:
+	var font: Font = ThemeDB.fallback_font
+	match glyph_id:
+		"A", "B", "X", "Y":
+			var fill := Color("#22C55E") if glyph_id == "A" else (Color("#E63946") if glyph_id == "B" else (Color("#3B82F6") if glyph_id == "X" else Color("#E6B84C")))
+			var center := left_mid + Vector2(7.0, 0.0)
+			canvas.draw_circle(center, 6.5, Color("#060B14"))
+			canvas.draw_circle(center, 5.5, fill)
+			canvas.draw_arc(center, 5.5, -PI * 0.85, -PI * 0.15, 8, fill.lightened(0.45), 1.2)
+			var tc := Color("#080E1A") if glyph_id == "Y" else Color("#FFFFFF")
+			canvas.draw_string(font, center + Vector2(-3.2, 3.5), glyph_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, tc)
+		"DPAD", "DPAD_LR":
+			var c := left_mid + Vector2(7.5, 0.0)
+			# Crisp handheld D-Pad cross silhouette
+			canvas.draw_rect(Rect2(c + Vector2(-6.5, -2.5), Vector2(13, 5)), Color("#060B14"))
+			canvas.draw_rect(Rect2(c + Vector2(-2.5, -6.5), Vector2(5, 13)), Color("#060B14"))
+			var arm_col := Color("#CBD5E1")
+			var dim_col := Color("#475569")
+			canvas.draw_rect(Rect2(c + Vector2(-5.5, -1.5), Vector2(11, 3)), arm_col)
+			canvas.draw_rect(Rect2(c + Vector2(-1.5, -5.5), Vector2(3, 11)), dim_col if glyph_id == "DPAD_LR" else arm_col)
+			canvas.draw_rect(Rect2(c + Vector2(-1, -1), Vector2(2, 2)), Color("#1E293B"))
+		"L1", "R1":
+			var r := Rect2(left_mid + Vector2(0, -5.5), Vector2(19, 11))
+			canvas.draw_rect(r, Color("#1E293B"))
+			canvas.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color("#64748B"))
+			canvas.draw_rect(r, Color("#94A3B8"), false, 1.0)
+			canvas.draw_string(font, r.position + Vector2(3.5, 8.5), glyph_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#F8FAFC"))
+		"START", "SELECT", "HOLD":
+			var w := glyph_width(glyph_id)
+			var r := Rect2(left_mid + Vector2(0, -5.5), Vector2(w, 11))
+			var edge := GOLD if glyph_id == "START" else (CYAN if glyph_id == "SELECT" else AMBER)
+			canvas.draw_rect(r, Color("#122036"))
+			canvas.draw_rect(r, edge, false, 1.0)
+			var txt := "SEL" if glyph_id == "SELECT" else glyph_id
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			canvas.draw_string(font, r.position + Vector2((w - tw) * 0.5, 8.2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, edge.lightened(0.25))
+		_:
+			var w := glyph_width(glyph_id)
+			var r := Rect2(left_mid + Vector2(0, -5.5), Vector2(w, 11))
+			canvas.draw_rect(r, Color("#1E293B"))
+			canvas.draw_rect(r, Color("#64748B"), false, 1.0)
+			canvas.draw_string(font, r.position + Vector2(3, 8.2), glyph_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, TEXT_MAIN)
+
+
+static func draw_icon(canvas: CanvasItem, pos: Vector2, icon_id: String, col: Color = TEXT_MAIN) -> void:
+	# Crisp 10x10 pixel-art tactical icons (Weapons, Actions, Weather, Telemetry)
+	var x := pos.x
+	var y := pos.y
+	match icon_id:
+		"MELEE": # Wavy Malay Vibro-Keris diagonal blade
+			canvas.draw_line(Vector2(x + 1, y + 8), Vector2(x + 3, y + 6), GOLD, 2.0)
+			canvas.draw_polyline(PackedVector2Array([
+				Vector2(x + 3, y + 6), Vector2(x + 5, y + 5), Vector2(x + 6, y + 3), Vector2(x + 9, y + 1)
+			]), col, 2.0)
+			canvas.draw_rect(Rect2(x + 2, y + 5, 2, 2), GOLD_HI)
+		"ASSAULT": # Tactical rifle silhouette
+			canvas.draw_rect(Rect2(x + 1, y + 4, 7, 2.5), col)
+			canvas.draw_rect(Rect2(x + 7, y + 4.5, 2.5, 1.5), GOLD)
+			canvas.draw_rect(Rect2(x + 3, y + 6.5, 1.8, 2.5), col.darkened(0.25))
+			canvas.draw_rect(Rect2(x + 3, y + 2.5, 3, 1.2), CYAN)
+		"RAIL": # Long twin-rail accelerator + cyan bolt
+			canvas.draw_line(Vector2(x + 1, y + 3), Vector2(x + 9, y + 3), col, 1.5)
+			canvas.draw_line(Vector2(x + 1, y + 7), Vector2(x + 9, y + 7), col, 1.5)
+			canvas.draw_line(Vector2(x + 1, y + 5), Vector2(x + 9, y + 5), CYAN_HI, 1.5)
+		"MISSILE": # Twin angled warhead pod
+			canvas.draw_rect(Rect2(x + 1, y + 2, 3, 6), col)
+			canvas.draw_rect(Rect2(x + 5, y + 2, 3, 6), col)
+			canvas.draw_rect(Rect2(x + 1.5, y + 1, 2, 2), CRIMSON)
+			canvas.draw_rect(Rect2(x + 5.5, y + 1, 2, 2), CRIMSON)
+		"EMP": # Electric lightning bolt
+			canvas.draw_polyline(PackedVector2Array([
+				Vector2(x + 6, y + 1), Vector2(x + 3, y + 5), Vector2(x + 6, y + 5), Vector2(x + 4, y + 9)
+			]), CYAN_HI, 1.8)
+		"PIPELINE": # Explosive flame burst
+			canvas.draw_colored_polygon(PackedVector2Array([
+				Vector2(x + 5, y + 1), Vector2(x + 8, y + 5), Vector2(x + 7, y + 9),
+				Vector2(x + 3, y + 9), Vector2(x + 2, y + 5)
+			]), Color("#FF6B35"))
+			canvas.draw_rect(Rect2(x + 4, y + 5, 2, 3), GOLD_HI)
+		"CAPTURE": # Salvage claw hook
+			canvas.draw_polyline(PackedVector2Array([
+				Vector2(x + 5, y + 1), Vector2(x + 5, y + 4), Vector2(x + 2, y + 6), Vector2(x + 3, y + 9)
+			]), GOLD, 1.6)
+			canvas.draw_polyline(PackedVector2Array([
+				Vector2(x + 5, y + 4), Vector2(x + 8, y + 6), Vector2(x + 7, y + 9)
+			]), GOLD, 1.6)
+		"HIJACK": # Remote override key / link pulse
+			canvas.draw_circle(Vector2(x + 3.5, y + 5), 2.5, CYAN)
+			canvas.draw_line(Vector2(x + 5.5, y + 5), Vector2(x + 9.5, y + 5), CYAN_HI, 1.8)
+			canvas.draw_line(Vector2(x + 8, y + 5), Vector2(x + 8, y + 7.5), CYAN_HI, 1.5)
+		"SCAVENGE": # Battery energy cell
+			canvas.draw_rect(Rect2(x + 2, y + 2, 6, 7), Color("#1E293B"))
+			canvas.draw_rect(Rect2(x + 2, y + 2, 6, 7), GOLD, false, 1.0)
+			canvas.draw_rect(Rect2(x + 3.5, y + 1, 3, 1.2), GOLD)
+			canvas.draw_rect(Rect2(x + 3, y + 4, 4, 4), CYAN_HI)
+		"REPAIR": # Nanite medical cross
+			canvas.draw_rect(Rect2(x + 4, y + 1.5, 2.2, 7), CYAN_HI)
+			canvas.draw_rect(Rect2(x + 1.5, y + 4, 7, 2.2), CYAN_HI)
+		"ROTATE": # Compass facing arrow
+			canvas.draw_arc(Vector2(x + 5, y + 5), 3.5, 0.3, TAU - 0.5, 10, GOLD, 1.5)
+			canvas.draw_rect(Rect2(x + 6.5, y + 2, 2.5, 2.5), GOLD_HI)
+		"WAIT", "SHIELD": # Guard shield
+			canvas.draw_colored_polygon(PackedVector2Array([
+				Vector2(x + 2, y + 2), Vector2(x + 8, y + 2), Vector2(x + 8, y + 6),
+				Vector2(x + 5, y + 9), Vector2(x + 2, y + 6)
+			]), col)
+			canvas.draw_rect(Rect2(x + 4, y + 3.5, 2, 3), GOLD_HI)
+		"RAIN": # Cyan raindrops
+			canvas.draw_line(Vector2(x + 3, y + 2), Vector2(x + 1.5, y + 6), CYAN, 1.5)
+			canvas.draw_line(Vector2(x + 6.5, y + 1.5), Vector2(x + 5, y + 5.5), CYAN_HI, 1.5)
+			canvas.draw_line(Vector2(x + 9, y + 4), Vector2(x + 7.5, y + 8.5), CYAN, 1.5)
+		"MIST": # Drifting mist bands
+			canvas.draw_line(Vector2(x + 1, y + 3), Vector2(x + 8, y + 3), Color("#94A3B8"), 1.5)
+			canvas.draw_line(Vector2(x + 2.5, y + 5.5), Vector2(x + 9.5, y + 5.5), Color("#CBD5E1"), 1.5)
+			canvas.draw_line(Vector2(x + 1, y + 8), Vector2(x + 7, y + 8), Color("#94A3B8"), 1.5)
+		"GALE": # High-speed coastal wind streaks
+			canvas.draw_polyline(PackedVector2Array([Vector2(x + 1, y + 3.5), Vector2(x + 7, y + 3.5), Vector2(x + 8.5, y + 2)]), CYAN_HI, 1.5)
+			canvas.draw_polyline(PackedVector2Array([Vector2(x + 1, y + 6.5), Vector2(x + 8.5, y + 6.5), Vector2(x + 7, y + 8)]), Color("#94A3B8"), 1.5)
+		"CLEAR": # Golden sun crest
+			canvas.draw_circle(Vector2(x + 5, y + 5), 2.8, GOLD)
+			for ang in [0.0, PI * 0.25, PI * 0.5, PI * 0.75]:
+				var d := Vector2(cos(ang), sin(ang))
+				canvas.draw_line(Vector2(x + 5, y + 5) + d * 3.8, Vector2(x + 5, y + 5) + d * 4.8, GOLD_HI, 1.2)
+				canvas.draw_line(Vector2(x + 5, y + 5) - d * 3.8, Vector2(x + 5, y + 5) - d * 4.8, GOLD_HI, 1.2)
+		"FOE": # Red target crosshair
+			canvas.draw_arc(Vector2(x + 5, y + 5), 3.5, 0.0, TAU, 10, CRIMSON, 1.3)
+			canvas.draw_rect(Rect2(x + 4, y + 4, 2, 2), CRIMSON)
+		"MEDAL": # Golden star ribbon
+			canvas.draw_colored_polygon(PackedVector2Array([
+				Vector2(x + 5, y + 1), Vector2(x + 6.5, y + 4), Vector2(x + 9, y + 4.5),
+				Vector2(x + 7, y + 6.5), Vector2(x + 7.5, y + 9), Vector2(x + 5, y + 7.5),
+				Vector2(x + 2.5, y + 9), Vector2(x + 3, y + 6.5), Vector2(x + 1, y + 4.5), Vector2(x + 3.5, y + 4)
+			]), GOLD)

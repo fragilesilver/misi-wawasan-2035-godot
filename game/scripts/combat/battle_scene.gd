@@ -55,6 +55,7 @@ var _dialogue_idx: int = 0
 
 var _hud: CanvasLayer
 var _top_lbl: Label
+var _top_icons: Control
 var _unit_card: ColorRect
 var _unit_card_lbl: Label
 var _paper_doll: Control
@@ -65,7 +66,8 @@ var _preview_bars: Control
 var _action_box: ColorRect
 var _action_lbl: Label
 var _action_hl: ColorRect
-var _prompt_lbl: Label
+var _action_icons: Control
+var _prompt_lbl: PromptBar
 var _banner_box: ColorRect
 var _banner_lbl: Label
 var _dlg_box: ColorRect
@@ -431,7 +433,11 @@ func _build_hud() -> void:
 	add_child(_hud)
 
 	UiTheme.make_top_bar(_hud, 26.0, UiTheme.GOLD)
-	_top_lbl = _lbl(Vector2(12, 5), Vector2(616, 18), Color("#F1F5F9"), 10)
+	_top_icons = Control.new()
+	_top_icons.size = Vector2(640, 26)
+	_top_icons.draw.connect(_draw_top_icons)
+	_hud.add_child(_top_icons)
+	_top_lbl = _lbl(Vector2(26, 5), Vector2(602, 18), Color("#F1F5F9"), 10)
 	_hud.add_child(_top_lbl)
 
 	_unit_card = _panel(Vector2(8, 354), Vector2(292, 98), UiTheme.GOLD, "// UNIT TELEMETRY")
@@ -462,15 +468,20 @@ func _build_hud() -> void:
 	_preview_lbl = _lbl(Vector2(10, 20), Vector2(304, 74), Color("#F1F5F9"), 10)
 	_preview_card.add_child(_preview_lbl)
 
-	_action_box = _panel(Vector2(414, 152), Vector2(218, 194), UiTheme.GOLD, "// ACTION COMMAND")
+	_action_box = _panel(Vector2(406, 152), Vector2(226, 194), UiTheme.GOLD, "// ACTION COMMAND")
 	_action_box.visible = false
 	_hud.add_child(_action_box)
-	_action_hl = UiTheme.make_highlight_bar(_action_box, Vector2(6, 54), Vector2(206, 15), UiTheme.CYAN)
-	_action_lbl = _lbl(Vector2(10, 22), Vector2(198, 166), Color("#F1F5F9"), 11)
+	_action_hl = UiTheme.make_highlight_bar(_action_box, Vector2(6, 54), Vector2(214, 15), UiTheme.CYAN)
+	_action_icons = Control.new()
+	_action_icons.size = Vector2(226, 194)
+	_action_icons.draw.connect(_draw_action_icons)
+	_action_box.add_child(_action_icons)
+	_action_lbl = _lbl(Vector2(24, 22), Vector2(194, 166), Color("#F1F5F9"), 11)
 	_action_box.add_child(_action_lbl)
 
-	UiTheme.make_footer_bar(_hud, 458.0, 22.0)
-	_prompt_lbl = _lbl(Vector2(10, 461), Vector2(620, 16), Color("#94A3B8"), 10)
+	_prompt_lbl = PromptBar.new()
+	_prompt_lbl.position = Vector2(0, 456)
+	_prompt_lbl.size = Vector2(640, 24)
 	_hud.add_child(_prompt_lbl)
 
 	_banner_box = ColorRect.new()
@@ -504,9 +515,20 @@ func _build_hud() -> void:
 	_dlg_box.add_child(_dlg_portrait)
 	_dlg_speaker = _lbl(Vector2(98, 20), Vector2(514, 18), Color("#E6B84C"), 12)
 	_dlg_box.add_child(_dlg_speaker)
-	_dlg_text = _lbl(Vector2(98, 40), Vector2(514, 66), Color("#F1F5F9"), 11)
+	_dlg_text = _lbl(Vector2(98, 40), Vector2(514, 62), Color("#F1F5F9"), 11)
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_dlg_box.add_child(_dlg_text)
+	var dlg_hint := Control.new()
+	dlg_hint.position = Vector2(452, 92)
+	dlg_hint.size = Vector2(162, 18)
+	dlg_hint.draw.connect(func() -> void:
+		var f: Font = ThemeDB.fallback_font
+		UiTheme.draw_button_glyph(dlg_hint, Vector2(0, 9), "A")
+		dlg_hint.draw_string(f, Vector2(17, 12.5), "Next", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UiTheme.TEXT_MAIN)
+		UiTheme.draw_button_glyph(dlg_hint, Vector2(56, 9), "START")
+		dlg_hint.draw_string(f, Vector2(93, 12.5), "Skip", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UiTheme.TEXT_DIM)
+	)
+	_dlg_box.add_child(dlg_hint)
 
 	_perf_lbl = _lbl(Vector2(452, 30), Vector2(180, 48), Color("#6FFFE9"), 10)
 	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -882,10 +904,13 @@ func _render_pause_menu(opts: Array) -> void:
 	var lines: PackedStringArray = ["TACTICAL COMMAND", ""]
 	for i in range(opts.size()):
 		lines.append(("> " if i == pause_idx else "  ") + String(opts[i]))
+	_action_lbl.position.x = 10
 	_action_lbl.text = "\n".join(lines)
 	if _action_hl != null:
 		_action_hl.visible = true
 		_action_hl.position.y = 54.0 + float(pause_idx) * 16.0
+	if _action_icons != null:
+		_action_icons.queue_redraw()
 
 
 func _handle_cursor_free(event: InputEvent) -> void:
@@ -1612,10 +1637,14 @@ func _refresh_hud() -> void:
 			grid.get_terrain_name(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"])
 		]
 	_paper_doll.queue_redraw()
+	if _top_icons != null:
+		_top_icons.queue_redraw()
 	if _unit_bars != null:
 		_unit_bars.queue_redraw()
 	if _preview_bars != null:
 		_preview_bars.queue_redraw()
+	if _action_icons != null:
+		_action_icons.queue_redraw()
 
 	if state == State.DEPLOY_PHASE:
 		if _deploy_selected != null:
@@ -1639,6 +1668,7 @@ func _refresh_hud() -> void:
 			var prefix := "> " if i == action_idx else "  "
 			var dis := "" if bool(action_items[i]["enabled"]) else " [X]"
 			lines.append(prefix + String(action_items[i]["label"]) + dis)
+		_action_lbl.position.x = 24
 		_action_lbl.text = "\n".join(lines)
 		if _action_hl != null:
 			_action_hl.visible = true
@@ -1797,6 +1827,31 @@ func _draw_preview_bars() -> void:
 	var ctr_col := UiTheme.CRIMSON if bool(prev["can_counter"]) else UiTheme.CYAN
 	_preview_bars.draw_rect(Rect2(190, 2, 110, 9), Color(ctr_col.r, ctr_col.g, ctr_col.b, 0.24))
 	_preview_bars.draw_rect(Rect2(190, 2, 110, 9), ctr_col, false, 1.0)
+
+
+func _draw_top_icons() -> void:
+	var w_id := String(mission_cfg.get("weather", "CLEAR"))
+	UiTheme.draw_icon(_top_icons, Vector2(10, 7), w_id, UiTheme.CYAN)
+	UiTheme.draw_icon(_top_icons, Vector2(616, 7), "FOE", UiTheme.CRIMSON)
+
+
+func _draw_action_icons() -> void:
+	if state != State.ACTION_MENU:
+		return
+	for i in range(action_items.size()):
+		var item: Dictionary = action_items[i]
+		var kind := String(item["kind"])
+		var icon_id := kind
+		var col := UiTheme.TEXT_MAIN if bool(item["enabled"]) else Color("#475569")
+		if kind == "ATTACK":
+			var w: WeaponData = item["weapon"]
+			match w.family:
+				WeaponData.Family.MELEE: icon_id = "MELEE"
+				WeaponData.Family.ASSAULT: icon_id = "ASSAULT"
+				WeaponData.Family.RAIL: icon_id = "RAIL"
+				WeaponData.Family.MISSILE: icon_id = "MISSILE"
+				WeaponData.Family.EMP: icon_id = "EMP"
+		UiTheme.draw_icon(_action_icons, Vector2(10, 56.0 + float(i) * 16.0), icon_id, col)
 
 
 func _move_cursor(dir: Vector2i) -> void:

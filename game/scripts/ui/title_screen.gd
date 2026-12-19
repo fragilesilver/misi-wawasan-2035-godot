@@ -8,7 +8,7 @@ var _menu_lbl: Label
 var _menu_hl: ColorRect
 var _hero_mech: Node2D
 var _hero_t: float = 0.0
-var _status_lbl: Label
+var _status_lbl: PromptBar
 var _load_mode: bool = false
 var _slot_idx: int = 1
 var _manual_mode: bool = false
@@ -109,14 +109,10 @@ func _build_ui() -> void:
 	_menu_lbl.add_theme_font_size_override("font_size", 12)
 	card.add_child(_menu_lbl)
 
-	# Footer bar
-	UiTheme.make_footer_bar(self, 456.0, 24.0)
-	_status_lbl = Label.new()
-	_status_lbl.position = Vector2(12, 460)
-	_status_lbl.size = Vector2(616, 18)
-	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.add_theme_color_override("font_color", Color("#94A3B8"))
-	_status_lbl.add_theme_font_size_override("font_size", 10)
+	# Footer bar with real console button glyphs
+	_status_lbl = PromptBar.new()
+	_status_lbl.position = Vector2(0, 456)
+	_status_lbl.size = Vector2(640, 24)
 	add_child(_status_lbl)
 
 	# 5-Page D-Pad Tactical Field Manual Overlay

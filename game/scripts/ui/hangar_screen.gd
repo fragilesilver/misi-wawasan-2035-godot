@@ -23,7 +23,7 @@ var _top_lbl: Label
 var _list_lbl: Label
 var _stats_lbl: Label
 var _weight_bar: Control
-var _prompt_lbl: Label
+var _prompt_lbl: PromptBar
 var _preview_root: Node2D
 var _shader_mat: ShaderMaterial
 var _hover_t: float = 0.0
@@ -91,8 +91,9 @@ func _build_ui() -> void:
 	_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_stats_lbl)
 
-	UiTheme.make_footer_bar(self, 456.0, 24.0)
-	_prompt_lbl = _lbl(Vector2(12, 460), Vector2(616, 18), Color("#94A3B8"), 10)
+	_prompt_lbl = PromptBar.new()
+	_prompt_lbl.position = Vector2(0, 456)
+	_prompt_lbl.size = Vector2(640, 24)
 	add_child(_prompt_lbl)
 
 

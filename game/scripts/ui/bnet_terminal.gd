@@ -18,7 +18,7 @@ var vault_msg: String = "Enter 6-char passcode from SURAT-E mail clues using D-P
 var _tab_lbl: Label
 var _left_lbl: Label
 var _right_lbl: Label
-var _prompt_lbl: Label
+var _prompt_lbl: PromptBar
 
 
 func _ready() -> void:
@@ -53,8 +53,9 @@ func _build_ui() -> void:
 	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_right_lbl)
 
-	UiTheme.make_footer_bar(self, 456.0, 24.0)
-	_prompt_lbl = _lbl(Vector2(10, 460), Vector2(620, 18), Color("#94A3B8"), 10)
+	_prompt_lbl = PromptBar.new()
+	_prompt_lbl.position = Vector2(0, 456)
+	_prompt_lbl.size = Vector2(640, 24)
 	add_child(_prompt_lbl)
 
 

@@ -29,7 +29,7 @@ var _right_hex_r: float = 0.0
 var _banner_bg: ColorRect
 var _banner_lbl: Label
 var _banner_portrait: TextureRect
-var _prompt_lbl: Label
+var _prompt_lbl: PromptBar
 
 var _skip_requested: bool = false
 var _is_playing: bool = false
@@ -130,12 +130,11 @@ func _build_stage() -> void:
 	_banner_lbl = _make_label(Vector2(50, 7), Vector2(578, 22), Color("#FFF0B3"), 13)
 	_banner_bg.add_child(_banner_lbl)
 
-	# Bottom control hint bar (v2.0 Mecha Chrome)
-	UiTheme.make_footer_bar(_ui_panel, 440.0, 40.0)
-
-	_prompt_lbl = _make_label(Vector2(12, 450), Vector2(616, 20), Color("#94A3B8"), 11)
-	_prompt_lbl.text = "[HOLD A / Z] 2x Fast-Forward    [Y / V] Skip Cutaway"
-	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Bottom console button glyph hint bar (v2.1)
+	_prompt_lbl = PromptBar.new()
+	_prompt_lbl.position = Vector2(0, 444)
+	_prompt_lbl.size = Vector2(640, 36)
+	_prompt_lbl.text = "[HOLD A] 2x Fast-Forward    [Y] Skip Cutaway"
 	_ui_panel.add_child(_prompt_lbl)
 
 

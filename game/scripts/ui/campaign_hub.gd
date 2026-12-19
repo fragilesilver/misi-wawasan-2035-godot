@@ -22,7 +22,7 @@ var _mech_layers: Dictionary = {}
 var _brunei_map: Control
 var _map_district: String = "BRUNEI_MUARA"
 var _map_pulse: float = 0.0
-var _prompt_lbl: Label
+var _prompt_lbl: PromptBar
 var _flash_msg: String = ""
 
 const MAIN_ITEMS: Array[Dictionary] = [
@@ -125,9 +125,10 @@ func _build_ui() -> void:
 	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_right_lbl)
 
-	# Bottom prompt strip
-	UiTheme.make_footer_bar(self, 456.0, 24.0)
-	_prompt_lbl = _lbl(Vector2(12, 460), Vector2(616, 18), Color("#94A3B8"), 10)
+	# Bottom console button glyph strip
+	_prompt_lbl = PromptBar.new()
+	_prompt_lbl.position = Vector2(0, 456)
+	_prompt_lbl.size = Vector2(640, 24)
 	add_child(_prompt_lbl)
 
 
