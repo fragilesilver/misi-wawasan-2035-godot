@@ -22,9 +22,11 @@ const PAINT_PALETTES: Array[String] = [
 var _top_lbl: Label
 var _list_lbl: Label
 var _stats_lbl: Label
+var _weight_bar: Control
 var _prompt_lbl: Label
 var _preview_root: Node2D
 var _shader_mat: ShaderMaterial
+var _hover_t: float = 0.0
 
 
 func _ready() -> void:
@@ -42,61 +44,75 @@ func _build_ui() -> void:
 	bg.size = Vector2(640, 480)
 	add_child(bg)
 
-	var top := ColorRect.new()
-	top.color = Color("#162238")
-	top.size = Vector2(640, 32)
-	add_child(top)
+	UiTheme.make_top_bar(self, 32.0, UiTheme.GOLD)
 	_top_lbl = _lbl(Vector2(12, 7), Vector2(616, 20), Color("#E6B84C"), 12)
 	add_child(_top_lbl)
 
-	# Left Panel: Equip / Shop List
-	var lp := _panel(Vector2(10, 42), Vector2(334, 404), Color("#4CE0D2"))
+	# Left Panel: Equip / Shop / Core Skills (v2.0 Mecha Chrome)
+	var lp := _panel(Vector2(10, 40), Vector2(334, 408), UiTheme.CYAN, "// GARAGE LOADOUT & SHOP")
 	add_child(lp)
-	_list_lbl = _lbl(Vector2(10, 10), Vector2(314, 384), Color("#F1F5F9"), 10)
+	_list_lbl = _lbl(Vector2(10, 22), Vector2(314, 378), Color("#F1F5F9"), 10)
 	_list_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lp.add_child(_list_lbl)
 
-	# Right Panel: Live 96x96 Modular Mech Preview + Weight/Output Telemetry
-	var rp := _panel(Vector2(354, 42), Vector2(276, 404), Color("#E6B84C"))
+	# Right Panel: Live 96x96 Blueprint Bay + Weight/Output Gauge + Telemetry
+	var rp := _panel(Vector2(354, 40), Vector2(276, 408), UiTheme.GOLD, "// KERIS FRAME BAY")
 	add_child(rp)
 
-	var stage_bg := ColorRect.new()
-	stage_bg.color = Color("#09111D")
-	stage_bg.position = Vector2(12, 12)
-	stage_bg.size = Vector2(252, 152)
+	var stage_bg := Control.new()
+	stage_bg.position = Vector2(12, 22)
+	stage_bg.size = Vector2(252, 146)
+	stage_bg.draw.connect(func() -> void:
+		stage_bg.draw_rect(Rect2(0, 0, 252, 146), Color("#07101E"))
+		for gx in range(18, 252, 18):
+			stage_bg.draw_line(Vector2(gx, 0), Vector2(gx, 146), Color(0.18, 0.55, 0.62, 0.16), 1.0)
+		for gy in range(18, 146, 18):
+			stage_bg.draw_line(Vector2(0, gy), Vector2(252, gy), Color(0.18, 0.55, 0.62, 0.16), 1.0)
+		# Holographic pedestal pad beneath mech feet
+		stage_bg.draw_rect(Rect2(56, 124, 140, 8), Color(0.30, 0.88, 0.82, 0.22))
+		stage_bg.draw_rect(Rect2(56, 124, 140, 8), Color(0.30, 0.88, 0.82, 0.65), false, 1.0)
+		stage_bg.draw_rect(Rect2(0.5, 0.5, 251, 145), Color(0.30, 0.88, 0.82, 0.55), false, 1.0)
+	)
 	rp.add_child(stage_bg)
 
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = PALETTE_SHADER
 	_preview_root = Node2D.new()
-	_preview_root.position = Vector2(138, 92)
+	_preview_root.position = Vector2(138, 96)
 	rp.add_child(_preview_root)
 
-	_stats_lbl = _lbl(Vector2(12, 174), Vector2(252, 222), Color("#F1F5F9"), 10)
+	_weight_bar = Control.new()
+	_weight_bar.position = Vector2(12, 174)
+	_weight_bar.size = Vector2(252, 12)
+	_weight_bar.draw.connect(_draw_weight_bar)
+	rp.add_child(_weight_bar)
+
+	_stats_lbl = _lbl(Vector2(12, 190), Vector2(252, 210), Color("#F1F5F9"), 10)
 	_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_stats_lbl)
 
-	var bot := ColorRect.new()
-	bot.color = Color("#080D17")
-	bot.position = Vector2(0, 456)
-	bot.size = Vector2(640, 24)
-	add_child(bot)
+	UiTheme.make_footer_bar(self, 456.0, 24.0)
 	_prompt_lbl = _lbl(Vector2(12, 460), Vector2(616, 18), Color("#94A3B8"), 10)
 	add_child(_prompt_lbl)
 
 
-func _panel(pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = Color(0.06, 0.10, 0.17, 0.96)
-	r.position = pos
-	r.size = sz
-	for rect in [Rect2(0, 0, sz.x, 1), Rect2(0, sz.y - 1, sz.x, 1), Rect2(0, 0, 1, sz.y), Rect2(sz.x - 1, 0, 1, sz.y)]:
-		var l := ColorRect.new()
-		l.color = col
-		l.position = rect.position
-		l.size = rect.size
-		r.add_child(l)
-	return r
+func _process(delta: float) -> void:
+	_hover_t += delta
+	if _preview_root != null:
+		_preview_root.position.y = 96.0 + roundf(sin(_hover_t * 2.6) * 2.0)
+
+
+func _draw_weight_bar() -> void:
+	var p := _current_pilot()
+	var w := float(GameState.calc_loadout_weight(p))
+	var out := maxf(1.0, float(GameState.calc_effective_output(p)))
+	var r := w / out
+	var col := UiTheme.CYAN if r <= 0.85 else (UiTheme.GOLD if r <= 1.0 else UiTheme.CRIMSON)
+	UiTheme.draw_meter(_weight_bar, Rect2(0, 1, 252, 10), minf(1.0, r), col, 12)
+
+
+func _panel(pos: Vector2, sz: Vector2, col: Color, header_tag: String = "") -> ColorRect:
+	return UiTheme.make_panel(pos, sz, col, header_tag)
 
 
 func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
@@ -158,6 +174,8 @@ func _refresh() -> void:
 	]
 
 	_rebuild_preview(p)
+	if _weight_bar != null:
+		_weight_bar.queue_redraw()
 
 	var rw_name := (wpns[String(p["r_wpn"])] as WeaponData).display_name if wpns.has(String(p["r_wpn"])) else "NONE"
 	var lw_name := (wpns[String(p["l_wpn"])] as WeaponData).display_name if wpns.has(String(p["l_wpn"])) else "NONE"

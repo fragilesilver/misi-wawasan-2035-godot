@@ -78,27 +78,23 @@ func _build_ui() -> void:
 	bg.size = Vector2(640, 480)
 	add_child(bg)
 
-	var top := ColorRect.new()
-	top.color = Color("#162238")
-	top.size = Vector2(640, 32)
-	add_child(top)
-	_line(top, Vector2(0, 31), Vector2(640, 1), Color("#E6B84C"))
+	UiTheme.make_top_bar(self, 32.0, UiTheme.GOLD)
 	_top_lbl = _lbl(Vector2(12, 7), Vector2(616, 20), Color("#E6B84C"), 12)
 	add_child(_top_lbl)
 
-	# Left Menu Panel
-	var lp := _panel(Vector2(10, 42), Vector2(286, 404), Color("#4CE0D2"))
+	# Left Menu Panel (v2.0 Mecha Chrome)
+	var lp := _panel(Vector2(10, 40), Vector2(286, 408), UiTheme.CYAN, "// COMMAND DECK")
 	add_child(lp)
-	_left_lbl = _lbl(Vector2(12, 12), Vector2(262, 380), Color("#F1F5F9"), 11)
+	_left_lbl = _lbl(Vector2(12, 22), Vector2(262, 378), Color("#F1F5F9"), 11)
 	_left_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lp.add_child(_left_lbl)
 
-	# Right Intel / Briefing Panel
-	var rp := _panel(Vector2(306, 42), Vector2(324, 404), Color("#E6B84C"))
+	# Right Intel / Briefing Panel (v2.0 Mecha Chrome)
+	var rp := _panel(Vector2(306, 40), Vector2(324, 408), UiTheme.GOLD, "// TACTICAL BRIEFING")
 	add_child(rp)
 
 	_portrait = TextureRect.new()
-	_portrait.position = Vector2(12, 12)
+	_portrait.position = Vector2(12, 22)
 	_portrait.size = Vector2(84, 98)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
@@ -106,7 +102,7 @@ func _build_ui() -> void:
 
 	# Live 96x96 Palette-Swapped Mech Silhouette Preview (shown in Mech Encyclopedia!)
 	_mech_preview = Node2D.new()
-	_mech_preview.position = Vector2(54, 62)
+	_mech_preview.position = Vector2(54, 72)
 	_mech_preview.visible = false
 	rp.add_child(_mech_preview)
 	_mech_mat = ShaderMaterial.new()
@@ -120,35 +116,23 @@ func _build_ui() -> void:
 
 	# Crisp procedural 4-District Brunei Darussalam Tactical Map widget (208x98)
 	_brunei_map = Control.new()
-	_brunei_map.position = Vector2(104, 12)
+	_brunei_map.position = Vector2(104, 22)
 	_brunei_map.size = Vector2(208, 98)
 	_brunei_map.draw.connect(_draw_brunei_map)
 	rp.add_child(_brunei_map)
 
-	_right_lbl = _lbl(Vector2(12, 118), Vector2(300, 276), Color("#F1F5F9"), 11)
+	_right_lbl = _lbl(Vector2(12, 128), Vector2(300, 272), Color("#F1F5F9"), 11)
 	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_right_lbl)
 
 	# Bottom prompt strip
-	var bot := ColorRect.new()
-	bot.color = Color("#080D17")
-	bot.position = Vector2(0, 456)
-	bot.size = Vector2(640, 24)
-	add_child(bot)
+	UiTheme.make_footer_bar(self, 456.0, 24.0)
 	_prompt_lbl = _lbl(Vector2(12, 460), Vector2(616, 18), Color("#94A3B8"), 10)
 	add_child(_prompt_lbl)
 
 
-func _panel(pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = Color(0.06, 0.10, 0.17, 0.96)
-	r.position = pos
-	r.size = sz
-	_line(r, Vector2(0, 0), Vector2(sz.x, 1), col)
-	_line(r, Vector2(0, sz.y - 1), Vector2(sz.x, 1), col)
-	_line(r, Vector2(0, 0), Vector2(1, sz.y), col)
-	_line(r, Vector2(sz.x - 1, 0), Vector2(1, sz.y), col)
-	return r
+func _panel(pos: Vector2, sz: Vector2, col: Color, header_tag: String = "") -> ColorRect:
+	return UiTheme.make_panel(pos, sz, col, header_tag)
 
 
 func _line(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> void:

@@ -58,10 +58,13 @@ var _top_lbl: Label
 var _unit_card: ColorRect
 var _unit_card_lbl: Label
 var _paper_doll: Control
+var _unit_bars: Control
 var _preview_card: ColorRect
 var _preview_lbl: Label
+var _preview_bars: Control
 var _action_box: ColorRect
 var _action_lbl: Label
+var _action_hl: ColorRect
 var _prompt_lbl: Label
 var _banner_box: ColorRect
 var _banner_lbl: Label
@@ -427,122 +430,120 @@ func _build_hud() -> void:
 	_hud.layer = 10
 	add_child(_hud)
 
-	var top_bg := ColorRect.new()
-	top_bg.color = Color(0.043, 0.071, 0.125, 0.92)
-	top_bg.size = Vector2(640, 24)
-	_hud.add_child(top_bg)
-	var top_line := ColorRect.new()
-	top_line.color = Color("#E6B84C")
-	top_line.position = Vector2(0, 23)
-	top_line.size = Vector2(640, 1)
-	_hud.add_child(top_line)
-
-	_top_lbl = _lbl(Vector2(10, 4), Vector2(620, 18), Color("#F1F5F9"), 10)
+	UiTheme.make_top_bar(_hud, 26.0, UiTheme.GOLD)
+	_top_lbl = _lbl(Vector2(12, 5), Vector2(616, 18), Color("#F1F5F9"), 10)
 	_hud.add_child(_top_lbl)
 
-	_unit_card = _panel(Vector2(8, 356), Vector2(288, 96), Color("#E6B84C"))
+	_unit_card = _panel(Vector2(8, 354), Vector2(292, 98), UiTheme.GOLD, "// UNIT TELEMETRY")
 	_hud.add_child(_unit_card)
 
 	_paper_doll = Control.new()
-	_paper_doll.position = Vector2(8, 10)
-	_paper_doll.size = Vector2(48, 76)
+	_paper_doll.position = Vector2(8, 20)
+	_paper_doll.size = Vector2(48, 72)
 	_paper_doll.draw.connect(_draw_paper_doll)
 	_unit_card.add_child(_paper_doll)
 
-	_unit_card_lbl = _lbl(Vector2(62, 6), Vector2(220, 86), Color("#F1F5F9"), 10)
+	_unit_bars = Control.new()
+	_unit_bars.position = Vector2(62, 20)
+	_unit_bars.size = Vector2(222, 72)
+	_unit_bars.draw.connect(_draw_unit_bars)
+	_unit_card.add_child(_unit_bars)
+
+	_unit_card_lbl = _lbl(Vector2(62, 20), Vector2(222, 74), Color("#F1F5F9"), 10)
 	_unit_card.add_child(_unit_card_lbl)
 
-	_preview_card = _panel(Vector2(304, 356), Vector2(328, 96), Color("#4CE0D2"))
+	_preview_card = _panel(Vector2(308, 354), Vector2(324, 98), UiTheme.CYAN, "// TACTICAL FEED")
 	_hud.add_child(_preview_card)
-	_preview_lbl = _lbl(Vector2(8, 6), Vector2(312, 86), Color("#F1F5F9"), 10)
+	_preview_bars = Control.new()
+	_preview_bars.position = Vector2(10, 78)
+	_preview_bars.size = Vector2(304, 14)
+	_preview_bars.draw.connect(_draw_preview_bars)
+	_preview_card.add_child(_preview_bars)
+	_preview_lbl = _lbl(Vector2(10, 20), Vector2(304, 74), Color("#F1F5F9"), 10)
 	_preview_card.add_child(_preview_lbl)
 
-	_action_box = _panel(Vector2(420, 166), Vector2(212, 180), Color("#E6B84C"))
+	_action_box = _panel(Vector2(414, 152), Vector2(218, 194), UiTheme.GOLD, "// ACTION COMMAND")
 	_action_box.visible = false
 	_hud.add_child(_action_box)
-	_action_lbl = _lbl(Vector2(10, 8), Vector2(192, 164), Color("#F1F5F9"), 11)
+	_action_hl = UiTheme.make_highlight_bar(_action_box, Vector2(6, 54), Vector2(206, 15), UiTheme.CYAN)
+	_action_lbl = _lbl(Vector2(10, 22), Vector2(198, 166), Color("#F1F5F9"), 11)
 	_action_box.add_child(_action_lbl)
 
-	var p_bg := ColorRect.new()
-	p_bg.color = Color("#0B1220")
-	p_bg.position = Vector2(0, 460)
-	p_bg.size = Vector2(640, 20)
-	_hud.add_child(p_bg)
-	_prompt_lbl = _lbl(Vector2(10, 462), Vector2(620, 16), Color("#94A3B8"), 10)
+	UiTheme.make_footer_bar(_hud, 458.0, 22.0)
+	_prompt_lbl = _lbl(Vector2(10, 461), Vector2(620, 16), Color("#94A3B8"), 10)
 	_hud.add_child(_prompt_lbl)
 
 	_banner_box = ColorRect.new()
-	_banner_box.color = Color(0.043, 0.071, 0.125, 0.92)
-	_banner_box.position = Vector2(0, 208)
-	_banner_box.size = Vector2(640, 48)
+	_banner_box.color = Color(0.038, 0.068, 0.130, 0.94)
+	_banner_box.position = Vector2(0, 206)
+	_banner_box.size = Vector2(640, 50)
 	_banner_box.visible = false
 	_hud.add_child(_banner_box)
+	var b_top := ColorRect.new()
+	b_top.color = UiTheme.GOLD
+	b_top.size = Vector2(640, 2)
+	_banner_box.add_child(b_top)
+	var b_bot := ColorRect.new()
+	b_bot.color = UiTheme.CYAN
+	b_bot.position = Vector2(0, 48)
+	b_bot.size = Vector2(640, 2)
+	_banner_box.add_child(b_bot)
 	_banner_lbl = _lbl(Vector2(16, 8), Vector2(608, 34), Color("#E6B84C"), 16)
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_banner_box.add_child(_banner_lbl)
 
-	_dlg_box = _panel(Vector2(8, 344), Vector2(624, 112), Color("#E6B84C"))
+	_dlg_box = _panel(Vector2(8, 338), Vector2(624, 114), UiTheme.GOLD, "// SQUAD COMMS")
 	_dlg_box.visible = false
 	_hud.add_child(_dlg_box)
 	_dlg_portrait = TextureRect.new()
-	_dlg_portrait.position = Vector2(8, 6)
-	_dlg_portrait.size = Vector2(84, 98)
+	_dlg_portrait.position = Vector2(10, 18)
+	_dlg_portrait.size = Vector2(78, 90)
 	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_dlg_box.add_child(_dlg_portrait)
-	_dlg_speaker = _lbl(Vector2(102, 8), Vector2(510, 18), Color("#E6B84C"), 12)
+	_dlg_speaker = _lbl(Vector2(98, 20), Vector2(514, 18), Color("#E6B84C"), 12)
 	_dlg_box.add_child(_dlg_speaker)
-	_dlg_text = _lbl(Vector2(102, 30), Vector2(510, 72), Color("#F1F5F9"), 11)
+	_dlg_text = _lbl(Vector2(98, 40), Vector2(514, 66), Color("#F1F5F9"), 11)
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_dlg_box.add_child(_dlg_text)
 
-	_perf_lbl = _lbl(Vector2(452, 28), Vector2(180, 48), Color("#6FFFE9"), 10)
+	_perf_lbl = _lbl(Vector2(452, 30), Vector2(180, 48), Color("#6FFFE9"), 10)
 	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_perf_lbl.visible = false
 	_hud.add_child(_perf_lbl)
 
 	# Crisp 64x64 Top-Right Tactical Minimap (12x12 grid @ 5px/tile)
 	_minimap = Control.new()
-	_minimap.position = Vector2(566, 30)
+	_minimap.position = Vector2(566, 32)
 	_minimap.size = Vector2(66, 66)
 	_minimap.draw.connect(_draw_minimap)
 	_hud.add_child(_minimap)
 
-	# Full Unit Inspection Card (Toggle with X / C button)
-	_inspect_box = _panel(Vector2(64, 58), Vector2(512, 282), Color("#E6B84C"))
+	# Full Unit Inspection / Combat Log / Tactical Manual Card
+	_inspect_box = _panel(Vector2(56, 54), Vector2(528, 290), UiTheme.GOLD, "// TACTICAL INTELLIGENCE")
 	_inspect_box.visible = false
 	_hud.add_child(_inspect_box)
 	_inspect_portrait = TextureRect.new()
-	_inspect_portrait.position = Vector2(14, 14)
+	_inspect_portrait.position = Vector2(14, 24)
 	_inspect_portrait.size = Vector2(96, 112)
 	_inspect_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_inspect_box.add_child(_inspect_portrait)
-	_inspect_lbl = _lbl(Vector2(124, 12), Vector2(376, 258), Color("#F1F5F9"), 11)
+	_inspect_lbl = _lbl(Vector2(124, 22), Vector2(390, 260), Color("#F1F5F9"), 11)
 	_inspect_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_inspect_box.add_child(_inspect_lbl)
 
-	_end_box = _panel(Vector2(44, 58), Vector2(552, 356), Color("#E6B84C"))
+	_end_box = _panel(Vector2(44, 54), Vector2(552, 362), UiTheme.GOLD, "// AFTER-ACTION REPORT")
 	_end_box.visible = false
 	_hud.add_child(_end_box)
-	_end_lbl = _lbl(Vector2(18, 14), Vector2(516, 328), Color("#F1F5F9"), 11)
+	_end_lbl = _lbl(Vector2(18, 24), Vector2(516, 330), Color("#F1F5F9"), 11)
 	_end_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_end_box.add_child(_end_lbl)
 
 
-func _panel(pos: Vector2, sz: Vector2, border_col: Color) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = Color(0.043, 0.071, 0.125, 0.92)
-	r.position = pos
-	r.size = sz
-	for rect in [Rect2(0, 0, sz.x, 1), Rect2(0, sz.y - 1, sz.x, 1), Rect2(0, 0, 1, sz.y), Rect2(sz.x - 1, 0, 1, sz.y)]:
-		var b := ColorRect.new()
-		b.color = border_col
-		b.position = rect.position
-		b.size = rect.size
-		r.add_child(b)
-	return r
+func _panel(pos: Vector2, sz: Vector2, border_col: Color, header_tag: String = "") -> ColorRect:
+	return UiTheme.make_panel(pos, sz, border_col, header_tag)
 
 
 func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
@@ -882,6 +883,9 @@ func _render_pause_menu(opts: Array) -> void:
 	for i in range(opts.size()):
 		lines.append(("> " if i == pause_idx else "  ") + String(opts[i]))
 	_action_lbl.text = "\n".join(lines)
+	if _action_hl != null:
+		_action_hl.visible = true
+		_action_hl.position.y = 54.0 + float(pause_idx) * 16.0
 
 
 func _handle_cursor_free(event: InputEvent) -> void:
@@ -1608,6 +1612,10 @@ func _refresh_hud() -> void:
 			grid.get_terrain_name(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"])
 		]
 	_paper_doll.queue_redraw()
+	if _unit_bars != null:
+		_unit_bars.queue_redraw()
+	if _preview_bars != null:
+		_preview_bars.queue_redraw()
 
 	if state == State.DEPLOY_PHASE:
 		if _deploy_selected != null:
@@ -1632,6 +1640,9 @@ func _refresh_hud() -> void:
 			var dis := "" if bool(action_items[i]["enabled"]) else " [X]"
 			lines.append(prefix + String(action_items[i]["label"]) + dis)
 		_action_lbl.text = "\n".join(lines)
+		if _action_hl != null:
+			_action_hl.visible = true
+			_action_hl.position.y = 54.0 + float(action_idx) * 16.0
 		var cur_act: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
 		if String(cur_act["kind"]) == "ATTACK":
 			var cw: WeaponData = cur_act["weapon"]
@@ -1742,12 +1753,50 @@ func _draw_paper_doll() -> void:
 		if r > 0.60: return Color("#4CE0D2")
 		if r > 0.25: return Color("#F4A261")
 		return Color("#E63946")
-	_paper_doll.draw_rect(Rect2(16, 4, 16, 10), col_for.call("body"))
-	_paper_doll.draw_rect(Rect2(14, 15, 20, 22), col_for.call("body"))
-	_paper_doll.draw_rect(Rect2(4, 16, 8, 22), col_for.call("l_arm"))
-	_paper_doll.draw_rect(Rect2(36, 16, 8, 22), col_for.call("r_arm"))
-	_paper_doll.draw_rect(Rect2(14, 39, 8, 26), col_for.call("legs"))
-	_paper_doll.draw_rect(Rect2(26, 39, 8, 26), col_for.call("legs"))
+	# Subtle recessed schematic bay behind paper-doll
+	_paper_doll.draw_rect(Rect2(0, 0, 48, 70), Color(0.03, 0.06, 0.12, 0.85))
+	_paper_doll.draw_rect(Rect2(0, 0, 48, 70), Color(0.25, 0.42, 0.56, 0.55), false, 1.0)
+	var draw_part := func(rect: Rect2, col: Color) -> void:
+		_paper_doll.draw_rect(rect, col)
+		_paper_doll.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1.5)), col.lightened(0.35))
+		_paper_doll.draw_rect(rect, Color("#080E1A"), false, 1.0)
+	# Head + Torso + Pauldrons + Arms + Pelvis + Legs
+	draw_part.call(Rect2(17, 4, 14, 9), col_for.call("body"))
+	draw_part.call(Rect2(14, 14, 20, 20), col_for.call("body"))
+	draw_part.call(Rect2(4, 15, 8, 21), col_for.call("l_arm"))
+	draw_part.call(Rect2(36, 15, 8, 21), col_for.call("r_arm"))
+	draw_part.call(Rect2(15, 36, 7, 28), col_for.call("legs"))
+	draw_part.call(Rect2(26, 36, 7, 28), col_for.call("legs"))
+	if u.hex_shield_hp > 0:
+		_paper_doll.draw_rect(Rect2(2, 2, 44, 66), Color("#C084FC"), false, 1.5)
+
+
+func _draw_unit_bars() -> void:
+	var u := _unit_at(grid.cursor_tile)
+	if u == null:
+		u = selected_unit
+	if u == null:
+		return
+	# Crisp segmented AP gauge beneath the telemetry text lines
+	var ap_r := float(u.current_ap) / maxf(1.0, float(u.max_ap))
+	UiTheme.draw_meter(_unit_bars, Rect2(0, 62, 134, 8), ap_r, UiTheme.CYAN, mini(12, u.max_ap))
+	var bdy_r := float(u.parts["body"]["hp"]) / maxf(1.0, float(u.parts["body"]["max_hp"]))
+	var bdy_c := UiTheme.CYAN if bdy_r > 0.60 else (UiTheme.AMBER if bdy_r > 0.25 else UiTheme.CRIMSON)
+	UiTheme.draw_meter(_unit_bars, Rect2(140, 62, 80, 8), bdy_r, bdy_c)
+
+
+func _draw_preview_bars() -> void:
+	if state != State.TARGET_SELECT or valid_targets.is_empty() or selected_unit == null or active_weapon == null:
+		return
+	var tgt := valid_targets[target_idx]
+	var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
+	var hit_r := float(int(prev["hit_pct"])) / 100.0
+	var h_col := UiTheme.CYAN if hit_r >= 0.75 else (UiTheme.GOLD if hit_r >= 0.50 else UiTheme.CRIMSON)
+	UiTheme.draw_meter(_preview_bars, Rect2(0, 2, 180, 9), hit_r, h_col, 10)
+	# Counter risk beacon pill
+	var ctr_col := UiTheme.CRIMSON if bool(prev["can_counter"]) else UiTheme.CYAN
+	_preview_bars.draw_rect(Rect2(190, 2, 110, 9), Color(ctr_col.r, ctr_col.g, ctr_col.b, 0.24))
+	_preview_bars.draw_rect(Rect2(190, 2, 110, 9), ctr_col, false, 1.0)
 
 
 func _move_cursor(dir: Vector2i) -> void:

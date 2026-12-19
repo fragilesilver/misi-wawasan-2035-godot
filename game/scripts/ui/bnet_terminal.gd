@@ -37,46 +37,29 @@ func _build_ui() -> void:
 	bg.size = Vector2(640, 480)
 	add_child(bg)
 
-	var top := ColorRect.new()
-	top.color = Color("#112138")
-	top.size = Vector2(640, 34)
-	add_child(top)
-	_tab_lbl = _lbl(Vector2(10, 8), Vector2(620, 20), Color("#4CE0D2"), 11)
+	UiTheme.make_top_bar(self, 34.0, UiTheme.CYAN)
+	_tab_lbl = _lbl(Vector2(10, 8), Vector2(620, 20), Color("#6FFFE9"), 11)
 	add_child(_tab_lbl)
 
-	var lp := _panel(Vector2(10, 44), Vector2(246, 402), Color("#4CE0D2"))
+	var lp := _panel(Vector2(10, 42), Vector2(246, 406), UiTheme.CYAN, "// B-NET DIRECTORY")
 	add_child(lp)
-	_left_lbl = _lbl(Vector2(10, 10), Vector2(226, 382), Color("#F1F5F9"), 10)
+	_left_lbl = _lbl(Vector2(10, 22), Vector2(226, 376), Color("#F1F5F9"), 10)
 	_left_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lp.add_child(_left_lbl)
 
-	var rp := _panel(Vector2(266, 44), Vector2(364, 402), Color("#E6B84C"))
+	var rp := _panel(Vector2(266, 42), Vector2(364, 406), UiTheme.GOLD, "// SOVEREIGN DATA STREAM")
 	add_child(rp)
-	_right_lbl = _lbl(Vector2(12, 12), Vector2(340, 378), Color("#F1F5F9"), 11)
+	_right_lbl = _lbl(Vector2(12, 24), Vector2(340, 374), Color("#F1F5F9"), 11)
 	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rp.add_child(_right_lbl)
 
-	var bot := ColorRect.new()
-	bot.color = Color("#060B14")
-	bot.position = Vector2(0, 456)
-	bot.size = Vector2(640, 24)
-	add_child(bot)
+	UiTheme.make_footer_bar(self, 456.0, 24.0)
 	_prompt_lbl = _lbl(Vector2(10, 460), Vector2(620, 18), Color("#94A3B8"), 10)
 	add_child(_prompt_lbl)
 
 
-func _panel(pos: Vector2, sz: Vector2, col: Color) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = Color(0.05, 0.09, 0.16, 0.96)
-	r.position = pos
-	r.size = sz
-	for rect in [Rect2(0, 0, sz.x, 1), Rect2(0, sz.y - 1, sz.x, 1), Rect2(0, 0, 1, sz.y), Rect2(sz.x - 1, 0, 1, sz.y)]:
-		var l := ColorRect.new()
-		l.color = col
-		l.position = rect.position
-		l.size = rect.size
-		r.add_child(l)
-	return r
+func _panel(pos: Vector2, sz: Vector2, col: Color, header_tag: String = "") -> ColorRect:
+	return UiTheme.make_panel(pos, sz, col, header_tag)
 
 
 func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:

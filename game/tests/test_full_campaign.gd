@@ -449,6 +449,23 @@ func _ready() -> void:
 	_assert(TacticalManual.get_pages().size() == 5 and b_vet.manual_visible and b_vet._inspect_lbl.text.contains("LINK FIRE"),
 		"5-Page Tactical Field Manual loads cleanly from Pause Menu & Title Screen")
 
+	# 5l. Verify v2.0.0 UI Overhaul (UiTheme chrome, Battle HUD meters, Cutaway bars, Title showcase) & 56 Sprites
+	_assert(b_vet._unit_bars != null and b_vet._preview_bars != null and b_vet._action_hl != null and b_vet.cutaway._top_bars != null,
+		"v2.0.0 UI Overhaul initializes BattleScene telemetry gauges, Action highlight bar & Cutaway dual HP meters")
+	var all_28_parts: Array[String] = [
+		"legs_biped", "legs_hover", "legs_heavy", "legs_broken",
+		"body_keris", "body_perahu", "body_besi", "body_kupu", "body_perisai", "body_rimba",
+		"body_hantu", "body_meridian", "body_strider", "body_monolith", "body_prime",
+		"arm_rifle", "arm_shotgun", "arm_melee", "arm_railgun", "arm_missile", "arm_emp", "arm_shield", "arm_broken",
+		"backpack_std", "backpack_reactor", "backpack_repair", "backpack_salvage", "backpack_turbo"
+	]
+	var missing_v20 := 0
+	for pk in all_28_parts:
+		for sz in ["48", "96"]:
+			if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [pk, sz]):
+				missing_v20 += 1
+	_assert(missing_v20 == 0, "All 28 upgraded v2.0.0 modular mech part families exist at 48x48 & 96x96 (56/56 PNGs)")
+
 	b_vet.free()
 	SaveMgr.settings["difficulty"] = "STANDARD"
 	SaveMgr.settings["enemy_speed"] = "NORMAL"

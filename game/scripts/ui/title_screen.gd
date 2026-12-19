@@ -5,6 +5,9 @@ extends Control
 var _items: Array[Dictionary] = []
 var _idx: int = 0
 var _menu_lbl: Label
+var _menu_hl: ColorRect
+var _hero_mech: Node2D
+var _hero_t: float = 0.0
 var _status_lbl: Label
 var _load_mode: bool = false
 var _slot_idx: int = 1
@@ -44,62 +47,70 @@ func _build_ui() -> void:
 	mid.position = Vector2(0, 46)
 	add_child(mid)
 
-	# Title Crest Panel
-	var header := ColorRect.new()
-	header.color = Color(0.043, 0.071, 0.125, 0.88)
-	header.position = Vector2(48, 36)
-	header.size = Vector2(544, 108)
+	# Title Crest Panel (v2.0 Mecha Chrome)
+	var header := UiTheme.make_panel(Vector2(38, 28), Vector2(564, 112), UiTheme.GOLD, "// WAWASAN DARUSSALAM DEFENSE NETWORK", 0.90)
 	add_child(header)
-	_border(header, Color("#E6B84C"))
 
 	var title := Label.new()
 	title.text = "MISI WAWASAN 2035"
-	title.position = Vector2(0, 16)
-	title.size = Vector2(544, 38)
+	title.position = Vector2(0, 22)
+	title.size = Vector2(564, 38)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", Color("#E6B84C"))
+	title.add_theme_color_override("font_outline_color", Color("#080E1A"))
+	title.add_theme_constant_override("outline_size", 4)
 	title.add_theme_font_size_override("font_size", 28)
 	header.add_child(title)
 
 	var sub := Label.new()
 	sub.text = "TACTICAL MECH RPG  //  BRUNEI DARUSSALAM 2035"
-	sub.position = Vector2(0, 58)
-	sub.size = Vector2(544, 22)
+	sub.position = Vector2(0, 62)
+	sub.size = Vector2(564, 22)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", Color("#4CE0D2"))
 	sub.add_theme_font_size_override("font_size", 12)
 	header.add_child(sub)
 
 	var tag := Label.new()
-	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 EDITION"
-	tag.position = Vector2(0, 82)
-	tag.size = Vector2(544, 18)
+	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 EDITION  ·  v2.0"
+	tag.position = Vector2(0, 84)
+	tag.size = Vector2(564, 18)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_color_override("font_color", Color("#94A3B8"))
 	tag.add_theme_font_size_override("font_size", 10)
 	header.add_child(tag)
 
-	# Menu Card
-	var card := ColorRect.new()
-	card.color = Color(0.043, 0.071, 0.125, 0.92)
-	card.position = Vector2(140, 210)
-	card.size = Vector2(360, 206)
-	add_child(card)
-	_border(card, Color("#4CE0D2"))
+	# Hero Keris-01 Mk.II Live 96x96 Showcase Bay on Left
+	var bay := UiTheme.make_panel(Vector2(38, 174), Vector2(168, 246), UiTheme.CYAN, "// KERIS-01 MK.II", 0.86)
+	add_child(bay)
+	_hero_mech = Node2D.new()
+	_hero_mech.position = Vector2(84, 134)
+	bay.add_child(_hero_mech)
+	var h_mat := ShaderMaterial.new()
+	h_mat.shader = load("res://shaders/mech_palette_swap.gdshader")
+	FactionPalette.apply_to_material(h_mat, "hadi")
+	for p_key in ["arm_shield", "legs_biped", "backpack_std", "body_keris", "arm_melee"]:
+		var sp := Sprite2D.new()
+		sp.texture = load("res://assets/sprites/%s_96.png" % p_key)
+		sp.material = h_mat
+		sp.scale = Vector2(1.45, 1.45)
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_hero_mech.add_child(sp)
 
+	# Menu Card (v2.0 Mecha Chrome + Active Selection Highlight Bar)
+	var card := UiTheme.make_panel(Vector2(218, 174), Vector2(384, 246), UiTheme.CYAN, "// OPERATION SELECT", 0.93)
+	add_child(card)
+
+	_menu_hl = UiTheme.make_highlight_bar(card, Vector2(10, 58), Vector2(364, 18), UiTheme.GOLD)
 	_menu_lbl = Label.new()
-	_menu_lbl.position = Vector2(18, 16)
-	_menu_lbl.size = Vector2(324, 174)
+	_menu_lbl.position = Vector2(18, 26)
+	_menu_lbl.size = Vector2(348, 206)
 	_menu_lbl.add_theme_color_override("font_color", Color("#F1F5F9"))
 	_menu_lbl.add_theme_font_size_override("font_size", 12)
 	card.add_child(_menu_lbl)
 
 	# Footer bar
-	var foot := ColorRect.new()
-	foot.color = Color("#0B1220")
-	foot.position = Vector2(0, 456)
-	foot.size = Vector2(640, 24)
-	add_child(foot)
+	UiTheme.make_footer_bar(self, 456.0, 24.0)
 	_status_lbl = Label.new()
 	_status_lbl.position = Vector2(12, 460)
 	_status_lbl.size = Vector2(616, 18)
@@ -109,28 +120,30 @@ func _build_ui() -> void:
 	add_child(_status_lbl)
 
 	# 5-Page D-Pad Tactical Field Manual Overlay
-	_manual_box = ColorRect.new()
-	_manual_box.color = Color(0.043, 0.071, 0.125, 0.96)
-	_manual_box.position = Vector2(36, 44)
-	_manual_box.size = Vector2(568, 392)
+	_manual_box = UiTheme.make_panel(Vector2(36, 42), Vector2(568, 396), UiTheme.GOLD, "// TACTICAL FIELD MANUAL", 0.97)
 	_manual_box.visible = false
 	add_child(_manual_box)
-	_border(_manual_box, Color("#E6B84C"))
 
 	_manual_title = Label.new()
-	_manual_title.position = Vector2(16, 14)
+	_manual_title.position = Vector2(16, 24)
 	_manual_title.size = Vector2(536, 24)
 	_manual_title.add_theme_color_override("font_color", Color("#E6B84C"))
 	_manual_title.add_theme_font_size_override("font_size", 13)
 	_manual_box.add_child(_manual_title)
 
 	_manual_body = Label.new()
-	_manual_body.position = Vector2(16, 48)
+	_manual_body.position = Vector2(16, 56)
 	_manual_body.size = Vector2(536, 326)
 	_manual_body.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_manual_body.add_theme_color_override("font_color", Color("#F1F5F9"))
 	_manual_body.add_theme_font_size_override("font_size", 11)
 	_manual_box.add_child(_manual_body)
+
+
+func _process(delta: float) -> void:
+	_hero_t += delta
+	if _hero_mech != null:
+		_hero_mech.position.y = 134.0 + roundf(sin(_hero_t * 2.4) * 2.0)
 
 
 func _border(r: ColorRect, col: Color) -> void:
@@ -168,6 +181,8 @@ func _refresh() -> void:
 		_status_lbl.text = "[Left / Right / L1 / R1] Turn Page    [B / X] Close Manual"
 		return
 	if _load_mode:
+		if _menu_hl != null:
+			_menu_hl.visible = false
 		var lines: PackedStringArray = ["SELECT SAVE SLOT TO LOAD:", ""]
 		for s in range(1, SaveMgr.MAX_SLOTS + 1):
 			var pre := "> " if s == _slot_idx else "  "
@@ -181,6 +196,9 @@ func _refresh() -> void:
 		var pre := ">> " if i == _idx else "   "
 		lines.append(pre + String(_items[i]["label"]))
 	_menu_lbl.text = "\n".join(lines)
+	if _menu_hl != null:
+		_menu_hl.visible = true
+		_menu_hl.position.y = 60.0 + float(_idx) * 18.0
 	_status_lbl.text = "[D-Pad / Arrows] Navigate    [A / Z / Enter] Confirm"
 
 

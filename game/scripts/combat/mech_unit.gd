@@ -225,9 +225,19 @@ func apply_repair_pack() -> int:
 func _draw() -> void:
 	if destroyed or captured:
 		return
+	# Grounded isometric contact shadow beneath mech feet (scales subtly with hover bob)
+	var sh_scale := 1.0 - clampf(-_visual_root.position.y * 0.04, 0.0, 0.22)
+	var sh_pts := PackedVector2Array([
+		Vector2(0, -6.5 * sh_scale),
+		Vector2(14.5 * sh_scale, 1.5),
+		Vector2(0, 8.5 * sh_scale),
+		Vector2(-14.5 * sh_scale, 1.5),
+	])
+	draw_colored_polygon(sh_pts, Color(0.02, 0.05, 0.10, 0.48))
+
 	# Crisp 640x480 mini tactical telemetry bar beneath mech feet
-	var bar_w := 28.0
-	var bar_pos := Vector2(-14, 10)
+	var bar_w := 30.0
+	var bar_pos := Vector2(-15, 10)
 	var body_ratio := float(parts["body"]["hp"]) / maxf(1.0, float(parts["body"]["max_hp"]))
 	var team_col := Color("#4CE0D2") if team == Team.PLAYER else Color("#E63946")
 	if is_convoy:
@@ -237,23 +247,35 @@ func _draw() -> void:
 	if pilot_ejected:
 		team_col = Color("#E6B84C")
 
-	draw_rect(Rect2(bar_pos, Vector2(bar_w, 4)), Color("#0B1220"))
-	draw_rect(Rect2(bar_pos + Vector2(1, 1), Vector2((bar_w - 2.0) * body_ratio, 2)), team_col)
+	draw_rect(Rect2(bar_pos, Vector2(bar_w, 5)), Color("#080E1A"))
+	draw_rect(Rect2(bar_pos, Vector2(bar_w, 5)), Color(team_col.r, team_col.g, team_col.b, 0.55), false, 1.0)
+	var fill_w := (bar_w - 2.0) * body_ratio
+	if fill_w > 0.5:
+		draw_rect(Rect2(bar_pos + Vector2(1, 1), Vector2(fill_w, 3)), team_col)
+		draw_rect(Rect2(bar_pos + Vector2(1, 1), Vector2(fill_w, 1)), team_col.lightened(0.35))
+
+	# Compact AP pip dots beneath HP bar for active player mechs (instant Counter-AP glance!)
+	if team == Team.PLAYER and not pilot_ejected and not is_convoy:
+		var pips := mini(6, ceili(float(current_ap) / 2.0))
+		for i in range(6):
+			var pc := Color("#6FFFE9") if i < pips else Color(0.12, 0.18, 0.28, 0.85)
+			draw_rect(Rect2(bar_pos.x + 1.0 + i * 5.0, bar_pos.y + 6.0, 3.0, 2.0), pc)
 
 	# Hex Shield pip bar if active
 	if hex_shield_hp > 0:
 		var sh_ratio := float(hex_shield_hp) / maxf(1.0, float(hex_shield_max))
 		draw_rect(Rect2(bar_pos + Vector2(0, -4), Vector2(bar_w, 3)), Color("#120824"))
-		draw_rect(Rect2(bar_pos + Vector2(1, -3), Vector2((bar_w - 2.0) * sh_ratio, 1)), Color("#A855F7"))
+		draw_rect(Rect2(bar_pos + Vector2(1, -3), Vector2((bar_w - 2.0) * sh_ratio, 1.5)), Color("#C084FC"))
 
 	# Crisp pixel-art isometric Facing Direction chevron (reads Front / Side +10% / Rear +20% flank)
 	if not pilot_ejected:
 		var fdir := Vector2(float(facing.x - facing.y) * 14.0, float(facing.x + facing.y) * 7.0)
 		var fnorm := fdir.normalized()
 		var fperp := Vector2(-fnorm.y, fnorm.x)
-		var tip := fdir + fnorm * 4.0
-		var tri := PackedVector2Array([tip, fdir + fperp * 3.0, fdir - fperp * 3.0])
+		var tip := fdir + fnorm * 4.5
+		var tri := PackedVector2Array([tip, fdir + fperp * 3.2, fdir - fperp * 3.2])
 		draw_colored_polygon(tri, team_col)
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color("#FFF0B3"), 1.0)
 
 	# Unmanned Salvage gold diamond + tiny stranded enemy pilot figure nearby (FM3 re-board threat!)
 	if pilot_ejected:

@@ -22,6 +22,10 @@ var _right_mat: ShaderMaterial
 var _ui_panel: Control
 var _lbl_left: Label
 var _lbl_right: Label
+var _top_bars: Control
+var _left_hp_r: float = 1.0
+var _right_hp_r: float = 1.0
+var _right_hex_r: float = 0.0
 var _banner_bg: ColorRect
 var _banner_lbl: Label
 var _banner_portrait: TextureRect
@@ -89,21 +93,17 @@ func _build_stage() -> void:
 	_ui_panel.size = Vector2(640, 480)
 	add_child(_ui_panel)
 
-	var top_bar := ColorRect.new()
-	top_bar.color = Color("#0B1220")
-	top_bar.size = Vector2(640, 48)
-	_ui_panel.add_child(top_bar)
+	UiTheme.make_top_bar(_ui_panel, 50.0, UiTheme.GOLD)
 
-	var top_border := ColorRect.new()
-	top_border.color = Color("#E6B84C")
-	top_border.position = Vector2(0, 47)
-	top_border.size = Vector2(640, 1)
-	_ui_panel.add_child(top_border)
+	_top_bars = Control.new()
+	_top_bars.size = Vector2(640, 50)
+	_top_bars.draw.connect(_draw_cutaway_bars)
+	_ui_panel.add_child(_top_bars)
 
-	_lbl_left = _make_label(Vector2(10, 6), Vector2(304, 38), Color("#4CE0D2"), 11)
+	_lbl_left = _make_label(Vector2(12, 4), Vector2(300, 32), Color("#6FFFE9"), 10)
 	_ui_panel.add_child(_lbl_left)
 
-	_lbl_right = _make_label(Vector2(326, 6), Vector2(304, 38), Color("#F4A261"), 11)
+	_lbl_right = _make_label(Vector2(328, 4), Vector2(300, 32), Color("#F4A261"), 10)
 	_lbl_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ui_panel.add_child(_lbl_right)
 
@@ -130,18 +130,8 @@ func _build_stage() -> void:
 	_banner_lbl = _make_label(Vector2(50, 7), Vector2(578, 22), Color("#FFF0B3"), 13)
 	_banner_bg.add_child(_banner_lbl)
 
-	# Bottom control hint bar
-	var bot_bar := ColorRect.new()
-	bot_bar.color = Color("#0B1220")
-	bot_bar.position = Vector2(0, 440)
-	bot_bar.size = Vector2(640, 40)
-	_ui_panel.add_child(bot_bar)
-
-	var bot_border := ColorRect.new()
-	bot_border.color = Color("#4CE0D2")
-	bot_border.position = Vector2(0, 440)
-	bot_border.size = Vector2(640, 1)
-	_ui_panel.add_child(bot_border)
+	# Bottom control hint bar (v2.0 Mecha Chrome)
+	UiTheme.make_footer_bar(_ui_panel, 440.0, 40.0)
 
 	_prompt_lbl = _make_label(Vector2(12, 450), Vector2(616, 20), Color("#94A3B8"), 11)
 	_prompt_lbl.text = "[HOLD A / Z] 2x Fast-Forward    [Y / V] Skip Cutaway"
@@ -407,6 +397,20 @@ func _update_telemetry(left_u: MechUnit, right_u: MechUnit) -> void:
 		right_u.parts["body"]["hp"], right_u.parts["l_arm"]["hp"],
 		right_u.parts["r_arm"]["hp"], right_u.parts["legs"]["hp"]
 	]
+	_left_hp_r = float(left_u.parts["body"]["hp"]) / maxf(1.0, float(left_u.parts["body"]["max_hp"]))
+	_right_hp_r = float(right_u.parts["body"]["hp"]) / maxf(1.0, float(right_u.parts["body"]["max_hp"]))
+	_right_hex_r = float(right_u.hex_shield_hp) / maxf(1.0, float(right_u.hex_shield_max)) if right_u.hex_shield_max > 0 else 0.0
+	if _top_bars != null:
+		_top_bars.queue_redraw()
+
+
+func _draw_cutaway_bars() -> void:
+	var lc := UiTheme.CYAN if _left_hp_r > 0.5 else (UiTheme.AMBER if _left_hp_r > 0.25 else UiTheme.CRIMSON)
+	var rc := UiTheme.AMBER if _right_hp_r > 0.35 else UiTheme.CRIMSON
+	UiTheme.draw_meter(_top_bars, Rect2(12, 36, 286, 8), _left_hp_r, lc, 10)
+	UiTheme.draw_meter(_top_bars, Rect2(342, 36, 286, 8), _right_hp_r, rc, 10)
+	if _right_hex_r > 0.01:
+		UiTheme.draw_meter(_top_bars, Rect2(342, 30, 140, 5), _right_hex_r, UiTheme.VIOLET)
 
 
 func _spawn_popup(pos: Vector2, text: String, col: Color) -> void:
