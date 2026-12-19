@@ -160,45 +160,79 @@ func _process(delta: float) -> void:
 
 func _draw_brunei_map() -> void:
 	var m := _brunei_map
-	# Brunei Bay sea backdrop + border
-	m.draw_rect(Rect2(0, 0, 208, 98), Color("#0A1A2F"))
-	m.draw_rect(Rect2(0, 0, 208, 98), Color("#2B5C78"), false, 1.0)
-	# Subtle tactical lat/lon grid
+	# South China Sea & Brunei Bay backdrop + frame
+	m.draw_rect(Rect2(0, 0, 208, 98), Color("#071526"))
+	# Subtle tactical lat/lon grid over sea
 	for gx in range(26, 208, 26):
-		m.draw_line(Vector2(gx, 1), Vector2(gx, 97), Color(0.20, 0.45, 0.58, 0.22), 1.0)
+		m.draw_line(Vector2(gx, 1), Vector2(gx, 97), Color(0.20, 0.45, 0.58, 0.18), 1.0)
 	for gy in range(24, 98, 24):
-		m.draw_line(Vector2(1, gy), Vector2(207, gy), Color(0.20, 0.45, 0.58, 0.22), 1.0)
+		m.draw_line(Vector2(1, gy), Vector2(207, gy), Color(0.20, 0.45, 0.58, 0.18), 1.0)
 
-	# Stylized 4-District Brunei Darussalam Polygons (Belait, Tutong, Brunei-Muara, Temburong)
+	# Surrounding Borneo / Sarawak / Limbang corridor landmass (muted dark slate so Brunei & Brunei Bay pop!)
+	var borneo := PackedVector2Array([
+		Vector2(0, 62), Vector2(35, 46), Vector2(81, 37), Vector2(111, 21),
+		Vector2(129, 14), Vector2(150, 9), Vector2(142, 20), Vector2(134, 28),
+		Vector2(136, 36), Vector2(146, 30), Vector2(150, 22), Vector2(170, 22),
+		Vector2(186, 17), Vector2(208, 12), Vector2(208, 98), Vector2(0, 98),
+	])
+	m.draw_colored_polygon(borneo, Color("#0E1D30"))
+	m.draw_line(Vector2(0, 62), Vector2(35, 46), Color(0.24, 0.46, 0.60, 0.45), 1.0)
+	m.draw_polyline(PackedVector2Array([Vector2(134, 28), Vector2(136, 36), Vector2(146, 30)]), Color(0.24, 0.46, 0.60, 0.45), 1.0)
+	m.draw_polyline(PackedVector2Array([Vector2(170, 22), Vector2(186, 17), Vector2(208, 12)]), Color(0.24, 0.46, 0.60, 0.45), 1.0)
+
+	# True Geographic 4-District Brunei Darussalam Polygons (projected lat/lon + Limbang split!)
 	var polys := {
-		"BELAIT": PackedVector2Array([Vector2(12, 54), Vector2(56, 40), Vector2(64, 86), Vector2(20, 88)]),
-		"TUTONG": PackedVector2Array([Vector2(56, 40), Vector2(98, 30), Vector2(96, 82), Vector2(64, 86)]),
-		"BRUNEI_MUARA": PackedVector2Array([Vector2(98, 30), Vector2(138, 18), Vector2(142, 46), Vector2(114, 58), Vector2(96, 56)]),
-		"TEMBURONG": PackedVector2Array([Vector2(158, 34), Vector2(194, 30), Vector2(198, 86), Vector2(160, 84)]),
+		"BELAIT": PackedVector2Array([
+			Vector2(35, 46), Vector2(54, 42), Vector2(81, 37), Vector2(86, 48),
+			Vector2(96, 57), Vector2(91, 68), Vector2(96, 78), Vector2(78, 84),
+			Vector2(60, 82), Vector2(47, 72), Vector2(27, 63), Vector2(24, 54),
+		]),
+		"TUTONG": PackedVector2Array([
+			Vector2(81, 37), Vector2(95, 28), Vector2(111, 21), Vector2(117, 28),
+			Vector2(119, 36), Vector2(115, 44), Vector2(106, 50), Vector2(101, 62),
+			Vector2(96, 78), Vector2(91, 68), Vector2(96, 57), Vector2(86, 48),
+		]),
+		"BRUNEI_MUARA": PackedVector2Array([
+			Vector2(111, 21), Vector2(129, 14), Vector2(150, 9), Vector2(149, 14),
+			Vector2(142, 20), Vector2(136, 23), Vector2(132, 30), Vector2(126, 34),
+			Vector2(119, 36), Vector2(117, 28),
+		]),
+		"TEMBURONG": PackedVector2Array([
+			Vector2(150, 22), Vector2(160, 20), Vector2(170, 22), Vector2(174, 31),
+			Vector2(181, 40), Vector2(184, 50), Vector2(179, 62), Vector2(168, 68),
+			Vector2(158, 62), Vector2(155, 50), Vector2(150, 39), Vector2(146, 30),
+		]),
 	}
 	var pins := {
-		"BELAIT": Vector2(38, 64),
-		"TUTONG": Vector2(78, 56),
-		"BRUNEI_MUARA": Vector2(120, 36),
-		"TEMBURONG": Vector2(178, 58),
+		"BELAIT": Vector2(58, 60),
+		"TUTONG": Vector2(100, 42),
+		"BRUNEI_MUARA": Vector2(133, 21),
+		"TEMBURONG": Vector2(167, 44),
 	}
 	var base_cols := {
-		"BELAIT": Color("#3A4B5C"),
-		"TUTONG": Color("#2E5C4E"),
-		"BRUNEI_MUARA": Color("#26566E"),
-		"TEMBURONG": Color("#1F5A3D"),
+		"BELAIT": Color("#3A4F63"),
+		"TUTONG": Color("#2A6050"),
+		"BRUNEI_MUARA": Color("#245C78"),
+		"TEMBURONG": Color("#1E6341"),
 	}
 	for dk in polys.keys():
 		var active: bool = (dk == _map_district)
-		var fill: Color = base_cols[dk].lightened(0.25) if active else base_cols[dk]
+		var fill: Color = base_cols[dk].lightened(0.28) if active else base_cols[dk]
 		var edge := Color("#FFD166") if active else Color("#4CE0D2")
 		m.draw_colored_polygon(polys[dk], fill)
 		var loop := PackedVector2Array(polys[dk])
 		loop.append(polys[dk][0])
 		m.draw_polyline(loop, edge, 1.5 if active else 1.0)
 
-	# Glowing cyan SOAS Bridge connecting Brunei-Muara & Temburong across Brunei Bay!
-	m.draw_line(Vector2(138, 36), Vector2(162, 42), Color("#6FFFE9"), 2.0)
+	# Pulau Muara Besar island inside Brunei Bay
+	var pmb := PackedVector2Array([Vector2(148, 15), Vector2(154, 14), Vector2(155, 17), Vector2(149, 18)])
+	m.draw_colored_polygon(pmb, base_cols["BRUNEI_MUARA"].lightened(0.18))
+
+	# Curved glowing cyan SOAS Bridge spanning Brunei Bay (Kota Batu <-> Labu, Temburong!)
+	m.draw_polyline(PackedVector2Array([Vector2(141, 20), Vector2(146, 22), Vector2(151, 22)]), Color("#6FFFE9"), 2.0)
+
+	# Crisp border frame
+	m.draw_rect(Rect2(0.5, 0.5, 207, 97), Color("#2B5C78"), false, 1.0)
 
 	# District beacon pins + pulsing target reticle on active mission district
 	for dk in pins.keys():
