@@ -53,9 +53,9 @@ static func _parse_prompts(txt: String) -> Array[Dictionary]:
 static func _classify_token(tok: String) -> Array[String]:
 	var u := tok.to_upper()
 	var glyphs: Array[String] = []
-	if u.contains("D-PAD") or u.contains("UP/DOWN") or u.contains("UP / DOWN"):
+	if u.contains("D-PAD") or u.contains("UP/DOWN") or u.contains("UP / DOWN") or u.contains("UP/DN"):
 		glyphs.append("DPAD")
-	elif u.contains("LEFT/RIGHT") or u.contains("LEFT / RIGHT"):
+	elif u.contains("LEFT/RIGHT") or u.contains("LEFT / RIGHT") or u == "L/R":
 		glyphs.append("DPAD_LR")
 	if u.contains("L1") and u.contains("R1"):
 		glyphs.append("L1")
@@ -94,22 +94,26 @@ func _draw() -> void:
 	if _entries.is_empty():
 		return
 
-	# Measure total width so prompts sit centered & balanced across 640px
+	# Auto-fit font size & spacing so long prompt bars NEVER overflow 640px
 	var font_sz := 10
 	var total_w := 0.0
-	var item_widths: Array[float] = []
-	for e in _entries:
-		var w := 0.0
-		for g in e["glyphs"]:
-			w += UiTheme.glyph_width(String(g)) + 2.0
-		var lbl := String(e["label"])
-		if not lbl.is_empty():
-			w += _font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x + 2.0
-		item_widths.append(w)
-		total_w += w
-	var gap := clampf((size.x - 24.0 - total_w) / maxf(1.0, float(_entries.size() - 1)), 6.0, 18.0)
+	for attempt_sz in [10, 9, 8]:
+		font_sz = attempt_sz
+		total_w = 0.0
+		for e in _entries:
+			var w := 0.0
+			for g in e["glyphs"]:
+				w += UiTheme.glyph_width(String(g)) + 2.0
+			var lbl := String(e["label"])
+			if not lbl.is_empty():
+				w += _font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x + 2.0
+			total_w += w
+		if total_w + float(maxi(0, _entries.size() - 1)) * 5.0 <= size.x - 16.0:
+			break
+
+	var gap := clampf((size.x - 20.0 - total_w) / maxf(1.0, float(_entries.size() - 1)), 4.0, 16.0)
 	var span := total_w + gap * float(maxi(0, _entries.size() - 1))
-	var cx := maxf(10.0, roundf((size.x - span) * 0.5))
+	var cx := maxf(8.0, roundf((size.x - span) * 0.5))
 	var cy := roundf(size.y * 0.5)
 
 	for idx in range(_entries.size()):

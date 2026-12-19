@@ -4,8 +4,7 @@ extends Control
 
 var _items: Array[Dictionary] = []
 var _idx: int = 0
-var _menu_lbl: Label
-var _menu_hl: ColorRect
+var _menu_list: MenuList
 var _hero_mech: Node2D
 var _hero_t: float = 0.0
 var _status_lbl: PromptBar
@@ -72,7 +71,7 @@ func _build_ui() -> void:
 	header.add_child(sub)
 
 	var tag := Label.new()
-	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 EDITION  ·  v2.0"
+	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 EDITION  ·  v2.1"
 	tag.position = Vector2(0, 84)
 	tag.size = Vector2(564, 18)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -97,17 +96,14 @@ func _build_ui() -> void:
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_hero_mech.add_child(sp)
 
-	# Menu Card (v2.0 Mecha Chrome + Active Selection Highlight Bar)
+	# Menu Card (v2.1.1 Pixel-Exact MenuList — highlight & text locked to same row!)
 	var card := UiTheme.make_panel(Vector2(218, 174), Vector2(384, 246), UiTheme.CYAN, "// OPERATION SELECT", 0.93)
 	add_child(card)
 
-	_menu_hl = UiTheme.make_highlight_bar(card, Vector2(10, 58), Vector2(364, 18), UiTheme.GOLD)
-	_menu_lbl = Label.new()
-	_menu_lbl.position = Vector2(18, 26)
-	_menu_lbl.size = Vector2(348, 206)
-	_menu_lbl.add_theme_color_override("font_color", Color("#F1F5F9"))
-	_menu_lbl.add_theme_font_size_override("font_size", 12)
-	card.add_child(_menu_lbl)
+	_menu_list = MenuList.new()
+	_menu_list.position = Vector2(10, 24)
+	_menu_list.size = Vector2(364, 214)
+	card.add_child(_menu_list)
 
 	# Footer bar with real console button glyphs
 	_status_lbl = PromptBar.new()
@@ -177,25 +173,18 @@ func _refresh() -> void:
 		_status_lbl.text = "[Left / Right / L1 / R1] Turn Page    [B / X] Close Manual"
 		return
 	if _load_mode:
-		if _menu_hl != null:
-			_menu_hl.visible = false
-		var lines: PackedStringArray = ["SELECT SAVE SLOT TO LOAD:", ""]
+		var slot_rows: Array[Dictionary] = []
 		for s in range(1, SaveMgr.MAX_SLOTS + 1):
-			var pre := "> " if s == _slot_idx else "  "
-			lines.append(pre + SaveMgr.get_slot_summary(s))
-		_menu_lbl.text = "\n".join(lines)
-		_status_lbl.text = "[D-Pad] Choose Slot    [A / Z] Load    [B / X] Back"
+			slot_rows.append({"label": SaveMgr.get_slot_summary(s), "enabled": true})
+		_menu_list.configure("SELECT SAVE SLOT TO LOAD:", slot_rows, _slot_idx - 1, 18.5, 10, false, UiTheme.GOLD)
+		_status_lbl.text = "[D-Pad] Choose Slot    [A] Load    [B] Back"
 		return
 
-	var lines: PackedStringArray = ["SELECT OPERATION MODE:", ""]
-	for i in range(_items.size()):
-		var pre := ">> " if i == _idx else "   "
-		lines.append(pre + String(_items[i]["label"]))
-	_menu_lbl.text = "\n".join(lines)
-	if _menu_hl != null:
-		_menu_hl.visible = true
-		_menu_hl.position.y = 60.0 + float(_idx) * 18.0
-	_status_lbl.text = "[D-Pad / Arrows] Navigate    [A / Z / Enter] Confirm"
+	var rows: Array[Dictionary] = []
+	for it in _items:
+		rows.append({"label": String(it["label"]), "enabled": true})
+	_menu_list.configure("SELECT OPERATION MODE:", rows, _idx, 26.0, 11, false, UiTheme.GOLD)
+	_status_lbl.text = "[D-Pad] Navigate    [A] Confirm"
 
 
 func _input(event: InputEvent) -> void:

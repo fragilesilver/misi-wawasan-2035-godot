@@ -449,9 +449,10 @@ func _ready() -> void:
 	_assert(TacticalManual.get_pages().size() == 5 and b_vet.manual_visible and b_vet._inspect_lbl.text.contains("LINK FIRE"),
 		"5-Page Tactical Field Manual loads cleanly from Pause Menu & Title Screen")
 
-	# 5l. Verify v2.0.0 UI Overhaul (UiTheme chrome, Battle HUD meters, Cutaway bars, Title showcase) & 56 Sprites
-	_assert(b_vet._unit_bars != null and b_vet._preview_bars != null and b_vet._action_hl != null and b_vet.cutaway._top_bars != null,
-		"v2.0.0 UI Overhaul initializes BattleScene telemetry gauges, Action highlight bar & Cutaway dual HP meters")
+	# 5l. Verify v2.0.0/v2.1.1 UI Overhaul (UiTheme chrome, non-overlapping Battle HUD meters, pixel-exact MenuList & Cutaway bars) & 56 Sprites
+	var no_hud_overlap := (b_vet._unit_card_lbl.position.y + b_vet._unit_card_lbl.size.y) <= b_vet._unit_bars.position.y
+	_assert(b_vet._unit_bars != null and b_vet._preview_bars != null and b_vet._action_list is MenuList and b_vet.cutaway._top_bars != null and no_hud_overlap,
+		"v2.1.1 UI Overhaul initializes pixel-exact MenuList, non-overlapping HUD gauges & Cutaway dual HP meters")
 	var all_28_parts: Array[String] = [
 		"legs_biped", "legs_hover", "legs_heavy", "legs_broken",
 		"body_keris", "body_perahu", "body_besi", "body_kupu", "body_perisai", "body_rimba",
@@ -468,8 +469,8 @@ func _ready() -> void:
 
 	# 5m. Verify v2.1.0 Console Button Glyphs (PromptBar) & Tactical Pixel Icons
 	var parsed_g := PromptBar._parse_prompts("[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu")
-	_assert(parsed_g.size() == 7 and b_vet._prompt_lbl is PromptBar and b_vet._top_icons != null and b_vet._action_icons != null,
-		"v2.1.0 PromptBar parses all 7 handheld button glyphs & BattleScene initializes Weather/Action pixel icons")
+	_assert(parsed_g.size() == 7 and b_vet._prompt_lbl is PromptBar and b_vet._top_icons != null and b_vet._action_list is MenuList,
+		"v2.1.1 PromptBar parses all 7 handheld button glyphs & BattleScene uses unified MenuList icons")
 
 	b_vet.free()
 	SaveMgr.settings["difficulty"] = "STANDARD"

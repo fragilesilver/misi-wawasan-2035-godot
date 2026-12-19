@@ -93,17 +93,19 @@ func _build_stage() -> void:
 	_ui_panel.size = Vector2(640, 480)
 	add_child(_ui_panel)
 
-	UiTheme.make_top_bar(_ui_panel, 50.0, UiTheme.GOLD)
+	UiTheme.make_top_bar(_ui_panel, 56.0, UiTheme.GOLD)
 
 	_top_bars = Control.new()
-	_top_bars.size = Vector2(640, 50)
+	_top_bars.size = Vector2(640, 56)
 	_top_bars.draw.connect(_draw_cutaway_bars)
 	_ui_panel.add_child(_top_bars)
 
-	_lbl_left = _make_label(Vector2(12, 4), Vector2(300, 32), Color("#6FFFE9"), 10)
+	_lbl_left = _make_label(Vector2(12, 3), Vector2(300, 30), Color("#6FFFE9"), 10)
+	_lbl_left.add_theme_constant_override("line_spacing", 0)
 	_ui_panel.add_child(_lbl_left)
 
-	_lbl_right = _make_label(Vector2(328, 4), Vector2(300, 32), Color("#F4A261"), 10)
+	_lbl_right = _make_label(Vector2(328, 3), Vector2(300, 30), Color("#F4A261"), 10)
+	_lbl_right.add_theme_constant_override("line_spacing", 0)
 	_lbl_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ui_panel.add_child(_lbl_right)
 
@@ -406,10 +408,10 @@ func _update_telemetry(left_u: MechUnit, right_u: MechUnit) -> void:
 func _draw_cutaway_bars() -> void:
 	var lc := UiTheme.CYAN if _left_hp_r > 0.5 else (UiTheme.AMBER if _left_hp_r > 0.25 else UiTheme.CRIMSON)
 	var rc := UiTheme.AMBER if _right_hp_r > 0.35 else UiTheme.CRIMSON
-	UiTheme.draw_meter(_top_bars, Rect2(12, 36, 286, 8), _left_hp_r, lc, 10)
-	UiTheme.draw_meter(_top_bars, Rect2(342, 36, 286, 8), _right_hp_r, rc, 10)
+	UiTheme.draw_meter(_top_bars, Rect2(12, 35, 286, 8), _left_hp_r, lc, 10)
+	UiTheme.draw_meter(_top_bars, Rect2(342, 35, 286, 8), _right_hp_r, rc, 10)
 	if _right_hex_r > 0.01:
-		UiTheme.draw_meter(_top_bars, Rect2(342, 30, 140, 5), _right_hex_r, UiTheme.VIOLET)
+		UiTheme.draw_meter(_top_bars, Rect2(488, 46, 140, 5), _right_hex_r, UiTheme.VIOLET)
 
 
 func _spawn_popup(pos: Vector2, text: String, col: Color) -> void:

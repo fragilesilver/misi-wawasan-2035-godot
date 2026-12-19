@@ -64,9 +64,7 @@ var _preview_card: ColorRect
 var _preview_lbl: Label
 var _preview_bars: Control
 var _action_box: ColorRect
-var _action_lbl: Label
-var _action_hl: ColorRect
-var _action_icons: Control
+var _action_list: MenuList
 var _prompt_lbl: PromptBar
 var _banner_box: ColorRect
 var _banner_lbl: Label
@@ -440,44 +438,43 @@ func _build_hud() -> void:
 	_top_lbl = _lbl(Vector2(26, 5), Vector2(602, 18), Color("#F1F5F9"), 10)
 	_hud.add_child(_top_lbl)
 
-	_unit_card = _panel(Vector2(8, 354), Vector2(292, 98), UiTheme.GOLD, "// UNIT TELEMETRY")
+	_unit_card = _panel(Vector2(8, 344), Vector2(296, 108), UiTheme.GOLD, "// UNIT TELEMETRY")
 	_hud.add_child(_unit_card)
 
 	_paper_doll = Control.new()
-	_paper_doll.position = Vector2(8, 20)
-	_paper_doll.size = Vector2(48, 72)
+	_paper_doll.position = Vector2(8, 22)
+	_paper_doll.size = Vector2(48, 76)
 	_paper_doll.draw.connect(_draw_paper_doll)
 	_unit_card.add_child(_paper_doll)
 
+	_unit_card_lbl = _lbl(Vector2(62, 20), Vector2(226, 64), Color("#F1F5F9"), 10)
+	_unit_card_lbl.add_theme_constant_override("line_spacing", 0)
+	_unit_card.add_child(_unit_card_lbl)
+
 	_unit_bars = Control.new()
-	_unit_bars.position = Vector2(62, 20)
-	_unit_bars.size = Vector2(222, 72)
+	_unit_bars.position = Vector2(62, 88)
+	_unit_bars.size = Vector2(226, 14)
 	_unit_bars.draw.connect(_draw_unit_bars)
 	_unit_card.add_child(_unit_bars)
 
-	_unit_card_lbl = _lbl(Vector2(62, 20), Vector2(222, 74), Color("#F1F5F9"), 10)
-	_unit_card.add_child(_unit_card_lbl)
-
-	_preview_card = _panel(Vector2(308, 354), Vector2(324, 98), UiTheme.CYAN, "// TACTICAL FEED")
+	_preview_card = _panel(Vector2(310, 344), Vector2(322, 108), UiTheme.CYAN, "// TACTICAL FEED")
 	_hud.add_child(_preview_card)
+	_preview_lbl = _lbl(Vector2(10, 20), Vector2(302, 64), Color("#F1F5F9"), 10)
+	_preview_lbl.add_theme_constant_override("line_spacing", 0)
+	_preview_card.add_child(_preview_lbl)
 	_preview_bars = Control.new()
-	_preview_bars.position = Vector2(10, 78)
-	_preview_bars.size = Vector2(304, 14)
+	_preview_bars.position = Vector2(10, 88)
+	_preview_bars.size = Vector2(302, 14)
 	_preview_bars.draw.connect(_draw_preview_bars)
 	_preview_card.add_child(_preview_bars)
-	_preview_lbl = _lbl(Vector2(10, 20), Vector2(304, 74), Color("#F1F5F9"), 10)
-	_preview_card.add_child(_preview_lbl)
 
-	_action_box = _panel(Vector2(406, 152), Vector2(226, 194), UiTheme.GOLD, "// ACTION COMMAND")
+	_action_box = _panel(Vector2(394, 134), Vector2(238, 204), UiTheme.GOLD, "// ACTION COMMAND")
 	_action_box.visible = false
 	_hud.add_child(_action_box)
-	_action_hl = UiTheme.make_highlight_bar(_action_box, Vector2(6, 54), Vector2(214, 15), UiTheme.CYAN)
-	_action_icons = Control.new()
-	_action_icons.size = Vector2(226, 194)
-	_action_icons.draw.connect(_draw_action_icons)
-	_action_box.add_child(_action_icons)
-	_action_lbl = _lbl(Vector2(24, 22), Vector2(194, 166), Color("#F1F5F9"), 11)
-	_action_box.add_child(_action_lbl)
+	_action_list = MenuList.new()
+	_action_list.position = Vector2(8, 20)
+	_action_list.size = Vector2(222, 178)
+	_action_box.add_child(_action_list)
 
 	_prompt_lbl = PromptBar.new()
 	_prompt_lbl.position = Vector2(0, 456)
@@ -901,16 +898,10 @@ func _handle_pause_menu(event: InputEvent) -> void:
 
 
 func _render_pause_menu(opts: Array) -> void:
-	var lines: PackedStringArray = ["TACTICAL COMMAND", ""]
-	for i in range(opts.size()):
-		lines.append(("> " if i == pause_idx else "  ") + String(opts[i]))
-	_action_lbl.position.x = 10
-	_action_lbl.text = "\n".join(lines)
-	if _action_hl != null:
-		_action_hl.visible = true
-		_action_hl.position.y = 54.0 + float(pause_idx) * 16.0
-	if _action_icons != null:
-		_action_icons.queue_redraw()
+	var rows: Array[Dictionary] = []
+	for opt in opts:
+		rows.append({"label": String(opt), "enabled": true})
+	_action_list.configure("TACTICAL COMMAND", rows, pause_idx, 18.5, 10, false, UiTheme.GOLD)
 
 
 func _handle_cursor_free(event: InputEvent) -> void:
@@ -1643,8 +1634,6 @@ func _refresh_hud() -> void:
 		_unit_bars.queue_redraw()
 	if _preview_bars != null:
 		_preview_bars.queue_redraw()
-	if _action_icons != null:
-		_action_icons.queue_redraw()
 
 	if state == State.DEPLOY_PHASE:
 		if _deploy_selected != null:
@@ -1663,16 +1652,22 @@ func _refresh_hud() -> void:
 			ctr_txt, int(prev["shield_chance"])
 		]
 	elif state == State.ACTION_MENU:
-		var lines: PackedStringArray = ["ACTIONS — %s (AP:%d)" % [selected_unit.callsign, selected_unit.current_ap], ""]
+		var act_rows: Array[Dictionary] = []
 		for i in range(action_items.size()):
-			var prefix := "> " if i == action_idx else "  "
-			var dis := "" if bool(action_items[i]["enabled"]) else " [X]"
-			lines.append(prefix + String(action_items[i]["label"]) + dis)
-		_action_lbl.position.x = 24
-		_action_lbl.text = "\n".join(lines)
-		if _action_hl != null:
-			_action_hl.visible = true
-			_action_hl.position.y = 54.0 + float(action_idx) * 16.0
+			var it: Dictionary = action_items[i]
+			var kind := String(it["kind"])
+			var icon_id := kind
+			if kind == "ATTACK":
+				var w: WeaponData = it["weapon"]
+				match w.family:
+					WeaponData.Family.MELEE: icon_id = "MELEE"
+					WeaponData.Family.ASSAULT: icon_id = "ASSAULT"
+					WeaponData.Family.RAIL: icon_id = "RAIL"
+					WeaponData.Family.MISSILE: icon_id = "MISSILE"
+					WeaponData.Family.EMP: icon_id = "EMP"
+			var dis := "" if bool(it["enabled"]) else " [X]"
+			act_rows.append({"label": String(it["label"]) + dis, "icon": icon_id, "enabled": bool(it["enabled"])})
+		_action_list.configure("ACTIONS — %s (AP:%d)" % [selected_unit.callsign, selected_unit.current_ap], act_rows, action_idx, 19.0, 10, true, UiTheme.CYAN)
 		var cur_act: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
 		if String(cur_act["kind"]) == "ATTACK":
 			var cw: WeaponData = cur_act["weapon"]
@@ -1807,12 +1802,12 @@ func _draw_unit_bars() -> void:
 		u = selected_unit
 	if u == null:
 		return
-	# Crisp segmented AP gauge beneath the telemetry text lines
+	# Crisp segmented AP & Body HP gauges positioned cleanly below all 4 text lines
 	var ap_r := float(u.current_ap) / maxf(1.0, float(u.max_ap))
-	UiTheme.draw_meter(_unit_bars, Rect2(0, 62, 134, 8), ap_r, UiTheme.CYAN, mini(12, u.max_ap))
+	UiTheme.draw_meter(_unit_bars, Rect2(0, 2, 134, 9), ap_r, UiTheme.CYAN, mini(12, u.max_ap))
 	var bdy_r := float(u.parts["body"]["hp"]) / maxf(1.0, float(u.parts["body"]["max_hp"]))
 	var bdy_c := UiTheme.CYAN if bdy_r > 0.60 else (UiTheme.AMBER if bdy_r > 0.25 else UiTheme.CRIMSON)
-	UiTheme.draw_meter(_unit_bars, Rect2(140, 62, 80, 8), bdy_r, bdy_c)
+	UiTheme.draw_meter(_unit_bars, Rect2(140, 2, 84, 9), bdy_r, bdy_c)
 
 
 func _draw_preview_bars() -> void:
@@ -1822,36 +1817,21 @@ func _draw_preview_bars() -> void:
 	var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
 	var hit_r := float(int(prev["hit_pct"])) / 100.0
 	var h_col := UiTheme.CYAN if hit_r >= 0.75 else (UiTheme.GOLD if hit_r >= 0.50 else UiTheme.CRIMSON)
-	UiTheme.draw_meter(_preview_bars, Rect2(0, 2, 180, 9), hit_r, h_col, 10)
-	# Counter risk beacon pill
-	var ctr_col := UiTheme.CRIMSON if bool(prev["can_counter"]) else UiTheme.CYAN
-	_preview_bars.draw_rect(Rect2(190, 2, 110, 9), Color(ctr_col.r, ctr_col.g, ctr_col.b, 0.24))
-	_preview_bars.draw_rect(Rect2(190, 2, 110, 9), ctr_col, false, 1.0)
+	UiTheme.draw_meter(_preview_bars, Rect2(0, 2, 184, 10), hit_r, h_col, 10)
+	# Counter risk beacon pill with crisp text
+	var can_ctr := bool(prev["can_counter"])
+	var ctr_col := UiTheme.CRIMSON if can_ctr else UiTheme.CYAN
+	_preview_bars.draw_rect(Rect2(192, 2, 108, 10), Color(ctr_col.r, ctr_col.g, ctr_col.b, 0.22))
+	_preview_bars.draw_rect(Rect2(192, 2, 108, 10), ctr_col, false, 1.0)
+	var f: Font = ThemeDB.fallback_font
+	var badge := "COUNTER RISK" if can_ctr else "SAFE SHOT"
+	_preview_bars.draw_string(f, Vector2(204, 10), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ctr_col.lightened(0.35))
 
 
 func _draw_top_icons() -> void:
 	var w_id := String(mission_cfg.get("weather", "CLEAR"))
 	UiTheme.draw_icon(_top_icons, Vector2(10, 7), w_id, UiTheme.CYAN)
 	UiTheme.draw_icon(_top_icons, Vector2(616, 7), "FOE", UiTheme.CRIMSON)
-
-
-func _draw_action_icons() -> void:
-	if state != State.ACTION_MENU:
-		return
-	for i in range(action_items.size()):
-		var item: Dictionary = action_items[i]
-		var kind := String(item["kind"])
-		var icon_id := kind
-		var col := UiTheme.TEXT_MAIN if bool(item["enabled"]) else Color("#475569")
-		if kind == "ATTACK":
-			var w: WeaponData = item["weapon"]
-			match w.family:
-				WeaponData.Family.MELEE: icon_id = "MELEE"
-				WeaponData.Family.ASSAULT: icon_id = "ASSAULT"
-				WeaponData.Family.RAIL: icon_id = "RAIL"
-				WeaponData.Family.MISSILE: icon_id = "MISSILE"
-				WeaponData.Family.EMP: icon_id = "EMP"
-		UiTheme.draw_icon(_action_icons, Vector2(10, 56.0 + float(i) * 16.0), icon_id, col)
 
 
 func _move_cursor(dir: Vector2i) -> void:
