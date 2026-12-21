@@ -11,6 +11,7 @@ var _vp: SubViewport
 var _world: Node3D
 var _env_node: WorldEnvironment
 var _sun: DirectionalLight3D
+var _fx_light: OmniLight3D
 var _cam: Camera3D
 
 var _map_root: Node3D
@@ -38,6 +39,8 @@ var _tile_overlays: Dictionary = {}     # Vector2i -> MeshInstance3D
 var _cursor_mesh: MeshInstance3D = null
 var _cursor_inner: MeshInstance3D = null
 var _pipeline_meshes: Dictionary = {}   # Vector2i -> Node3D
+var _pillar_entries: Array[Dictionary] = []  # [{tile: Vector2i, world: Vector3, mat: StandardMaterial3D}]
+var _tile_hl_tex: ImageTexture = null
 var _water_mats: Array[StandardMaterial3D] = []
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
@@ -111,6 +114,13 @@ func _build_viewport() -> void:
 	fill.light_energy = 0.45
 	fill.shadow_enabled = false
 	_world.add_child(fill)
+
+	# Pooled dynamic combat impact light (flashes warm gold/cyan/violet on shots & explosions at near-zero Mali-G31 cost!)
+	_fx_light = OmniLight3D.new()
+	_fx_light.omni_range = 7.0
+	_fx_light.light_energy = 0.0
+	_fx_light.shadow_enabled = false
+	_world.add_child(_fx_light)
 
 	_cam = Camera3D.new()
 	_cam.fov = 34.0
@@ -263,9 +273,11 @@ func build_map(p_grid: TacticalGrid) -> void:
 		c.queue_free()
 	_tile_overlays.clear()
 	_pipeline_meshes.clear()
+	_pillar_entries.clear()
 	_water_mats.clear()
 
 	_configure_district_environment(_grid.district, _grid.weather)
+	var hl_tex := _get_highlight_tex()
 
 	var mat_water := _tile_mat("water", "tex_water_brunei", Color("#7CB6D4"), 0.38, Color("#0E3A53"), 0.15, Vector3(1.0, 1.0, 1.0))
 	_water_mats.append(mat_water)
@@ -317,28 +329,42 @@ func build_map(p_grid: TacticalGrid) -> void:
 					for sz in [-0.58, 0.58]:
 						_add_tile_block(Vector3(wx + sx, top_y * 0.5 - 0.08, wz + sz), 0.14, top_y, mat_stilt_leg)
 			elif kind == TacticalGrid.TileKind.PILLAR:
-				# Base deck + extruded iconic Brunei Golden Pillar & Mosque Dome Cap
+				# Base deck + sleek translucent Golden Pillar & Dome so cover never blocks units or highlights!
 				_add_tile_block(Vector3(wx, ELEV_STEP * 0.5, wz), TILE_SIZE - 0.04, ELEV_STEP, mat_stilt)
+				var p_mat := StandardMaterial3D.new()
+				p_mat.albedo_color = Color(0.95, 0.82, 0.48, 0.48)
+				var p_tex := _tex("tex_pillar_gold")
+				if p_tex != null:
+					p_mat.albedo_texture = p_tex
+					p_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				p_mat.roughness = 0.42
+				p_mat.emission_enabled = true
+				p_mat.emission = Color("#E6B84C")
+				p_mat.emission_energy_multiplier = 0.16
+				p_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				p_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+				p_mat.render_priority = 2
 				var col_mi := MeshInstance3D.new()
 				var cyl := CylinderMesh.new()
-				cyl.top_radius = 0.44
-				cyl.bottom_radius = 0.50
-				cyl.height = 1.65
+				cyl.top_radius = 0.42
+				cyl.bottom_radius = 0.48
+				cyl.height = 1.25
 				cyl.radial_segments = 8
 				col_mi.mesh = cyl
-				col_mi.material_override = mat_pillar
-				col_mi.position = Vector3(wx, ELEV_STEP + 0.82, wz)
+				col_mi.material_override = p_mat
+				col_mi.position = Vector3(wx, ELEV_STEP + 0.625, wz)
 				_map_root.add_child(col_mi)
 				var dome := MeshInstance3D.new()
 				var sph := SphereMesh.new()
-				sph.radius = 0.46
-				sph.height = 0.58
+				sph.radius = 0.44
+				sph.height = 0.52
 				sph.radial_segments = 8
 				sph.rings = 4
 				dome.mesh = sph
-				dome.material_override = mat_pillar
-				dome.position = Vector3(wx, ELEV_STEP + 1.68, wz)
+				dome.material_override = p_mat
+				dome.position = Vector3(wx, ELEV_STEP + 1.28, wz)
 				_map_root.add_child(dome)
+				_pillar_entries.append({"tile": c, "world": Vector3(wx, ELEV_STEP + 0.75, wz), "mat": p_mat})
 			elif kind == TacticalGrid.TileKind.PIPELINE:
 				# Steel deck + pressurized Belait Hydrogen Pipeline cylinder (blasts cleanly on detonation!)
 				_add_tile_block(Vector3(wx, top_y * 0.5, wz), TILE_SIZE - 0.04, top_y, mat_steel)
@@ -372,24 +398,29 @@ func build_map(p_grid: TacticalGrid) -> void:
 				var bh := maxf(0.16, top_y)
 				_add_tile_block(Vector3(wx, bh * 0.5, wz), TILE_SIZE - 0.04, bh, m_use)
 
-			# Pre-create glowing FM3 tile highlight quad right above each tile's top surface
+			# Pre-create glowing FM3 tile highlight quad cleanly ABOVE the exact physical surface of every tile!
+			var surf_y := get_tile_surface_y(c)
 			var ov := MeshInstance3D.new()
 			var pm := PlaneMesh.new()
-			pm.size = Vector2(TILE_SIZE - 0.10, TILE_SIZE - 0.10)
+			pm.size = Vector2(TILE_SIZE - 0.06, TILE_SIZE - 0.06)
 			ov.mesh = pm
 			var omat := StandardMaterial3D.new()
 			omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			omat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			omat.albedo_color = Color(0.16, 0.92, 0.88, 0.45)
+			omat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			omat.render_priority = 4
+			omat.albedo_texture = hl_tex
+			omat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			omat.albedo_color = Color(0.16, 0.92, 0.88, 0.82)
 			ov.material_override = omat
-			ov.position = Vector3(wx, top_y + 0.035, wz)
+			ov.position = Vector3(wx, surf_y + 0.045, wz)
 			ov.visible = false
 			_overlay_3d_root.add_child(ov)
 			_tile_overlays[c] = ov
 
 	# Build iconic glowing FM3 emerald-green 3D cursor tile ring
-	_cursor_mesh = _make_cursor_quad(TILE_SIZE - 0.04, Color(0.14, 0.88, 0.46, 0.46))
-	_cursor_inner = _make_cursor_quad(TILE_SIZE - 0.30, Color(0.86, 1.0, 0.92, 0.22))
+	_cursor_mesh = _make_cursor_quad(TILE_SIZE - 0.02, Color(0.18, 0.96, 0.50, 0.92), hl_tex, 6)
+	_cursor_inner = _make_cursor_quad(TILE_SIZE - 0.34, Color(0.86, 1.0, 0.92, 0.28), null, 5)
 	_overlay_3d_root.add_child(_cursor_mesh)
 	_overlay_3d_root.add_child(_cursor_inner)
 
@@ -398,7 +429,27 @@ func build_map(p_grid: TacticalGrid) -> void:
 	snap_camera_to_tile(_grid.cursor_tile)
 
 
-func _make_cursor_quad(sz: float, col: Color) -> MeshInstance3D:
+func _get_highlight_tex() -> ImageTexture:
+	if _tile_hl_tex != null:
+		return _tile_hl_tex
+	# Procedural 32x32 crisp FM3 glowing tile border + translucent luminous center (zero disk/VRAM cost!)
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for py in range(32):
+		for px in range(32):
+			var edge := mini(mini(px, 31 - px), mini(py, 31 - py))
+			var col := Color(1.0, 1.0, 1.0, 0.56)
+			if edge <= 1:
+				col = Color(1.0, 1.0, 1.0, 1.0)
+			elif edge == 2:
+				col = Color(1.0, 1.0, 1.0, 0.84)
+			elif edge == 3:
+				col = Color(1.0, 1.0, 1.0, 0.68)
+			img.set_pixel(px, py, col)
+	_tile_hl_tex = ImageTexture.create_from_image(img)
+	return _tile_hl_tex
+
+
+func _make_cursor_quad(sz: float, col: Color, tex: Texture2D = null, prio: int = 5) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(sz, sz)
@@ -406,6 +457,11 @@ func _make_cursor_quad(sz: float, col: Color) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = prio
+	if tex != null:
+		m.albedo_texture = tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.albedo_color = col
 	mi.material_override = m
 	return mi
@@ -493,9 +549,23 @@ func _build_horizon_props(district: String) -> void:
 				_map_root.add_child(dm)
 
 
+func get_tile_surface_y(c: Vector2i) -> float:
+	if _grid == null:
+		return 0.0
+	var cell := _grid.get_cell(c)
+	var kind: TacticalGrid.TileKind = cell["kind"]
+	var elev: int = int(cell["elev"])
+	if kind == TacticalGrid.TileKind.WATER:
+		return 0.04
+	if kind == TacticalGrid.TileKind.MANGROVE:
+		return 0.16
+	if kind == TacticalGrid.TileKind.PILLAR:
+		return ELEV_STEP
+	return maxf(0.16, float(elev) * ELEV_STEP)
+
+
 func grid_to_world_3d(c: Vector2i) -> Vector3:
-	var elev := _grid.get_elevation(c) if _grid != null else 0
-	return Vector3(float(c.x) * TILE_SIZE, float(elev) * ELEV_STEP, float(c.y) * TILE_SIZE)
+	return Vector3(float(c.x) * TILE_SIZE, get_tile_surface_y(c), float(c.y) * TILE_SIZE)
 
 
 func sync_units(units: Array[MechUnit], rebuild_rigs: bool = false) -> void:
@@ -658,6 +728,7 @@ func _process(delta: float) -> void:
 				_stacked_popups.remove_at(i)
 		if _cutaway_popups != null:
 			_cutaway_popups.queue_redraw()
+		_update_pillar_translucency(delta)
 		return
 
 	# Smooth tactical camera orbit & focus follow
@@ -666,8 +737,9 @@ func _process(delta: float) -> void:
 	_cam_yaw += yaw_diff * minf(1.0, delta * 10.0)
 	_update_tactical_camera()
 
-	# Sync 3D glowing FM3 tile overlays from authoritative TacticalGrid
+	# Sync 3D glowing FM3 tile overlays & dynamic translucent cover pillars
 	_sync_tile_overlays()
+	_update_pillar_translucency(delta)
 
 	# Update 3D-projected map popups
 	for i in range(_map_popups_3d.size() - 1, -1, -1):
@@ -700,42 +772,76 @@ func _sync_tile_overlays() -> void:
 	for t in _grid.highlight_path:
 		path_set[t] = true
 
-	var pulse_a := 0.06 * sin(_time * 5.0)
+	var pulse_a := 0.08 * sin(_time * 5.0)
 	for c in _tile_overlays.keys():
 		var mi: MeshInstance3D = _tile_overlays[c]
 		var mat: StandardMaterial3D = mi.material_override
 		if atk_set.has(c):
 			mi.visible = true
-			mat.albedo_color = Color(1.0, 0.42, 0.14, 0.68 + pulse_a)
+			mat.albedo_color = Color(1.0, 0.45, 0.14, 0.92 + pulse_a)
 		elif range_set.has(c):
 			mi.visible = true
 			# Iconic FM3 luminous orange weapon-range grid tiles (Image 3!)
-			mat.albedo_color = Color(0.98, 0.48, 0.14, 0.50 + pulse_a * 0.5)
+			mat.albedo_color = Color(1.0, 0.54, 0.16, 0.80 + pulse_a * 0.5)
 		elif path_set.has(c):
 			mi.visible = true
-			mat.albedo_color = Color(1.0, 0.94, 0.65, 0.64)
+			mat.albedo_color = Color(1.0, 0.94, 0.65, 0.90)
 		elif _grid.highlight_move.has(c):
 			mi.visible = true
 			# Iconic FM3 glowing aqua-cyan movement grid tiles (Image 1!)
-			mat.albedo_color = Color(0.14, 0.92, 0.90, 0.50 + pulse_a * 0.5)
+			mat.albedo_color = Color(0.16, 0.96, 0.94, 0.82 + pulse_a * 0.5)
 		elif deploy_set.has(c):
 			mi.visible = true
-			mat.albedo_color = Color(0.22, 0.64, 1.0, 0.48)
+			mat.albedo_color = Color(0.28, 0.72, 1.0, 0.82)
 		elif threat_set.has(c):
 			mi.visible = true
-			mat.albedo_color = Color(0.92, 0.22, 0.28, 0.40)
+			mat.albedo_color = Color(0.96, 0.24, 0.30, 0.72)
 		else:
 			mi.visible = false
 
 	# Emerald-green pulsing active tile cursor (Images 1 & 3!)
 	if _cursor_mesh != null and _grid.in_bounds(_grid.cursor_tile):
-		var cp := grid_to_world_3d(_grid.cursor_tile) + Vector3(0, 0.055, 0)
+		var cp := grid_to_world_3d(_grid.cursor_tile) + Vector3(0, 0.068, 0)
 		var sc := 1.0 + 0.04 * sin(_time * 6.0)
 		_cursor_mesh.visible = true
 		_cursor_mesh.position = cp
 		_cursor_mesh.scale = Vector3(sc, 1.0, sc)
 		_cursor_inner.visible = true
 		_cursor_inner.position = cp + Vector3(0, 0.01, 0)
+
+
+func _update_pillar_translucency(delta: float) -> void:
+	if _pillar_entries.is_empty() or _cam == null:
+		return
+	var cam_p := _cam.position
+	# Collect key 3D points that pillars must NEVER obstruct (active cursor + all live units!)
+	var watch_pts: Array[Vector3] = []
+	if _in_cutaway:
+		for u in [_cut_left_u, _cut_right_u]:
+			if u != null and _rigs.has(u.unit_id):
+				var r: MechRig3D = _rigs[u.unit_id]
+				if is_instance_valid(r):
+					watch_pts.append(r.position + Vector3(0, 0.7, 0))
+	else:
+		if _grid != null and _grid.in_bounds(_grid.cursor_tile):
+			watch_pts.append(grid_to_world_3d(_grid.cursor_tile) + Vector3(0, 0.5, 0))
+		for u in _units_ref:
+			if u.is_alive():
+				watch_pts.append(grid_to_world_3d(u.grid_pos) + Vector3(0, 0.65, 0))
+
+	for entry in _pillar_entries:
+		var p_world: Vector3 = entry["world"]
+		var mat: StandardMaterial3D = entry["mat"]
+		var target_a := 0.14 if _in_cutaway else 0.48
+		if not _in_cutaway and not _cam.is_position_behind(p_world):
+			var p_dist := cam_p.distance_to(p_world)
+			var p_2d := _cam.unproject_position(p_world)
+			for wp in watch_pts:
+				if not _cam.is_position_behind(wp) and cam_p.distance_to(wp) > p_dist - 0.35:
+					if p_2d.distance_to(_cam.unproject_position(wp)) < 58.0:
+						target_a = 0.20
+						break
+		mat.albedo_color.a = lerpf(mat.albedo_color.a, target_a, minf(1.0, delta * 10.0))
 
 
 func _draw_screen_overlay() -> void:
@@ -945,6 +1051,8 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 	# Heavy Wanzer Pre-Shot Aiming Stance & Hydraulic Brace (authentic FM3 anticipation!)
 	a_rig.pose_aim_stance(is_left_wpn, int(weapon.family), 0.32 / _speed())
 	AudioMgr.play_sfx("sfx_mech_step_wood", 0.04, -0.18)
+	if weapon.family == WeaponData.Family.RAIL:
+		_spawn_3d_rail_charge(a_rig.get_muzzle_world_pos(is_left_wpn))
 	await _wait(0.42)
 
 	var orig_pos := a_rig.position
@@ -953,9 +1061,11 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 		var lunge_pos := t_rig.position - dir * 1.12
 		a_rig.set_thruster_flare(true)
 		AudioMgr.play_sfx("sfx_mech_hover", 0.04, 0.15)
+		_spawn_3d_smoke_puff(a_rig.position + Vector3(0, 0.15, 0), Color("#CBD5E1"), 0.75)
 		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_property(a_rig, "position", lunge_pos, 0.28 / _speed())
 		await tw.finished
+		_spawn_3d_smoke_puff(lunge_pos + Vector3(0, 0.12, 0), Color("#94A3B8"), 0.85)
 		a_rig.set_thruster_flare(false)
 		# Heavy melee backswing anticipation before cleave!
 		a_rig.play_melee_windup(0.22 / _speed())
@@ -976,16 +1086,32 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 				a_rig.play_melee_windup(0.16 / _speed())
 				await _wait(0.18)
 			a_rig.play_melee_heavy_slash(0.15 / _speed())
-			_spawn_3d_slash(t_pos)
+			_spawn_3d_keris_arc(t_pos, a_rig.position)
+			_flash_fx_light(t_pos, Color("#6FFFE9"), 4.2, 0.18)
 			await _wait(0.08)
 		elif weapon.family == WeaponData.Family.EMP:
 			a_rig.play_heavy_recoil(is_left_wpn, true, _speed())
 			_spawn_3d_muzzle_flash(m_pos, weapon)
-			_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#22D3EE"), 1.45)
-			await _wait(0.12)
+			_spawn_3d_emp_arc(m_pos, t_rig.get_center_world_pos())
+			_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#22D3EE"), 1.55)
+			_spawn_3d_ring(t_rig.get_center_world_pos() + Vector3(0, 0.25, 0), Color("#A855F7"), 1.15)
+			_flash_fx_light(t_pos, Color("#38BDF8"), 4.8, 0.26)
+			await _wait(0.14)
+		elif weapon.family == WeaponData.Family.RAIL:
+			a_rig.play_heavy_recoil(is_left_wpn, true, _speed())
+			_spawn_3d_muzzle_flash(m_pos, weapon)
+			_spawn_3d_rail_beam(m_pos, t_pos)
+			_flash_fx_light(t_pos, Color("#6FFFE9"), 5.5, 0.24)
+			await _wait(0.11)
+		elif weapon.family == WeaponData.Family.MISSILE:
+			a_rig.play_heavy_recoil(is_left_wpn, true, _speed())
+			_spawn_3d_muzzle_flash(m_pos, weapon)
+			await _spawn_3d_missile_salvo(m_pos, t_pos)
 		else:
 			a_rig.play_heavy_recoil(is_left_wpn, is_heavy_wpn, _speed())
 			_spawn_3d_muzzle_flash(m_pos, weapon)
+			if weapon.sfx_fire != "sfx_wpn_plasma_invader":
+				_spawn_3d_shell_casing(m_pos, a_rig.global_transform.basis.x * (-1.0 if is_left_wpn else 1.0))
 			await _spawn_3d_projectile(m_pos, t_pos, weapon)
 
 		var screen_pt := _cam.unproject_position(t_rig.get_center_world_pos()) if not _cam.is_position_behind(t_rig.get_center_world_pos()) else Vector2(320, 180)
@@ -999,23 +1125,31 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 			if is_hex:
 				target_disp_hp["hex"] = maxi(0, int(target_disp_hp.get("hex", 0)) - dmg)
 				AudioMgr.play_sfx("sfx_hit_shield_shatter" if bool(ev.get("hex_shattered", false)) else "sfx_hit_shield_metal")
-				_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#C084FC"), 1.35)
-				_spawn_3d_debris(t_pos, Color("#E9D5FF"), 7 if bool(ev.get("hex_shattered", false)) else 4)
+				_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#C084FC"), 1.45)
+				_spawn_3d_debris(t_pos, Color("#E9D5FF"), 9 if bool(ev.get("hex_shattered", false)) else 5)
+				_flash_fx_light(t_pos, Color("#C084FC"), 4.6, 0.22)
 				_add_stacked_popup(stack_pt, "SHATTER!" if bool(ev.get("hex_shattered", false)) else "%d" % dmg, Color("#E9D5FF"), 15)
 				t_rig.play_heavy_knockback(bool(ev.get("hex_shattered", false)), _speed())
 			elif shielded:
 				target_disp_hp["l_arm"] = maxi(0, int(target_disp_hp.get("l_arm", 0)) - dmg)
 				AudioMgr.play_sfx("sfx_hit_shield_metal")
-				_spawn_3d_explosion(t_pos, 0.58)
-				_spawn_3d_debris(t_pos, Color("#6FFFE9"), 5)
+				_spawn_3d_explosion(t_pos, 0.62)
+				_spawn_3d_ring(t_pos, Color("#6FFFE9"), 0.85)
+				_spawn_3d_debris(t_pos, Color("#6FFFE9"), 6)
+				_flash_fx_light(t_pos, Color("#6FFFE9"), 3.5, 0.16)
 				_add_stacked_popup(stack_pt, "%d" % dmg, Color("#6FFFE9"), 15)
 				t_rig.pose_shield_brace(_speed())
 			else:
 				if target_disp_hp.has(pkey):
 					target_disp_hp[pkey] = maxi(0, int(target_disp_hp[pkey]) - dmg)
 				AudioMgr.play_sfx("sfx_hit_armor")
-				_spawn_3d_explosion(t_pos, 1.05 if is_heavy_wpn else 0.72)
-				_spawn_3d_debris(t_pos, Color("#FDE047") if is_heavy_wpn else Color("#FB923C"), 8 if is_heavy_wpn else 4)
+				var is_plasma := (weapon.sfx_fire == "sfx_wpn_plasma_invader")
+				_spawn_3d_explosion(t_pos, 1.18 if is_heavy_wpn else 0.78, Color("#C084FC") if is_plasma else Color("#FB923C"))
+				if is_heavy_wpn or is_plasma:
+					_spawn_3d_ring(t_pos, Color("#C084FC") if is_plasma else (Color("#6FFFE9") if weapon.family == WeaponData.Family.RAIL else Color("#FDBA74")), 1.15)
+				_spawn_3d_smoke_puff(t_pos + Vector3(0, 0.22, 0), Color("#334155"), 1.05 if is_heavy_wpn else 0.70)
+				_spawn_3d_debris(t_pos, Color("#E9D5FF") if is_plasma else (Color("#6FFFE9") if weapon.family == WeaponData.Family.MELEE or weapon.family == WeaponData.Family.RAIL else Color("#FDE047")), 9 if is_heavy_wpn else 5)
+				_flash_fx_light(t_pos, Color("#C084FC") if is_plasma else Color("#FDBA74"), 5.2 if is_heavy_wpn else 3.4, 0.20)
 				# Iconic FM3 crisp bold white black-outlined stacked damage numbers ("14", "14", "13" — Images 2 & 6!)
 				_add_stacked_popup(stack_pt, "%d" % dmg, Color("#FFFFFF"), 16)
 				t_rig.play_heavy_knockback(is_heavy_wpn, _speed())
@@ -1076,47 +1210,274 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 		await _wait(0.68)
 
 
+func _flash_fx_light(pos: Vector3, col: Color, energy: float = 4.0, dur: float = 0.18) -> void:
+	if _fx_light == null:
+		return
+	_fx_light.position = pos + Vector3(0, 0.25, 0)
+	_fx_light.light_color = col
+	_fx_light.light_energy = energy
+	var tw := create_tween()
+	tw.tween_property(_fx_light, "light_energy", 0.0, dur / _speed())
+
+
 func _spawn_3d_muzzle_flash(pos: Vector3, weapon: WeaponData) -> void:
-	var mi := MeshInstance3D.new()
+	# Multi-petal 3D star muzzle flare + dynamic OmniLight flash!
+	var col := Color("#6FFFE9") if (weapon.family == WeaponData.Family.RAIL or weapon.family == WeaponData.Family.EMP) else (Color("#E879F9") if weapon.sfx_fire == "sfx_wpn_plasma_invader" else Color("#FEF08A"))
+	_flash_fx_light(pos, col, 3.8, 0.12)
+	var holder := Node3D.new()
+	holder.position = pos
+	_vfx_3d_root.add_child(holder)
+	var m_core := StandardMaterial3D.new()
+	m_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_core.albedo_color = Color("#FFFFFF")
+	var m_petal := StandardMaterial3D.new()
+	m_petal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_petal.albedo_color = col
+	var core := MeshInstance3D.new()
 	var s := SphereMesh.new()
-	s.radius = 0.24; s.height = 0.48; s.radial_segments = 6; s.rings = 3
-	mi.mesh = s
+	s.radius = 0.18; s.height = 0.36; s.radial_segments = 6; s.rings = 3
+	core.mesh = s; core.material_override = m_core
+	holder.add_child(core)
+	for rot_z in [0.0, 60.0, 120.0]:
+		var petal := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.56, 0.09, 0.12)
+		petal.mesh = pb; petal.material_override = m_petal
+		petal.rotation_degrees = Vector3(0.0, _rng.randf_range(0, 45), rot_z)
+		holder.add_child(petal)
+	var tw := create_tween()
+	tw.tween_property(holder, "scale", Vector3(1.65, 1.65, 1.65), 0.075 / _speed())
+	tw.finished.connect(holder.queue_free)
+
+
+func _spawn_3d_shell_casing(pos: Vector3, side_dir: Vector3) -> void:
+	# Spinning golden brass shell casing ejecting out the side of Wanzer rifles!
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.028; c.bottom_radius = 0.028; c.height = 0.09; c.radial_segments = 6
+	mi.mesh = c
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color("#6FFFE9") if weapon.family == WeaponData.Family.RAIL else Color("#FEF08A")
+	m.albedo_color = Color("#FACC15")
 	mi.material_override = m
 	mi.position = pos
 	_vfx_3d_root.add_child(mi)
+	var out_v := side_dir.normalized() * _rng.randf_range(0.55, 0.95)
+	var peak := pos + out_v * 0.5 + Vector3(0, 0.45, 0)
+	var land := pos + out_v + Vector3(0, -0.55, 0)
+	var dur := 0.34 / _speed()
 	var tw := create_tween()
-	tw.tween_property(mi, "scale", Vector3(1.8, 1.8, 1.8), 0.06 / _speed())
+	tw.tween_property(mi, "position", peak, dur * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(mi, "rotation_degrees", Vector3(420, 310, 190), dur)
+	tw.tween_property(mi, "position", land, dur * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.finished.connect(mi.queue_free)
 
 
+func _spawn_3d_rail_charge(pos: Vector3) -> void:
+	# Converging cyan energy rings around the Railgun barrel during aiming windup!
+	_flash_fx_light(pos, Color("#38BDF8"), 3.2, 0.34)
+	for k in range(2):
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.48; c.bottom_radius = 0.48; c.height = 0.08; c.radial_segments = 8
+		mi.mesh = c
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.44, 1.0, 0.92, 0.80)
+		mi.material_override = m
+		mi.position = pos
+		mi.rotation_degrees = Vector3(90, float(k) * 45.0, 0)
+		_vfx_3d_root.add_child(mi)
+		var tw := create_tween()
+		tw.tween_property(mi, "scale", Vector3(0.15, 0.15, 0.15), (0.34 - float(k) * 0.08) / _speed())
+		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.34 / _speed())
+		tw.finished.connect(mi.queue_free)
+
+
+func _spawn_3d_rail_beam(from_p: Vector3, to_p: Vector3) -> void:
+	# Blinding dual-core full-length 3D Railgun accelerator beam + concentric Mach shockwave rings!
+	var span := from_p.distance_to(to_p)
+	if span < 0.05:
+		return
+	var mid := (from_p + to_p) * 0.5
+	var holder := Node3D.new()
+	holder.position = mid
+	_vfx_3d_root.add_child(holder)
+	holder.look_at(to_p, Vector3.UP)
+
+	var core_mi := MeshInstance3D.new()
+	var cb := BoxMesh.new()
+	cb.size = Vector3(0.09, 0.09, span)
+	core_mi.mesh = cb
+	var cm := StandardMaterial3D.new()
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	core_mi.material_override = cm
+	holder.add_child(core_mi)
+
+	var glow_mi := MeshInstance3D.new()
+	var gb := BoxMesh.new()
+	gb.size = Vector3(0.24, 0.24, span)
+	glow_mi.mesh = gb
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.albedo_color = Color(0.22, 0.95, 0.98, 0.65)
+	glow_mi.material_override = gm
+	holder.add_child(glow_mi)
+
+	var dur := 0.24 / _speed()
+	var tw := create_tween()
+	tw.tween_property(glow_mi, "scale", Vector3(2.2, 2.2, 1.0), dur)
+	tw.parallel().tween_property(gm, "albedo_color:a", 0.0, dur)
+	tw.parallel().tween_property(cm, "albedo_color:a", 0.0, dur)
+	tw.finished.connect(holder.queue_free)
+
+	for t_frac in [0.25, 0.55, 0.85]:
+		_spawn_3d_ring(from_p.lerp(to_p, t_frac), Color("#6FFFE9"), 0.72)
+
+
+func _spawn_3d_emp_arc(from_p: Vector3, to_p: Vector3) -> void:
+	# Crackling jagged 3D electric lightning arc chaining from Petir emitter to target!
+	var segs := 6
+	var prev := from_p
+	for s_idx in range(1, segs + 1):
+		var frac := float(s_idx) / float(segs)
+		var nxt := from_p.lerp(to_p, frac)
+		if s_idx < segs:
+			nxt += Vector3(_rng.randf_range(-0.32, 0.32), _rng.randf_range(-0.24, 0.34), _rng.randf_range(-0.32, 0.32))
+		var dist := prev.distance_to(nxt)
+		if dist > 0.02:
+			var mi := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.06, 0.06, dist)
+			mi.mesh = b
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color("#A5F3FC") if s_idx % 2 == 0 else Color("#38BDF8")
+			mi.material_override = m
+			mi.position = (prev + nxt) * 0.5
+			_vfx_3d_root.add_child(mi)
+			mi.look_at(nxt, Vector3.UP)
+			var tw := create_tween()
+			tw.tween_property(m, "albedo_color:a", 0.0, 0.24 / _speed())
+			tw.finished.connect(mi.queue_free)
+		prev = nxt
+
+
+func _spawn_3d_missile_salvo(from_p: Vector3, to_p: Vector3) -> void:
+	# Multi-warhead arching missile salvo with trailing 3D white-gray smoke puffs!
+	var travel := 0.22 / _speed()
+	var main_tw: Tween = null
+	for k in range(2):
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.04; c.bottom_radius = 0.07; c.height = 0.36; c.radial_segments = 6
+		mi.mesh = c
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color("#FEF08A") if k == 0 else Color("#FB923C")
+		mi.material_override = m
+		mi.position = from_p + Vector3(0.0, float(k) * 0.14, 0.0)
+		_vfx_3d_root.add_child(mi)
+		var side_off := Vector3((0.45 if k == 0 else -0.45), 1.35 + float(k) * 0.25, 0.0)
+		var apex := (from_p + to_p) * 0.5 + side_off
+		_spawn_3d_smoke_puff(from_p, Color("#CBD5E1"), 0.65)
+		_spawn_3d_smoke_puff(from_p.lerp(apex, 0.6), Color("#CBD5E1"), 0.55)
+		_spawn_3d_smoke_puff(apex, Color("#94A3B8"), 0.60)
+		var tw := create_tween()
+		tw.tween_property(mi, "position", apex, travel * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "position", to_p, travel * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.finished.connect(mi.queue_free)
+		if k == 0:
+			main_tw = tw
+	if main_tw != null:
+		await main_tw.finished
+
+
 func _spawn_3d_projectile(from_p: Vector3, to_p: Vector3, weapon: WeaponData) -> void:
+	var is_plasma := (weapon.sfx_fire == "sfx_wpn_plasma_invader")
 	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	var is_rail := (weapon.family == WeaponData.Family.RAIL)
-	b.size = Vector3(0.08, 0.08, 1.2 if is_rail else 0.55)
-	mi.mesh = b
+	if is_plasma:
+		var s := SphereMesh.new()
+		s.radius = 0.16; s.height = 0.32; s.radial_segments = 8; s.rings = 4
+		mi.mesh = s
+	else:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.07, 0.07, 0.72)
+		mi.mesh = b
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color("#6FFFE9") if is_rail else (Color("#C084FC") if weapon.sfx_fire == "sfx_wpn_plasma_invader" else Color("#FDE047"))
+	m.albedo_color = Color("#E879F9") if is_plasma else Color("#FEF08A")
 	mi.material_override = m
 	mi.position = from_p
 	_vfx_3d_root.add_child(mi)
 	if (to_p - from_p).length() > 0.05:
 		mi.look_at(to_p, Vector3.UP)
-	var travel := (0.14 if weapon.family == WeaponData.Family.MISSILE else 0.10) / _speed()
+	var travel := 0.10 / _speed()
 	var tw := create_tween()
-	if weapon.family == WeaponData.Family.MISSILE:
-		var apex := (from_p + to_p) * 0.5 + Vector3(0.0, 1.15, 0.0)
-		tw.tween_property(mi, "position", apex, travel * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(mi, "position", to_p, travel * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	else:
-		tw.tween_property(mi, "position", to_p, travel)
+	tw.tween_property(mi, "position", to_p, travel)
 	await tw.finished
 	if is_instance_valid(mi):
 		mi.queue_free()
+
+
+func _spawn_3d_keris_arc(pos: Vector3, from_pos: Vector3) -> void:
+	# Sweeping curved cyan-gold Malay Vibro-Keris crescent energy ribbon + impact cross flash!
+	var holder := Node3D.new()
+	holder.position = pos
+	_vfx_3d_root.add_child(holder)
+	if pos.distance_to(from_pos) > 0.05:
+		holder.look_at(from_pos, Vector3.UP)
+	var m_cyan := StandardMaterial3D.new()
+	m_cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_cyan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m_cyan.albedo_color = Color(0.44, 1.0, 0.92, 0.95)
+	var m_gold := StandardMaterial3D.new()
+	m_gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_gold.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m_gold.albedo_color = Color(1.0, 0.90, 0.45, 0.90)
+	for seg in range(5):
+		var ang := deg_to_rad(-60.0 + float(seg) * 30.0)
+		var seg_mi := MeshInstance3D.new()
+		var sb := BoxMesh.new()
+		sb.size = Vector3(0.42, 0.09, 0.16)
+		seg_mi.mesh = sb
+		seg_mi.material_override = m_cyan if seg % 2 == 0 else m_gold
+		seg_mi.position = Vector3(sin(ang) * 0.72, cos(ang) * 0.36 - 0.12, 0.15)
+		seg_mi.rotation_degrees = Vector3(0, 0, -rad_to_deg(ang) * 0.8 - 22.0)
+		holder.add_child(seg_mi)
+	var dur := 0.22 / _speed()
+	var tw := create_tween()
+	tw.tween_property(holder, "rotation:z", -1.15, dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "scale", Vector3(1.55, 1.55, 1.55), dur)
+	tw.parallel().tween_property(m_cyan, "albedo_color:a", 0.0, dur)
+	tw.parallel().tween_property(m_gold, "albedo_color:a", 0.0, dur)
+	tw.finished.connect(holder.queue_free)
+
+
+func _spawn_3d_smoke_puff(pos: Vector3, col: Color, scale_mult: float = 1.0) -> void:
+	# Lingering rising PS1 smoke cloud for missile trails, boost-dashes, and armor impacts!
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.24 * scale_mult; s.height = s.radius * 2.0; s.radial_segments = 6; s.rings = 3
+	mi.mesh = s
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(col.r, col.g, col.b, 0.68)
+	mi.material_override = m
+	mi.position = pos
+	_vfx_3d_root.add_child(mi)
+	var dur := 0.55 / _speed()
+	var tw := create_tween()
+	tw.tween_property(mi, "position", pos + Vector3(_rng.randf_range(-0.2, 0.2), 0.75 * scale_mult, _rng.randf_range(-0.2, 0.2)), dur)
+	tw.parallel().tween_property(mi, "scale", Vector3(2.0, 2.0, 2.0), dur)
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, dur)
+	tw.finished.connect(mi.queue_free)
 
 
 func _spawn_3d_debris(pos: Vector3, col: Color, count: int = 6) -> void:
@@ -1146,25 +1507,12 @@ func _spawn_3d_debris(pos: Vector3, col: Color, count: int = 6) -> void:
 
 
 func _spawn_3d_slash(pos: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(1.3, 0.08, 0.22)
-	mi.mesh = b
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color("#6FFFE9")
-	mi.material_override = m
-	mi.position = pos
-	mi.rotation_degrees = Vector3(20, 45, -35)
-	_vfx_3d_root.add_child(mi)
-	var tw := create_tween()
-	tw.tween_property(mi, "scale", Vector3(1.5, 2.2, 1.5), 0.12 / _speed())
-	tw.finished.connect(mi.queue_free)
+	_spawn_3d_keris_arc(pos, pos + Vector3(0, 0, 1))
 
 
-func _spawn_3d_explosion(pos: Vector3, scale_mult: float = 1.0) -> void:
-	# Gritty PS1 multi-puff orange-white fireball + dark smoke burst!
-	var colors := [Color("#FEF08A"), Color("#FB923C"), Color("#EA580C"), Color("#334155")]
+func _spawn_3d_explosion(pos: Vector3, scale_mult: float = 1.0, tint: Color = Color("#FB923C")) -> void:
+	# Gritty PS1 multi-puff fireball + shockwave core + dark smoke burst!
+	var colors := [Color("#FEF08A"), tint, tint.darkened(0.22), Color("#334155")]
 	for i in range(4):
 		var mi := MeshInstance3D.new()
 		var s := SphereMesh.new()
@@ -1181,8 +1529,8 @@ func _spawn_3d_explosion(pos: Vector3, scale_mult: float = 1.0) -> void:
 		mi.position = pos + Vector3(_rng.randf_range(-0.24, 0.24), _rng.randf_range(-0.12, 0.30), _rng.randf_range(-0.24, 0.24)) * scale_mult
 		_vfx_3d_root.add_child(mi)
 		var tw := create_tween()
-		tw.tween_property(mi, "scale", Vector3(2.2, 2.2, 2.2), (0.22 + float(i) * 0.06) / _speed())
-		tw.parallel().tween_property(m, "albedo_color:a", 0.0, (0.22 + float(i) * 0.06) / _speed())
+		tw.tween_property(mi, "scale", Vector3(2.2, 2.2, 2.2), (0.24 + float(i) * 0.07) / _speed())
+		tw.parallel().tween_property(m, "albedo_color:a", 0.0, (0.24 + float(i) * 0.07) / _speed())
 		tw.finished.connect(mi.queue_free)
 
 

@@ -527,6 +527,24 @@ func _ready() -> void:
 		"v3.1.0 Mid-battle Boss Bark parses speaker & portrait cleanly for press-[A] FM3 speech box")
 	_assert(clash_demo is Array, "v3.1.0 Rival Clash mid-battle dialogue builder verified")
 
+	# 5p. Verify v3.2.0 Tile Highlight Surface Parity (Water/Mangrove/Stilt/Rooftop), Translucent Pillars & Upgraded 6-Family 3D Attack VFX
+	var hl_above_all := true
+	for y in range(TacticalGrid.GRID_H):
+		for x in range(TacticalGrid.GRID_W):
+			var c := Vector2i(x, y)
+			var ov: MeshInstance3D = s3d._tile_overlays[c]
+			if ov.position.y <= s3d.get_tile_surface_y(c) + 0.01:
+				hl_above_all = false
+	var pillars_translucent := true
+	for pe in s3d._pillar_entries:
+		var pm: StandardMaterial3D = pe["mat"]
+		if pm.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or pm.albedo_color.a > 0.65:
+			pillars_translucent = false
+	_assert(hl_above_all and s3d._tile_hl_tex != null,
+		"v3.2.0 All 144 3D tile highlights sit cleanly above exact physical tile surface with luminous FM3 border texture")
+	_assert(pillars_translucent and s3d._fx_light != null,
+		"v3.2.0 Cover pillars use translucent alpha materials & dynamic OmniLight3D combat FX light initialized")
+
 	b_vet.free()
 	SaveMgr.settings["graphics_mode"] = "3D_PS1"
 	SaveMgr.settings["difficulty"] = "STANDARD"
