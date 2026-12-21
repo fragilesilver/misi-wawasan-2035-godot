@@ -12,6 +12,8 @@ signal _mid_dlg_finished
 var state: State = State.DIALOGUE
 var mission_cfg: Dictionary = {}
 var turn_number: int = 1
+var arena_wave: int = 1
+var arena_total_waves: int = 1
 var is_player_phase: bool = true
 var pause_idx: int = 0
 var _outro_mode: bool = false
@@ -92,6 +94,11 @@ var _end_lbl: Label
 func _ready() -> void:
 	_rng.randomize()
 	mission_cfg = CampaignDatabase.get_mission(GameState.active_mission_id)
+	arena_wave = 1
+	if bool(mission_cfg.get("is_arena", false)):
+		arena_total_waves = maxi(1, CampaignDatabase.get_arena_waves(String(mission_cfg["id"])).size())
+	else:
+		arena_total_waves = 1
 
 	grid = TacticalGrid.new()
 	add_child(grid)
@@ -792,12 +799,34 @@ func _build_rival_clash_lines(hero: MechUnit, boss: MechUnit) -> Array[Dictionar
 	return []
 
 
+func _voice_pitch_for(speaker: String, portrait: String) -> float:
+	var key := (speaker + " " + portrait).to_lower()
+	if key.contains("nura"):
+		return 0.18
+	if key.contains("meiling") or key.contains("mei-ling"):
+		return 0.24
+	if key.contains("surya"):
+		return -0.18
+	if key.contains("rashid"):
+		return -0.22
+	if key.contains("iskandar"):
+		return -0.14
+	if key.contains("zaki"):
+		return -0.06
+	if key.contains("vance") or key.contains("meridian"):
+		return 0.08
+	if key.contains("hantu") or key.contains("pemandu") or key.contains("suara") or key.contains("conductor"):
+		return -0.34
+	return 0.0
+
+
 func _show_dialogue_line() -> void:
 	var d: Dictionary = _dialogue_lines[_dialogue_idx]
 	_dlg_speaker.text = d["speaker"]
 	_dlg_text.text = d["text"]
 	if ResourceLoader.exists(d["portrait"]):
 		_dlg_portrait.texture = load(d["portrait"])
+	AudioMgr.play_sfx("sfx_ui_cursor", 0.02, _voice_pitch_for(String(d["speaker"]), String(d["portrait"])))
 	_prompt_lbl.text = "[A / Z] Continue    [START / SPACE] Skip Dialogue"
 
 
@@ -998,6 +1027,7 @@ func _pause_options() -> Array[String]:
 		"CUTAWAY MODE: %s" % String(SaveMgr.settings.get("cutaway_mode", "FULL")),
 		"ENEMY SPEED: %s" % String(SaveMgr.settings.get("enemy_speed", "NORMAL")),
 		"QUICK-SUSPEND & EXIT",
+		"RESTART MISSION",
 		"RETREAT TO HANGAR HUB",
 		"RESUME BATTLE",
 	]
@@ -1104,16 +1134,21 @@ func _handle_pause_menu(event: InputEvent) -> void:
 				SceneRouter.goto("title")
 			7:
 				_action_box.visible = false
+				AudioMgr.play_ui("sfx_ui_confirm")
+				GameState.pending_quick_state.clear()
+				SceneRouter.goto("battle")
+			8:
+				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_cancel")
 				SceneRouter.goto("hub")
-			8:
+			9:
 				_action_box.visible = false
 				state = State.CURSOR_FREE
 				_refresh_hud()
 
 
 func _resize_action_box(row_count: int, row_h: float) -> void:
-	var h := clampf(float(row_count) * row_h + 32.0, 92.0, 200.0)
+	var h := clampf(float(row_count) * row_h + 32.0, 92.0, 232.0)
 	_action_box.size.y = h
 	_action_list.size.y = h - 8.0
 	for ch in _action_box.get_children():
@@ -1618,6 +1653,9 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 					if is_3d_mode() and stage_3d != null:
 						stage_3d.focus_tile(chk.grid_pos)
 					await play_mid_battle_dialogue(_parse_bark_to_dialogue(bark, chk))
+					# Dynamic Boss Phase-2 Music Shift for dramatic second-half climax!
+					var p2_bgm := "bgm_boss_conductor" if chk.faction == "MERIDIAN" else "bgm_finale_apex"
+					AudioMgr.play_bgm(p2_bgm)
 					break
 
 	if is_player_phase:
@@ -1780,6 +1818,91 @@ func build_after_action_report(rank: String, earned_credits: int, escort_bonus: 
 	return "\n".join(lines)
 
 
+func _find_open_spawn_tile(preferred: Vector2i) -> Vector2i:
+	var occ := _occupied_map(null)
+	if grid.in_bounds(preferred) and grid.is_walkable(preferred) and not occ.has(preferred):
+		return preferred
+	for r in range(1, 6):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := preferred + Vector2i(dx, dy)
+				if grid.in_bounds(c) and grid.is_walkable(c) and not occ.has(c):
+					return c
+	return preferred
+
+
+func advance_arena_wave() -> Dictionary:
+	# Advances Operasi Benteng (10-Wave Survival) or Cabaran Jaguh (4-Stage Boss Rush)!
+	var mode_id := String(mission_cfg["id"])
+	var waves := CampaignDatabase.get_arena_waves(mode_id)
+	var cleared_idx := arena_wave - 1
+	var relic_unlocked := ""
+	if cleared_idx >= 0 and cleared_idx < waves.size():
+		var rid := String(waves[cleared_idx].get("relic", ""))
+		relic_unlocked = GameState.unlock_relic_weapon(rid)
+		if not relic_unlocked.is_empty():
+			salvaged_weapons.append("RELIC: " + relic_unlocked)
+	if String(mission_cfg.get("arena_mode", "")) == "SURVIVAL":
+		GameState.arena_best_wave = maxi(GameState.arena_best_wave, arena_wave)
+
+	# Salvage unmanned enemy frames & clear defeated enemies from previous wave to keep RAM minimal
+	for i in range(units.size() - 1, -1, -1):
+		var u: MechUnit = units[i]
+		if u.team == MechUnit.Team.ENEMY:
+			if u.is_alive() and u.pilot_ejected:
+				claim_salvaged_gear(u)
+				frames_captured += 1
+			units.remove_at(i)
+			u.queue_free()
+
+	# Inter-wave +35% Field Nanite Repair & AP Refresh for surviving Squad Enggang pilots!
+	for u in units:
+		if u.team == MechUnit.Team.PLAYER and u.is_alive():
+			for pk in ["body", "l_arm", "r_arm", "legs"]:
+				var p: Dictionary = u.parts[pk]
+				var mhp: int = int(p["max_hp"])
+				var cur: int = int(p["hp"])
+				p["hp"] = mini(mhp, cur + maxi(12, int(round(float(mhp) * 0.35))))
+			if u.hex_shield_max > 0:
+				u.hex_shield_hp = mini(u.hex_shield_max, u.hex_shield_hp + int(round(float(u.hex_shield_max) * 0.50)))
+			u.emp_jam_turns = 0
+			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos))
+
+	arena_wave += 1
+	_boss_bark_fired = false
+	_boss_clash_fired = false
+	var nxt_wave: Dictionary = waves[clampi(arena_wave - 1, 0, waves.size() - 1)]
+	var wpns := CampaignDatabase.get_weapons()
+	var sks := CampaignDatabase.get_skills()
+	var e_idx := arena_wave * 10
+	for ed in nxt_wave.get("enemies", []):
+		e_idx += 1
+		var spawn_pos := _find_open_spawn_tile(ed["pos"])
+		_spawn_enemy_archetype(String(ed["arch"]), spawn_pos, e_idx, wpns, sks)
+		var spawned := units[units.size() - 1]
+		spawned.refresh_turn_ap(grid.is_relay_tile(spawned.grid_pos))
+	var w_bgm := String(nxt_wave.get("bgm", ""))
+	if not w_bgm.is_empty():
+		AudioMgr.play_bgm(w_bgm)
+	_sync_unit_transforms()
+	_rebuild_threat_overlay()
+	add_battle_log("ENTERED %s (+35%% SQUAD REPAIR)" % String(nxt_wave.get("title", "NEXT WAVE")))
+	return {"wave": nxt_wave, "relic": relic_unlocked}
+
+
+func _announce_arena_wave(wave_dict: Dictionary, relic_unlocked: String) -> void:
+	var title_txt := String(wave_dict.get("title", "WAVE %02d" % arena_wave))
+	var banner_txt := title_txt
+	if not relic_unlocked.is_empty():
+		banner_txt = "RELIC UNLOCKED: %s!  |  %s" % [relic_unlocked.to_upper(), title_txt]
+		AudioMgr.play_ui("sfx_bnet_unlock")
+	await _show_phase_banner(banner_txt, Color("#FFD166"), 12, 1.55)
+	var dlg: Array = wave_dict.get("dialogue", [])
+	if not dlg.is_empty():
+		await play_mid_battle_dialogue(dlg)
+	_refresh_hud()
+
+
 func _check_battle_end() -> bool:
 	var active_players := 0
 	var active_enemies := 0
@@ -1808,10 +1931,26 @@ func _check_battle_end() -> bool:
 		return true
 
 	if active_enemies == 0:
+		# Multi-Wave Endgame Crucible Progression (Operasi Benteng 10-Wave / Cabaran Jaguh 4-Stage)
+		if bool(mission_cfg.get("is_arena", false)) and arena_wave < arena_total_waves:
+			var adv := advance_arena_wave()
+			call_deferred("_announce_arena_wave", adv["wave"], String(adv["relic"]))
+			return false
+
 		for u in units:
 			if u.team == MechUnit.Team.ENEMY and u.is_alive() and u.pilot_ejected:
 				claim_salvaged_gear(u)
 		frames_captured += unmanned_enemies
+		if bool(mission_cfg.get("is_arena", false)):
+			var waves := CampaignDatabase.get_arena_waves(String(mission_cfg["id"]))
+			if arena_wave - 1 >= 0 and arena_wave - 1 < waves.size():
+				var final_relic := GameState.unlock_relic_weapon(String(waves[arena_wave - 1].get("relic", "")))
+				if not final_relic.is_empty():
+					salvaged_weapons.append("RELIC: " + final_relic)
+			if String(mission_cfg.get("arena_mode", "")) == "SURVIVAL":
+				GameState.arena_best_wave = maxi(GameState.arena_best_wave, arena_total_waves)
+			elif String(mission_cfg.get("arena_mode", "")) == "BOSS_RUSH":
+				GameState.boss_rush_cleared = true
 		var rank := "S" if (turn_number <= 6 and total_player_dmg_taken < 140) else ("A" if turn_number <= 9 else "B")
 		var prev_ribbons := GameState.unlocked_ribbons.duplicate()
 		var prev_credits := GameState.credits
@@ -1842,7 +1981,16 @@ func _check_battle_end() -> bool:
 	if active_players == 0:
 		_last_victory = false
 		_end_box.visible = true
-		_end_lbl.text = "SIGNAL LOST — SQUAD INCAPACITATED\n\nAll Keris Frames offline.\n\n[A / START] Return to Hangar Hub"
+		if bool(mission_cfg.get("is_arena", false)) and String(mission_cfg.get("arena_mode", "")) == "SURVIVAL" and arena_wave > 1:
+			var cleared_w := arena_wave - 1
+			GameState.arena_best_wave = maxi(GameState.arena_best_wave, cleared_w)
+			var bonus_c := cleared_w * 200
+			GameState.credits += bonus_c
+			_end_lbl.text = "OPERASI BENTENG ENDED — WAVE %d/%d REACHED\n\nWaves Cleared: %d   |   Best Record: %d/10\nSurvival Payout: +%d BND-C (Relics kept!)\n\n[A / START] Return to Hangar Hub" % [
+				arena_wave, arena_total_waves, cleared_w, GameState.arena_best_wave, bonus_c
+			]
+		else:
+			_end_lbl.text = "SIGNAL LOST — SQUAD INCAPACITATED\n\nAll Keris Frames offline.\n\n[A / START] Return to Hangar Hub"
 		state = State.MISSION_END
 		AudioMgr.stop_ambience()
 		AudioMgr.play_bgm("bgm_defeat")
@@ -1912,8 +2060,12 @@ func _refresh_hud() -> void:
 	elif state == State.DEPLOY_PHASE:
 		_top_lbl.text = "PRE-BATTLE DEPLOY — %s  |  Swap squad on BLUE tiles  |  [Start] Begin" % String(mission_cfg["title"])
 	else:
-		_top_lbl.text = "%s%s | T%02d | %s | FOES:%d SLV:%d" % [
-			String(mission_cfg["title"]), d_tag, turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
+		var w_tag := ""
+		if bool(mission_cfg.get("is_arena", false)):
+			var am := String(mission_cfg.get("arena_mode", ""))
+			w_tag = (" | STG %d/%d" if am == "BOSS_RUSH" else " | W%02d/%02d") % [arena_wave, arena_total_waves]
+		_top_lbl.text = "%s%s%s | T%02d | %s | FOES:%d SLV:%d" % [
+			String(mission_cfg["title"]), d_tag, w_tag, turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
 		]
 
 	# Bottom FM3 Unit HUD focus (always show selected_unit during Target Select so Bottom=Player, Top=Enemy like Image 1!)

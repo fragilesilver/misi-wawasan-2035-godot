@@ -16,6 +16,9 @@ var _r_arm: Node3D
 var _hex_bubble: MeshInstance3D
 var _spark_node: Node3D
 var _thruster_flare: Node3D
+var _pilot_fig: Node3D
+var _pilot_arm: Node3D
+var _pilot_beacon: MeshInstance3D
 var in_combat_pose: bool = false
 
 var _mat_primary: StandardMaterial3D
@@ -98,6 +101,11 @@ func _clear_part_children() -> void:
 	if _hex_bubble != null and is_instance_valid(_hex_bubble):
 		_hex_bubble.queue_free()
 		_hex_bubble = null
+	if _pilot_fig != null and is_instance_valid(_pilot_fig):
+		_pilot_fig.queue_free()
+		_pilot_fig = null
+		_pilot_arm = null
+		_pilot_beacon = null
 
 
 func _make_mat(col: Color, rough: float = 0.78, metal: float = 0.22, use_tex: bool = true, emissive_e: float = 0.0) -> StandardMaterial3D:
@@ -222,6 +230,43 @@ func build_from_config(cfg: Dictionary) -> void:
 		var sp_mat := _make_mat(Color("#FF9F1C"), 0.2, 0.0, false, 2.2)
 		_add_box(_spark_node, Vector3(0.08, 0.08, 0.08), Vector3(0.18, 0.05, 0.12), sp_mat)
 		_add_box(_spark_node, Vector3(0.06, 0.06, 0.06), Vector3(-0.20, -0.08, -0.08), sp_mat)
+
+	# 9. Visible Low-Poly 3D Stranded Pilot Figure standing beside ejected Wanzer (FM3 iconic!)
+	if _ejected:
+		_build_stranded_pilot()
+
+
+func _build_stranded_pilot() -> void:
+	_pilot_fig = Node3D.new()
+	_pilot_fig.position = Vector3(0.56, 0.0, 0.28)
+	_rig_root.add_child(_pilot_fig)
+	var suit_mat := _make_mat(Color("#EA580C"), 0.65, 0.05, false)
+	var helm_mat := _make_mat(Color("#F8FAFC"), 0.35, 0.15, false)
+	var visor_mat := _make_mat(Color("#38BDF8"), 0.20, 0.20, false, 1.4)
+	var boot_mat := _make_mat(Color("#1E293B"), 0.85, 0.10, false)
+	var sh_mat := StandardMaterial3D.new()
+	sh_mat.albedo_color = Color(0.02, 0.03, 0.05, 0.55)
+	sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_add_cyl(_pilot_fig, 0.16, 0.16, 0.012, Vector3(0, 0.01, 0), sh_mat, Vector3.ZERO, 8)
+	# Boots & legs
+	_add_box(_pilot_fig, Vector3(0.06, 0.16, 0.08), Vector3(-0.045, 0.08, 0), boot_mat)
+	_add_box(_pilot_fig, Vector3(0.06, 0.16, 0.08), Vector3(0.045, 0.08, 0), boot_mat)
+	# Flight suit torso + harness
+	_add_box(_pilot_fig, Vector3(0.16, 0.20, 0.10), Vector3(0, 0.26, 0), suit_mat)
+	_add_box(_pilot_fig, Vector3(0.17, 0.05, 0.11), Vector3(0, 0.26, 0), _mat_trim)
+	# White pilot helmet + glowing cyan visor
+	_add_box(_pilot_fig, Vector3(0.13, 0.13, 0.13), Vector3(0, 0.42, 0), helm_mat)
+	_add_box(_pilot_fig, Vector3(0.11, 0.05, 0.04), Vector3(0, 0.43, 0.06), visor_mat)
+	# Left resting arm + Right waving arm pivot
+	_add_box(_pilot_fig, Vector3(0.05, 0.16, 0.05), Vector3(-0.11, 0.26, 0), suit_mat, Vector3(0, 0, 12))
+	_pilot_arm = Node3D.new()
+	_pilot_arm.position = Vector3(0.10, 0.34, 0)
+	_pilot_fig.add_child(_pilot_arm)
+	_add_box(_pilot_arm, Vector3(0.05, 0.18, 0.05), Vector3(0.02, 0.08, 0), suit_mat, Vector3(0, 0, -24))
+	# Blinking amber distress beacon flare on ground beside pilot
+	var bc_mat := _make_mat(Color("#FACC15"), 0.2, 0.0, false, 2.4)
+	_pilot_beacon = _add_cyl(_pilot_fig, 0.04, 0.06, 0.08, Vector3(0.18, 0.04, 0.10), bc_mat, Vector3.ZERO, 6)
 
 
 func _build_legs(legs_key: String) -> void:
@@ -402,6 +447,12 @@ func set_facing_grid(dir: Vector2i) -> void:
 
 
 func animate_idle(t: float) -> void:
+	if _pilot_fig != null and is_instance_valid(_pilot_fig):
+		_pilot_fig.position.y = absf(sin(t * 4.2)) * 0.04
+		if _pilot_arm != null:
+			_pilot_arm.rotation.z = sin(t * 7.5) * 0.45
+		if _pilot_beacon != null:
+			_pilot_beacon.visible = (fmod(t * 2.8, 1.0) < 0.55)
 	if _pelvis == null or _ejected or in_combat_pose:
 		return
 	if _is_hover and not _legs_broken:

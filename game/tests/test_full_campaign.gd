@@ -17,9 +17,9 @@ func _assert(cond: bool, msg: String) -> void:
 func _ready() -> void:
 	print("=== MISI WAWASAN 2035 — PHASE 4 FULL CAMPAIGN VERIFICATION ===")
 
-	# 1. Verify CampaignDatabase completeness (23 Main + 7 Side + 12 VR Sim = 42 missions)
+	# 1. Verify CampaignDatabase completeness (23 Main + 7 Side + 12 VR Sim + 2 Endgame Crucibles = 44 missions)
 	var all_m := CampaignDatabase.get_all_missions()
-	_assert(all_m.size() == 42, "CampaignDatabase contains all 42 missions (23 Main + 7 Side + 12 VR Sim)")
+	_assert(all_m.size() == 44, "CampaignDatabase contains all 44 missions (23 Main + 7 Side + 12 VR Sim + 2 Endgame Arena)")
 
 	# 2. Boot TitleScreen, CampaignHub, HangarScreen, BNetTerminal cleanly
 	for s_key in ["title", "hub", "hangar", "bnet"]:
@@ -357,14 +357,14 @@ func _ready() -> void:
 
 	GameState.completed_missions = ["M1", "M2"]
 	GameState.evaluate_ribbons()
-	_assert(GameState.get_ribbon_catalog().size() == 10 and ("FIRST_SIGNAL" in GameState.unlocked_ribbons) and ("KAMPONG_GUARDIAN" in GameState.unlocked_ribbons),
-		"Wawasan Service Ribbons catalog (10 medals) auto-unlocks earned milestones cleanly")
+	_assert(GameState.get_ribbon_catalog().size() == 12 and ("FIRST_SIGNAL" in GameState.unlocked_ribbons) and ("KAMPONG_GUARDIAN" in GameState.unlocked_ribbons),
+		"Wawasan Service Ribbons catalog (12 medals) auto-unlocks earned milestones cleanly")
 
 	var hub_ps: PackedScene = load(SceneRouter.SCENES["hub"])
 	var hub_v14: CampaignHub = hub_ps.instantiate()
 	add_child(hub_v14)
-	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 11,
-		"CampaignHub initializes Brunei 4-District Map, Service Ribbons, Archive/Jukebox & Replay menu")
+	_assert(hub_v14._brunei_map != null and CampaignHub.MAIN_ITEMS.size() == 12,
+		"CampaignHub initializes Brunei 4-District Map, Endgame Arena, Service Ribbons, Archive/Jukebox & Replay menu")
 
 	# 5k. Verify v1.9.0 Distinct Hero Chassis Sprites, Full 23-Mission Multi-Speaker Story, Mech Encyclopedia & BGM Jukebox
 	var hero_bodies: Array[String] = ["body_perahu", "body_besi", "body_kupu", "body_perisai", "body_rimba"]
@@ -587,6 +587,56 @@ func _ready() -> void:
 	b_rain_3d.free()
 	_assert(crater_ok and anim_lm_ok and weather_3d_ok,
 		"v4.1.0 3D Brunei Landmarks (animated Belait pumpjacks/flare), persistent Scorch Craters & True 3D Weather verified")
+
+	# 5s. Verify v5.0.0 Endgame Crucibles (10-Wave Survival Arena + 4-Stage Boss Rush), 4 Legendary Relics, Stranded 3D Pilots & Restart QoL
+	var wpns_v5 := CampaignDatabase.get_weapons()
+	var relics_ok := CampaignDatabase.get_relic_weapon_ids().size() == 4
+	for rid in CampaignDatabase.get_relic_weapon_ids():
+		if not wpns_v5.has(rid):
+			relics_ok = false
+	_assert(relics_ok and CampaignDatabase.get_arena_waves("ARENA_SURVIVAL").size() == 10 and CampaignDatabase.get_arena_waves("BOSS_RUSH").size() == 4,
+		"v5.0.0 Endgame catalog: 4 Legendary Relic Weapons, 10-Wave Survival Arena & 4-Stage Ace Boss Rush loaded cleanly")
+
+	GameState.reset_new_campaign(false)
+	GameState.active_mission_id = "ARENA_SURVIVAL"
+	var b_arena: BattleScene = battle_ps.instantiate()
+	add_child(b_arena)
+	var pre_arena_w := b_arena.arena_wave
+	var p_opts := b_arena._pause_options()
+	b_arena.units[0].parts["body"]["hp"] = 50
+	b_arena.arena_wave = 3
+	var adv_res := b_arena.advance_arena_wave()
+	var repaired_hp: int = int(b_arena.units[0].parts["body"]["hp"])
+	_assert(pre_arena_w == 1 and b_arena.arena_total_waves == 10 and b_arena.arena_wave == 4 and repaired_hp > 50 and ("gema_zero" in GameState.weapon_inventory) and not String(adv_res["relic"]).is_empty(),
+		"v5.0.0 Operasi Benteng advances waves cleanly, auto-repairs squad (+35%% -> %d HP) & unlocks Gema-Zero Relic on Wave 3!" % repaired_hp)
+	_assert(("RESTART MISSION" in p_opts) and GameState.arena_best_wave == 3,
+		"v5.0.0 Pause Menu includes RESTART MISSION QoL & tracks Survival Best Wave (%d/10)" % GameState.arena_best_wave)
+
+	var rig_eject := MechRig3D.new()
+	add_child(rig_eject)
+	rig_eject.build_from_config({"palette_key": "hantu", "body_key": "body_hantu", "legs_key": "legs_hover", "ejected": true})
+	var has_pilot_3d := rig_eject._pilot_fig != null and rig_eject._pilot_arm != null and rig_eject._pilot_beacon != null
+	rig_eject.animate_idle(1.2)
+	rig_eject.free()
+	_assert(has_pilot_3d, "v5.0.0 MechRig3D spawns animated 3D Stranded Pilot figure & distress beacon on ejection")
+
+	GameState.boss_rush_cleared = true
+	GameState.arena_best_wave = 10
+	GameState.evaluate_ribbons()
+	SaveMgr.save_slot(4)
+	GameState.reset_new_campaign(false)
+	SaveMgr.load_slot(4)
+	_assert(GameState.arena_best_wave == 10 and GameState.boss_rush_cleared and ("BENTENG_SURVIVOR" in GameState.unlocked_ribbons) and ("JAGUH_CHAMPION" in GameState.unlocked_ribbons),
+		"v5.0.0 Arena Best Wave (10/10), Boss Rush clear & 2 Endgame Ribbons persist across Save/Load cleanly")
+
+	var hub_v5: CampaignHub = hub_ps.instantiate()
+	add_child(hub_v5)
+	hub_v5.mode = CampaignHub.Mode.ARENA
+	hub_v5._refresh()
+	_assert(hub_v5._left_lbl.text.contains("OPERASI BENTENG") and hub_v5._left_lbl.text.contains("CABARAN JAGUH"),
+		"v5.0.0 CampaignHub Endgame Arena UI displays Survival & Boss Rush gauntlets + Relic progress")
+	hub_v5.free()
+	b_arena.free()
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()

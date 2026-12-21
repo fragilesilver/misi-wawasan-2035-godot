@@ -4,7 +4,7 @@ extends Control
 ## - Deploy Next Main Mission (or FM3-style Route Split Choice / Finale Ending Choice!)
 ## - Side Operations Board (S1-S7), Mobile Hangar, B-NET 2035 Terminal, 10-Slot Save/Load.
 
-enum Mode { MAIN, SIDE_OPS, REPLAY, RIBBONS, ARCHIVE, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
+enum Mode { MAIN, SIDE_OPS, REPLAY, ARENA, RIBBONS, ARCHIVE, BANTER, OPTIONS, SAVE_SLOTS, ROUTE_SPLIT, FINALE_CHOICE, ENDING_VIEW }
 
 var mode: Mode = Mode.MAIN
 var menu_idx: int = 0
@@ -30,6 +30,7 @@ const MAIN_ITEMS: Array[Dictionary] = [
 	{"id": "NEXT", "label": "DEPLOY NEXT OPERATION"},
 	{"id": "SIDE", "label": "OPTIONAL SIDE OPERATIONS"},
 	{"id": "REPLAY", "label": "REPLAY CLEARED MISSIONS"},
+	{"id": "ARENA", "label": "ENDGAME ARENA (SURVIVAL / BOSS RUSH)"},
 	{"id": "HANGAR", "label": "MOBILE HANGAR (EQUIP / PAINT / SHOP)"},
 	{"id": "BNET", "label": "B-NET 2035 TERMINAL"},
 	{"id": "RIBBONS", "label": "SERVICE RIBBONS (MEDALS)"},
@@ -283,11 +284,12 @@ func _refresh() -> void:
 			_map_district = String(nxt["district"])
 			var pilots_txt := ", ".join(GameState.unlocked_pilots).to_upper()
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C  |  DIFF: %s\n\nACTIVE SQUAD:\n%s\n\nCLEARED: %d  |  S-RANKS: %d\nVAULTS: %d/7  |  RIBBONS: %d/10" % [
+			_right_lbl.text = "NEXT MAIN OPERATION:\n%s\n\nDISTRICT: %s  |  WEATHER: %s\nREWARD: %d BND-C  |  DIFF: %s\n\nACTIVE SQUAD:\n%s\n\nCLEARED: %d  |  S-RANKS: %d  |  RELICS: %d/4\nVAULTS: %d/7  |  RIBBONS: %d/%d" % [
 				String(nxt["title"]), String(nxt["district"]), String(nxt["weather"]),
 				int(nxt["reward"]), String(SaveMgr.settings.get("difficulty", "STANDARD")),
 				pilots_txt, GameState.completed_missions.size(),
-				GameState.count_s_ranks(), GameState.bnet_unlocked_vaults.size(), GameState.unlocked_ribbons.size()
+				GameState.count_s_ranks(), GameState.count_unlocked_relics(),
+				GameState.bnet_unlocked_vaults.size(), GameState.unlocked_ribbons.size(), GameState.get_ribbon_catalog().size()
 			]
 			_prompt_lbl.text = "[D-Pad] Select    [A / Z] Open    [B / X] Clear Notice"
 
@@ -334,11 +336,41 @@ func _refresh() -> void:
 				]
 				_prompt_lbl.text = "[Up/Down] Choose Mission    [A / Z] Replay Op    [B / X] Back"
 
+		Mode.ARENA:
+			sub_idx = clampi(sub_idx, 0, 1)
+			var br_tag := "[CLEARED ★]" if GameState.boss_rush_cleared else "[OPEN]"
+			var lines: PackedStringArray = [
+				"ENDGAME CRUCIBLE ARENA (v5.0):",
+				"",
+				(">> " if sub_idx == 0 else "   ") + "OPERASI BENTENG (10-WAVE SURVIVAL)",
+				"     BEST WAVE: %d / 10  |  KG. AYER" % GameState.arena_best_wave,
+				"",
+				(">> " if sub_idx == 1 else "   ") + "CABARAN JAGUH (4-STAGE BOSS RUSH)",
+				"     STATUS: %s  |  CHAMPION-IX" % br_tag,
+				"",
+				"LEGENDARY RELICS UNLOCKED (%d / 4):" % GameState.count_unlocked_relics(),
+			]
+			var wpns := CampaignDatabase.get_weapons()
+			for rid in CampaignDatabase.get_relic_weapon_ids():
+				var got := rid in GameState.weapon_inventory
+				var wn := (wpns[rid] as WeaponData).display_name
+				lines.append(("  [★] " if got else "  [ ] ") + wn)
+			_left_lbl.text = "\n".join(lines)
+			if sub_idx == 0:
+				_map_district = "BRUNEI_MUARA"
+				_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
+				_right_lbl.text = "OPERASI BENTENG — 10-WAVE SURVIVAL\n\nHold Cyber-Kampong Ayer against 10 escalating waves of Hantu, Meridian Aces & Suara Pertama!\n\n• +35% Squad Repair & AP Refresh after each wave\n• Clear W3 / W5 / W7 / W10 to forge 4 Legendary Relic Weapons!\n• Partial +200 BND-C/wave payout even on defeat."
+			else:
+				_map_district = "BELAIT"
+				_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
+				_right_lbl.text = "CABARAN JAGUH — 4-STAGE BOSS RUSH\n\nFour back-to-back Ace Boss duels on Belait's Champion-IX Offshore Rig:\n1. Vespera Vance   2. Pemandu Conductor\n3. Col. Rashid     4. Suara Pertama Apex\n\n• +35% Squad Repair between stages\n• Unlocks Legendary Relic Weapons & 3000 BND-C!"
+			_prompt_lbl.text = "[Up/Down] Select Gauntlet    [A / Z] Launch Crucible    [B / X] Back"
+
 		Mode.RIBBONS:
 			GameState.evaluate_ribbons()
 			var ribs := GameState.get_ribbon_catalog()
 			sub_idx = clampi(sub_idx, 0, ribs.size() - 1)
-			var lines: PackedStringArray = ["WAWASAN SERVICE RIBBONS (%d/10):" % GameState.unlocked_ribbons.size(), ""]
+			var lines: PackedStringArray = ["WAWASAN SERVICE RIBBONS (%d/%d):" % [GameState.unlocked_ribbons.size(), ribs.size()], ""]
 			for i in range(ribs.size()):
 				var r: Dictionary = ribs[i]
 				var got := String(r["id"]) in GameState.unlocked_ribbons
@@ -487,6 +519,10 @@ func _input(event: InputEvent) -> void:
 						mode = Mode.REPLAY
 						sub_idx = 0
 						_refresh()
+					"ARENA":
+						mode = Mode.ARENA
+						sub_idx = 0
+						_refresh()
 					"HANGAR":
 						SceneRouter.goto("hangar")
 					"BNET":
@@ -554,6 +590,21 @@ func _input(event: InputEvent) -> void:
 					GameState.is_side_or_sim = true
 					AudioMgr.play_ui("sfx_ui_confirm")
 					SceneRouter.goto("battle")
+
+		Mode.ARENA:
+			if event.is_action_pressed("move_up") or event.is_action_pressed("move_down"):
+				sub_idx = 1 - sub_idx
+				AudioMgr.play_ui("sfx_ui_cursor")
+				_refresh()
+			elif event.is_action_pressed("btn_b"):
+				mode = Mode.MAIN
+				AudioMgr.play_ui("sfx_ui_cancel")
+				_refresh()
+			elif event.is_action_pressed("btn_a"):
+				GameState.active_mission_id = "ARENA_SURVIVAL" if sub_idx == 0 else "BOSS_RUSH"
+				GameState.is_side_or_sim = true
+				AudioMgr.play_ui("sfx_ui_confirm")
+				SceneRouter.goto("battle")
 
 		Mode.RIBBONS:
 			var ribs := GameState.get_ribbon_catalog()

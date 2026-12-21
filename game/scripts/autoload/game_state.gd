@@ -13,6 +13,8 @@ var credits: int = 1200
 var total_salvaged: int = 0
 var ng_plus_count: int = 0
 var ending_achieved: String = ""
+var arena_best_wave: int = 0
+var boss_rush_cleared: bool = false
 
 var story_flags: Dictionary = {}
 var unlocked_ribbons: Array[String] = []
@@ -46,6 +48,8 @@ func reset_new_campaign(keep_ng_plus: bool = false) -> void:
 		body_inventory = ["body_keris", "body_perahu", "body_besi", "body_kupu"]
 		coating_inventory = ["COMPOSITE", "STEEL"]
 		mission_ranks.clear()
+		arena_best_wave = 0
+		boss_rush_cleared = false
 		credits = 1200
 	else:
 		ng_plus_count += 1
@@ -216,6 +220,27 @@ func unlock_coating(coat_id: String) -> bool:
 	return false
 
 
+func unlock_relic_weapon(wid: String) -> String:
+	if wid.is_empty():
+		return ""
+	var wpns := CampaignDatabase.get_weapons()
+	if not wpns.has(wid):
+		return ""
+	if not (wid in weapon_inventory):
+		weapon_inventory.append(wid)
+		var w: WeaponData = wpns[wid]
+		return w.display_name
+	return ""
+
+
+func count_unlocked_relics() -> int:
+	var n := 0
+	for rid in CampaignDatabase.get_relic_weapon_ids():
+		if rid in weapon_inventory:
+			n += 1
+	return n
+
+
 func get_pilot_backpack(p: Dictionary) -> Dictionary:
 	var bps := CampaignDatabase.get_backpacks()
 	var bid := String(p.get("backpack", "bp_standard"))
@@ -263,6 +288,8 @@ func get_ribbon_catalog() -> Array[Dictionary]:
 		{"id": "VR_CHAMPION", "name": "Simulasi Tempur Ace", "desc": "Clear 4 or more VR Combat Simulator trials."},
 		{"id": "WAWASAN_HERO", "name": "Guardian of 2035", "desc": "Complete Act III & achieve a Campaign Ending."},
 		{"id": "DUAL_DESTINY", "name": "Dual-Route Veteran", "desc": "Launch a New Game+ campaign."},
+		{"id": "BENTENG_SURVIVOR", "name": "Operasi Benteng Legend", "desc": "Survive all 10 Waves of the Kampong Ayer Arena."},
+		{"id": "JAGUH_CHAMPION", "name": "Cabaran Jaguh Champion", "desc": "Defeat all 4 Ace Bosses in Boss Rush."},
 	]
 
 
@@ -304,6 +331,10 @@ func evaluate_ribbons() -> Array[String]:
 		grant.call("WAWASAN_HERO")
 	if ng_plus_count >= 1:
 		grant.call("DUAL_DESTINY")
+	if arena_best_wave >= 10:
+		grant.call("BENTENG_SURVIVOR")
+	if boss_rush_cleared:
+		grant.call("JAGUH_CHAMPION")
 	return newly
 
 
@@ -441,6 +472,8 @@ func to_save_dict() -> Dictionary:
 		"total_salvaged": total_salvaged,
 		"ng_plus_count": ng_plus_count,
 		"ending_achieved": ending_achieved,
+		"arena_best_wave": arena_best_wave,
+		"boss_rush_cleared": boss_rush_cleared,
 		"story_flags": story_flags,
 		"unlocked_ribbons": unlocked_ribbons,
 		"bnet_unlocked_vaults": bnet_unlocked_vaults,
@@ -467,6 +500,8 @@ func from_save_dict(d: Dictionary) -> void:
 	total_salvaged = int(d.get("total_salvaged", 0))
 	ng_plus_count = int(d.get("ng_plus_count", 0))
 	ending_achieved = String(d.get("ending_achieved", ""))
+	arena_best_wave = int(d.get("arena_best_wave", 0))
+	boss_rush_cleared = bool(d.get("boss_rush_cleared", false))
 	story_flags = d.get("story_flags", {}).duplicate(true)
 	unlocked_ribbons.clear()
 	for x in d.get("unlocked_ribbons", []): unlocked_ribbons.append(String(x))

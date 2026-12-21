@@ -25,7 +25,149 @@ static func get_weapons() -> Dictionary:
 		"hlance": WeaponData.make("hlance", "Arc Lance", WeaponData.Family.MELEE, WeaponData.DamageType.IMPACT, 42, 1, 82, 3, 1, 1, 14, "arm_melee", "double_slash", "bullet_impact", "sfx_wpn_plasma_invader"),
 		"hrail": WeaponData.make("hrail", "Harmonic Beam", WeaponData.Family.RAIL, WeaponData.DamageType.PIERCE, 62, 1, 82, 5, 2, 6, 22, "arm_railgun", "plasma_shot", "bullet_impact", "sfx_wpn_plasma_invader", 0.0, 3),
 		"talon_rifle": WeaponData.make("talon_rifle", "Talon-M7 Burst", WeaponData.Family.ASSAULT, WeaponData.DamageType.PIERCE, 26, 4, 84, 4, 1, 4, 18, "arm_rifle", "muzzle_smg", "bullet_impact", "sfx_wpn_rifle_shot"),
+		# v5.0 Endgame Crucible Legendary Relic Weapons!
+		"keris_emas": WeaponData.make("keris_emas", "Keris Emas Sovereign", WeaponData.Family.MELEE, WeaponData.DamageType.IMPACT, 76, 1, 96, 3, 1, 1, 13, "arm_melee", "double_slash", "bullet_impact", "sfx_wpn_keris_slash", 0.45),
+		"pelantar_nova": WeaponData.make("pelantar_nova", "Pelantar Nova Rail", WeaponData.Family.RAIL, WeaponData.DamageType.PIERCE, 96, 1, 94, 5, 2, 7, 24, "arm_railgun", "bullet_tracer", "bullet_impact", "sfx_wpn_rail_fire", 0.20),
+		"temburong_storm": WeaponData.make("temburong_storm", "Temburong Storm Pod", WeaponData.Family.MISSILE, WeaponData.DamageType.THERMAL, 42, 4, 86, 6, 2, 6, 26, "arm_missile", "muzzle_shotgun", "small_explosion", "sfx_wpn_missile_launch"),
+		"gema_zero": WeaponData.make("gema_zero", "Gema-Zero Disruptor", WeaponData.Family.EMP, WeaponData.DamageType.EMP, 66, 1, 96, 4, 2, 5, 15, "arm_emp", "emp_blast", "emp_blast", "sfx_wpn_emp_pulse", 0.25, 7),
 	}
+
+
+static func get_relic_weapon_ids() -> Array[String]:
+	return ["gema_zero", "temburong_storm", "pelantar_nova", "keris_emas"]
+
+
+static func get_arena_waves(mode_id: String) -> Array[Dictionary]:
+	if mode_id == "BOSS_RUSH":
+		return [
+			{
+				"title": "STAGE 1/4: VESPERA VANCE (MERIDIAN ACE)",
+				"bgm": "bgm_rival_meridian",
+				"relic": "gema_zero",
+				"enemies": [_e("meridian_ace", Vector2i(6, 2)), _e("meridian", Vector2i(3, 4))],
+				"dialogue": [
+					{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Stage 1 of Cabaran Jaguh! Let's see if Squadron Enggang can survive full-power Valkyrie-0!"},
+				],
+			},
+			{
+				"title": "STAGE 2/4: PEMANDU CONDUCTOR",
+				"bgm": "bgm_boss_conductor",
+				"relic": "temburong_storm",
+				"enemies": [_e("conductor", Vector2i(6, 2)), _e("strider", Vector2i(8, 3))],
+				"dialogue": [
+					{"s": "PEMANDU", "p": "portrait_hantu", "t": "...STAGE TWO ENGAGED... YOUR HARMONIC SIGNATURE WILL BE MEASURED..."},
+				],
+			},
+			{
+				"title": "STAGE 3/4: COL. RASHID PROTOTYPE",
+				"bgm": "bgm_boss_conductor",
+				"relic": "pelantar_nova",
+				"enemies": [_e("meridian_ace", Vector2i(5, 2)), _e("monolith", Vector2i(8, 3))],
+				"dialogue": [
+					{"s": "COL. RASHID", "p": "portrait_rashid", "t": "Impressive pace, Enggang! Step up against my Perisai-Alpha command frame—no mercy!"},
+				],
+			},
+			{
+				"title": "FINAL STAGE 4/4: SUARA PERTAMA APEX",
+				"bgm": "bgm_finale_apex",
+				"relic": "keris_emas",
+				"enemies": [_e("prime_conductor", Vector2i(6, 2)), _e("monolith", Vector2i(3, 3))],
+				"dialogue": [
+					{"s": "SUARA PERTAMA", "p": "portrait_hantu", "t": "...FINAL CRUCIBLE... SHOW THE ARCHIVE THE TRUE STRENGTH OF BRUNEI 2035!"},
+				],
+			},
+		]
+	# Default: OPERASI BENTENG — 10-Wave Escalating Survival Arena!
+	return [
+		{
+			"title": "WAVE 01/10: COASTAL RECON",
+			"bgm": "bgm_kampong_ayer",
+			"relic": "",
+			"enemies": [_e("echo", Vector2i(3, 2)), _e("echo", Vector2i(8, 2)), _e("lancer", Vector2i(6, 4))],
+			"dialogue": [],
+		},
+		{
+			"title": "WAVE 02/10: STILT VANGUARD",
+			"bgm": "",
+			"relic": "",
+			"enemies": [_e("lancer", Vector2i(4, 2)), _e("lancer", Vector2i(8, 2)), _e("strider", Vector2i(6, 1))],
+			"dialogue": [
+				{"s": "SGT. NURA", "p": "portrait_nura", "t": "Wave 2 dropping in across the stilts! +35% field nanite patch applied—stay sharp!"},
+			],
+		},
+		{
+			"title": "WAVE 03/10: MONOLITH BREACH [RELIC MILESTONE]",
+			"bgm": "",
+			"relic": "gema_zero",
+			"enemies": [_e("monolith", Vector2i(6, 2)), _e("echo", Vector2i(3, 3)), _e("echo", Vector2i(8, 3))],
+			"dialogue": [
+				{"s": "DR. MEI-LING", "p": "portrait_meiling", "t": "Hex-shielded Monolith inbound! Clear Wave 3 to unlock the Gema-Zero Disruptor relic!"},
+			],
+		},
+		{
+			"title": "WAVE 04/10: MERIDIAN RAIDERS",
+			"bgm": "bgm_rival_meridian",
+			"relic": "",
+			"enemies": [_e("meridian", Vector2i(3, 2)), _e("meridian", Vector2i(8, 2)), _e("lancer", Vector2i(6, 3))],
+			"dialogue": [
+				{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Meridian Talon interceptors entering the crucible! Watch their burst fire!"},
+			],
+		},
+		{
+			"title": "WAVE 05/10: VALKYRIE ACE [RELIC MILESTONE]",
+			"bgm": "bgm_rival_meridian",
+			"relic": "temburong_storm",
+			"enemies": [_e("meridian_ace", Vector2i(6, 2)), _e("monolith", Vector2i(3, 3)), _e("strider", Vector2i(8, 2))],
+			"dialogue": [
+				{"s": "VESPERA VANCE", "p": "portrait_vance", "t": "Halfway through Operasi Benteng? Not on my watch—Valkyrie-0 engaging!"},
+			],
+		},
+		{
+			"title": "WAVE 06/10: IRON PHALANX",
+			"bgm": "bgm_belait_industrial",
+			"relic": "",
+			"enemies": [_e("monolith", Vector2i(4, 2)), _e("monolith", Vector2i(8, 2)), _e("strider", Vector2i(6, 1))],
+			"dialogue": [
+				{"s": "LT. HADI", "p": "portrait_hadi", "t": "Twin Hex-Shield Monoliths! Focus EMP or shatter their barriers one by one!"},
+			],
+		},
+		{
+			"title": "WAVE 07/10: CONDUCTOR ECHO [RELIC MILESTONE]",
+			"bgm": "bgm_boss_conductor",
+			"relic": "pelantar_nova",
+			"enemies": [_e("conductor", Vector2i(6, 2)), _e("lancer", Vector2i(3, 3)), _e("strider", Vector2i(8, 2))],
+			"dialogue": [
+				{"s": "PEMANDU", "p": "portrait_hantu", "t": "...WAVE SEVEN... RESONANCE THRESHOLD EXCEEDED..."},
+			],
+		},
+		{
+			"title": "WAVE 08/10: JOINT ASSAULT",
+			"bgm": "bgm_boss_conductor",
+			"relic": "",
+			"enemies": [_e("conductor", Vector2i(4, 2)), _e("meridian_ace", Vector2i(8, 2)), _e("echo", Vector2i(6, 4))],
+			"dialogue": [
+				{"s": "LT. HADI", "p": "portrait_hadi", "t": "Conductor AND Meridian Ace together! Bank your AP and hold the high ground!"},
+			],
+		},
+		{
+			"title": "WAVE 09/10: AEGIS FORTRESS",
+			"bgm": "bgm_boss_conductor",
+			"relic": "",
+			"enemies": [_e("monolith", Vector2i(3, 2)), _e("monolith", Vector2i(8, 2)), _e("conductor", Vector2i(6, 1))],
+			"dialogue": [
+				{"s": "CPL. SURYA", "p": "portrait_surya", "t": "Wave 9—almost at the summit! Give 'em everything Pelantar's got!"},
+			],
+		},
+		{
+			"title": "FINAL WAVE 10/10: SOVEREIGN APEX [RELIC MILESTONE]",
+			"bgm": "bgm_finale_apex",
+			"relic": "keris_emas",
+			"enemies": [_e("prime_conductor", Vector2i(6, 1)), _e("monolith", Vector2i(3, 3)), _e("meridian_ace", Vector2i(8, 3))],
+			"dialogue": [
+				{"s": "SUARA PERTAMA", "p": "portrait_hantu", "t": "...FINAL WAVE... CLAIM THE KERIS EMAS SOVEREIGN IF YOU CAN STAND AGAINST THE TIDE!"},
+			],
+		},
+	]
 
 
 static func get_skills() -> Dictionary:
@@ -563,6 +705,21 @@ static func get_all_missions() -> Dictionary:
 		[_e("prime_conductor", Vector2i(6, 1)), _e("conductor", Vector2i(3, 3)), _e("conductor", Vector2i(8, 3))], "")
 	m["SIM12"]["resonance_surge"] = true
 
+	# 2 ENDGAME CRUCIBLES (v5.0 DEFINITIVE EDITION)
+	m["ARENA_SURVIVAL"] = _m("ARENA_SURVIVAL", "Operasi Benteng: 10-Wave Arena", "BRUNEI_MUARA", 1, "CLEAR", "bgm_kampong_ayer", "", 2500,
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "OPERASI BENTENG LIVE! Survive 10 escalating waves over Kampong Ayer—squad auto-repairs +35% between waves. Clear W3/W5/W7/W10 for Legendary Relic Weapons!"}],
+		[{"s": "LT. HADI", "p": "portrait_hadi", "t": "ALL 10 WAVES CONQUERED! Brunei's Keris Emas Sovereign belongs to Squadron Enggang!"}],
+		[_e("echo", Vector2i(3, 2)), _e("echo", Vector2i(8, 2)), _e("lancer", Vector2i(6, 4))], "")
+	m["ARENA_SURVIVAL"]["is_arena"] = true
+	m["ARENA_SURVIVAL"]["arena_mode"] = "SURVIVAL"
+
+	m["BOSS_RUSH"] = _m("BOSS_RUSH", "Cabaran Jaguh: Ace Boss Rush", "BELAIT", 0, "GALE", "bgm_rival_meridian", "", 3000,
+		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "CABARAN JAGUH! Four back-to-back Ace Boss stages on Champion-IX—Vance, Pemandu, my Perisai-Alpha, and Suara Pertama! Conquer all 4 for legendary Relic gear!"}],
+		[{"s": "COL. RASHID", "p": "portrait_rashid", "t": "UNBELIEVABLE! Four Ace Bosses defeated in a single deployment—Squadron Enggang are true Jaguh of 2035!"}],
+		[_e("meridian_ace", Vector2i(6, 2)), _e("meridian", Vector2i(3, 4))], "")
+	m["BOSS_RUSH"]["is_arena"] = true
+	m["BOSS_RUSH"]["arena_mode"] = "BOSS_RUSH"
+
 	return m
 
 
@@ -573,6 +730,7 @@ static func _m(id: String, title: String, district: String, variant: int, weathe
 		"intro": intro, "outro": outro, "enemies": enemies, "unlock_pilot": unlock_pilot,
 		"triggers_split": false, "triggers_finale": false,
 		"escort_convoy": false, "three_way": false, "resonance_surge": false, "boss_bark": "",
+		"is_arena": false, "arena_mode": "",
 	}
 
 

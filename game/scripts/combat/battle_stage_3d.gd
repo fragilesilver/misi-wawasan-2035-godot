@@ -1293,8 +1293,8 @@ func play_exchange_3d(
 		_cut_right_portrait.texture = load(_cut_right_u.portrait_path)
 	_cutaway_bars.queue_redraw()
 
-	# Save camera and swoop smoothly to dynamic low-angle over-the-shoulder shot!
-	await _swoop_cutaway_camera(attacker, defender)
+	# Save camera and swoop smoothly to weapon-tailored dynamic FM3 cutaway shot!
+	await _swoop_cutaway_camera(attacker, defender, int(weapon.family))
 	await _wait(0.28)
 
 	# 1. Attacker Volley
@@ -1311,7 +1311,7 @@ func play_exchange_3d(
 	if not counter_result.is_empty() and counter_weapon != null and not _cut_skip:
 		await _show_cut_banner(defender, "COUNTER-ATTACK!  (-%d AP)" % counter_ap_spent, Color("#F4A261"))
 		AudioMgr.play_sfx("sfx_ui_tab")
-		await _swoop_cutaway_camera(defender, attacker)
+		await _swoop_cutaway_camera(defender, attacker, int(counter_weapon.family))
 		await _wait(0.45)
 		await _animate_volley_3d(defender, attacker, counter_weapon, counter_result, _left_disp_hp if atk_is_left else _right_disp_hp)
 		if atk_is_left:
@@ -1335,7 +1335,7 @@ func play_exchange_3d(
 	snap_camera_to_tile(attacker.grid_pos)
 
 
-func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit) -> void:
+func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit, weapon_family: int = -1) -> void:
 	var a_rig: MechRig3D = _rigs.get(actor.unit_id, null)
 	var t_rig: MechRig3D = _rigs.get(target.unit_id, null)
 	var a_pos := a_rig.position if (a_rig != null and is_instance_valid(a_rig)) else grid_to_world_3d(actor.grid_pos)
@@ -1352,23 +1352,40 @@ func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit) -> void:
 		t_rig.rotation.y = atan2(-flat_dir.x, -flat_dir.z)
 
 	var side := Vector3(-flat_dir.z, 0.0, flat_dir.x)
-	# Dynamic low-angle 3/4 over-the-shoulder FM3 perspective framing (Images 2 & 6 — both Wanzers clearly framed!)
+	# Dynamic multi-angle weapon-tailored FM3 cutaway camera!
 	var cam_pos := a_pos - flat_dir * 2.80 + side * 1.95 + Vector3(0.0, 1.58, 0.0)
 	var look_pos := a_pos.lerp(t_pos, 0.56) + Vector3(0.0, 0.72, 0.0)
+	var target_fov := 42.0
+	if weapon_family == WeaponData.Family.RAIL:
+		# Monumental low-angle hero barrel shot framing both Railgun barrel & accelerator beam cleanly!
+		cam_pos = a_pos - flat_dir * 2.55 + side * 2.10 + Vector3(0.0, 1.32, 0.0)
+		look_pos = a_pos.lerp(t_pos, 0.60) + Vector3(0.0, 0.78, 0.0)
+		target_fov = 40.0
+	elif weapon_family == WeaponData.Family.MISSILE:
+		# High wide tracking vantage capturing arching twin smoke-trailed missiles!
+		cam_pos = a_pos - flat_dir * 3.55 + side * 2.55 + Vector3(0.0, 2.38, 0.0)
+		look_pos = a_pos.lerp(t_pos, 0.54) + Vector3(0.0, 0.96, 0.0)
+		target_fov = 48.0
+	elif weapon_family == WeaponData.Family.MELEE:
+		# Tight side-on cleave camera highlighting thruster lunge & Vibro-Keris arc!
+		cam_pos = a_pos - flat_dir * 2.05 + side * 2.28 + Vector3(0.0, 1.34, 0.0)
+		look_pos = a_pos.lerp(t_pos, 0.58) + Vector3(0.0, 0.72, 0.0)
+		target_fov = 44.0
+
 	_cut_cam_base_pos = cam_pos
 	_cut_cam_look_at = look_pos
 
 	var dur := 0.36 / _speed()
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_cam, "position", cam_pos, dur)
-	tw.parallel().tween_property(_cam, "fov", 42.0, dur)
+	tw.parallel().tween_property(_cam, "fov", target_fov, dur)
 	var elapsed := 0.0
 	while elapsed < dur and not _cut_skip:
 		_cam.look_at(look_pos, Vector3.UP)
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
 	_cam.position = cam_pos
-	_cam.fov = 42.0
+	_cam.fov = target_fov
 	_cam.look_at(look_pos, Vector3.UP)
 
 
@@ -1536,23 +1553,45 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 
 	if bool(res.get("pilot_ejected", false)):
 		AudioMgr.play_sfx("sfx_pilot_eject")
+		t_rig.build_from_unit(target)
 		_spawn_3d_ring(t_rig.get_center_world_pos() + Vector3(0, 0.8, 0), Color("#E6B84C"), 1.4)
 		await _show_cut_banner(target, "PILOT EJECTED!  INTACT FRAME READY FOR SALVAGE!", Color("#E6B84C"))
 		await _wait(0.95)
 
 	if bool(res.get("target_destroyed", false)):
 		AudioMgr.play_sfx("sfx_mech_explode")
-		t_rig.play_collapse_ko(0.45 / _speed())
-		_spawn_3d_explosion(t_rig.get_center_world_pos(), 1.85)
-		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#FB923C"), 14)
+		t_rig.play_collapse_ko(0.48 / _speed())
+		var ko_center := t_rig.get_center_world_pos()
+		_spawn_3d_explosion(ko_center, 1.85)
+		_spawn_3d_debris(ko_center, Color("#FB923C"), 14)
 		spawn_scorch_crater(target.grid_pos, true)
 		_cam_shake_amp = 0.26
-		await _wait(0.32)
-		_spawn_3d_explosion(t_rig.get_center_world_pos() + Vector3(0, 0.3, 0), 2.45)
-		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#64748B"), 10)
-		_cam_shake_amp = 0.28
-		t_rig.visible = false
-		await _wait(0.68)
+		# Dramatic orbital KO camera sweep around collapsing burning Wanzer!
+		var orbit_dur := 0.55 / _speed()
+		var orbit_off := _cam.position - ko_center
+		var orbit_r := clampf(Vector2(orbit_off.x, orbit_off.z).length(), 2.4, 4.0)
+		var start_ang := atan2(orbit_off.z, orbit_off.x)
+		var el_ko := 0.0
+		var burst2 := false
+		while el_ko < orbit_dur and not _cut_skip:
+			var frac := el_ko / maxf(0.01, orbit_dur)
+			if frac >= 0.55 and not burst2:
+				burst2 = true
+				_spawn_3d_explosion(ko_center + Vector3(0, 0.3, 0), 2.45)
+				_spawn_3d_debris(ko_center, Color("#64748B"), 10)
+				_cam_shake_amp = 0.28
+				t_rig.visible = false
+			var ang := start_ang + frac * 0.68
+			_cut_cam_base_pos = ko_center + Vector3(cos(ang) * orbit_r, lerpf(1.45, 1.95, frac), sin(ang) * orbit_r)
+			_cut_cam_look_at = ko_center
+			_cam.position = _cut_cam_base_pos
+			_cam.look_at(ko_center, Vector3.UP)
+			await get_tree().process_frame
+			el_ko += get_process_delta_time()
+		if not burst2:
+			_spawn_3d_explosion(ko_center + Vector3(0, 0.3, 0), 2.45)
+			t_rig.visible = false
+		await _wait(0.35)
 
 
 func _flash_fx_light(pos: Vector3, col: Color, energy: float = 4.0, dur: float = 0.18) -> void:
