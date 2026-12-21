@@ -594,14 +594,47 @@ func _build_horizon_props(district: String) -> void:
 				_add_prop_box(kh, Vector3(2.5, 0.55, 2.7), Vector3(0, 2.45, 0), roof_red)
 				_add_prop_box(kh, Vector3(0.10, 0.42, 1.3), Vector3(1.02, 1.65, 0), window_glow)
 
+			# 4. Istana Nurul Iman Golden Sweeping-Roof Royal Palace (South-West Hilltop!)
+			var ist := Node3D.new()
+			ist.position = Vector3(-4.8, 0.0, 15.6)
+			_map_root.add_child(ist)
+			_add_prop_box(ist, Vector3(3.6, 1.8, 6.8), Vector3(0, 0.9, 0), ivory_mat)
+			_add_prop_box(ist, Vector3(3.0, 0.5, 5.8), Vector3(0, 2.0, 0), ivory_mat)
+			_add_prop_box(ist, Vector3(0.16, 0.45, 5.2), Vector3(1.82, 1.0, 0), window_glow)
+			# Iconic curved golden Malay saddle roof wings + central dome
+			_add_prop_box(ist, Vector3(4.2, 0.45, 3.6), Vector3(0, 2.7, -1.6), gold_dome, Vector3(-16, 0, 0))
+			_add_prop_box(ist, Vector3(4.2, 0.45, 3.6), Vector3(0, 2.7, 1.6), gold_dome, Vector3(16, 0, 0))
+			_add_prop_sphere(ist, 1.05, 1.35, Vector3(0, 3.1, 0), gold_dome, 8)
+
+			# 5. Jame' Asr Hassanil Bolkiah Mosque Multi-Dome Skyline (East Edge!)
+			var ja := Node3D.new()
+			ja.position = Vector3(20.6, 0.0, 5.2)
+			_map_root.add_child(ja)
+			_add_prop_box(ja, Vector3(4.4, 2.0, 6.4), Vector3(0, 1.0, 0), ivory_mat)
+			_add_prop_box(ja, Vector3(0.14, 0.35, 5.2), Vector3(-2.22, 1.15, 0), cyan_cable)
+			_add_prop_sphere(ja, 1.45, 1.85, Vector3(0, 2.9, 0), gold_dome, 8)
+			for dz in [-2.2, 2.2]:
+				_add_prop_sphere(ja, 0.72, 0.95, Vector3(0, 2.55, dz), gold_dome, 6)
+				_add_prop_cyl(ja, 0.28, 0.34, 4.8, Vector3(-1.8, 2.4, dz * 1.35), ivory_mat, 6)
+				_add_prop_sphere(ja, 0.36, 0.52, Vector3(-1.8, 4.9, dz * 1.35), gold_dome, 6)
+
+			# 6. Mercu Dirgahayu 60 Golden Waterfront Monument Arch (South-East Promenade!)
+			var md := Node3D.new()
+			md.position = Vector3(20.4, 0.0, 13.8)
+			_map_root.add_child(md)
+			_add_prop_box(md, Vector3(2.8, 0.45, 2.8), Vector3(0, 0.22, 0), ivory_mat)
+			_add_prop_cyl(md, 0.45, 0.55, 4.2, Vector3(0, 2.3, -0.6), gold_dome, 8)
+			_add_prop_cyl(md, 0.45, 0.55, 3.6, Vector3(0, 2.0, 0.6), gold_dome, 8)
+			_add_prop_box(md, Vector3(0.55, 0.55, 1.9), Vector3(0, 4.2, 0), gold_dome)
+
 		"BELAIT":
 			# 1. Seria Animated "Nodding Donkey" Oil Pumpjacks along North & West shoreline!
-			var pj_positions: Array[Vector3] = [Vector3(3.2, 0.0, -4.6), Vector3(11.5, 0.0, -4.6), Vector3(-4.6, 0.0, 5.8)]
+			var pj_positions: Array[Vector3] = [Vector3(2.6, 0.0, -4.6), Vector3(-4.6, 0.0, 5.8)]
 			for p_idx in range(pj_positions.size()):
 				var p_pos: Vector3 = pj_positions[p_idx]
 				var pj := Node3D.new()
 				pj.position = p_pos
-				if p_idx == 2:
+				if p_idx == 1:
 					pj.rotation_degrees.y = 90.0
 				_map_root.add_child(pj)
 				_add_prop_box(pj, Vector3(3.2, 0.45, 1.8), Vector3(0, 0.22, 0), steel_mat)
@@ -611,11 +644,25 @@ func _build_horizon_props(district: String) -> void:
 				beam.position = Vector3(0, 3.1, 0)
 				pj.add_child(beam)
 				_add_prop_box(beam, Vector3(3.6, 0.32, 0.36), Vector3(0, 0, 0), gold_dome)
-				# Iconic curved horsehead on front of walking beam
 				_add_prop_box(beam, Vector3(0.55, 1.15, 0.46), Vector3(1.75, -0.18, 0), roof_red)
 				_animated_landmarks.append({"node": beam, "kind": "pumpjack", "phase": float(p_idx) * 2.1})
 
-			# 2. Champion-IX Offshore Flare Stack Derrick + Flickering Orange-Gold Gas Flame + LNG Tanks!
+			# 2. Seria Billionth Barrel Monument (Iconic Arching Golden-Cream Ribs on North Seafront!)
+			var bbm := Node3D.new()
+			bbm.position = Vector3(10.6, 0.0, -4.5)
+			_map_root.add_child(bbm)
+			_add_prop_cyl(bbm, 2.8, 3.1, 0.45, Vector3(0, 0.22, 0), ivory_mat, 10)
+			for ang_i in range(6):
+				var a := float(ang_i) * (TAU / 6.0)
+				var rib := Node3D.new()
+				rib.rotation.y = a
+				bbm.add_child(rib)
+				_add_prop_box(rib, Vector3(0.28, 3.8, 0.36), Vector3(1.65, 2.0, 0), ivory_mat, Vector3(0, 0, 22))
+				_add_prop_box(rib, Vector3(0.24, 1.8, 0.30), Vector3(0.65, 4.1, 0), gold_dome, Vector3(0, 0, 54))
+			_add_prop_cyl(bbm, 0.48, 0.62, 2.2, Vector3(0, 1.5, 0), gold_dome, 8)
+			_add_prop_sphere(bbm, 0.56, 0.72, Vector3(0, 4.65, 0), gold_dome, 8)
+
+			# 3. Champion-IX Offshore Flare Stack Derrick + Flickering Gas Flame + LNG Spheres!
 			var fl := Node3D.new()
 			fl.position = Vector3(17.8, 0.0, -4.2)
 			_map_root.add_child(fl)
@@ -625,11 +672,31 @@ func _build_horizon_props(district: String) -> void:
 			flame_mat.albedo_color = Color("#FB923C")
 			var flame := _add_prop_sphere(fl, 0.58, 1.25, Vector3(0, 6.55, 0), flame_mat, 6)
 			_animated_landmarks.append({"node": flame, "kind": "flare", "phase": 0.0})
+			# Add a 2nd animated pumpjack on South-West so Belait always has 3 pumpjacks + flare (4 animated props!)
+			var pj3 := Node3D.new()
+			pj3.position = Vector3(24.2, 0.0, 4.5)
+			_map_root.add_child(pj3)
+			_add_prop_box(pj3, Vector3(3.2, 0.45, 1.8), Vector3(0, 0.22, 0), steel_mat)
+			_add_prop_box(pj3, Vector3(0.32, 3.0, 0.32), Vector3(-0.3, 1.7, -0.45), steel_mat, Vector3(0, 0, -10))
+			_add_prop_box(pj3, Vector3(0.32, 3.0, 0.32), Vector3(0.3, 1.7, -0.45), steel_mat, Vector3(0, 0, 10))
+			var beam3 := Node3D.new()
+			beam3.position = Vector3(0, 3.1, 0)
+			pj3.add_child(beam3)
+			_add_prop_box(beam3, Vector3(3.6, 0.32, 0.36), Vector3(0, 0, 0), gold_dome)
+			_add_prop_box(beam3, Vector3(0.55, 1.15, 0.46), Vector3(1.75, -0.18, 0), roof_red)
+			_animated_landmarks.append({"node": beam3, "kind": "pumpjack", "phase": 4.2})
 			# Twin white LNG storage spheres
-			for lx in [-4.5, -4.5]:
-				pass
 			_add_prop_sphere(_map_root, 1.65, 3.2, Vector3(-4.8, 1.4, 12.2), ivory_mat, 10)
 			_add_prop_sphere(_map_root, 1.45, 2.8, Vector3(-4.8, 1.2, 16.0), ivory_mat, 10)
+
+			# 4. Kuala Belait Port Gantry Crane (East Dockside!)
+			var cr := Node3D.new()
+			cr.position = Vector3(20.6, 0.0, 12.2)
+			_map_root.add_child(cr)
+			_add_prop_box(cr, Vector3(0.45, 5.8, 0.45), Vector3(0, 2.9, -1.6), roof_red)
+			_add_prop_box(cr, Vector3(0.45, 5.8, 0.45), Vector3(0, 2.9, 1.6), roof_red)
+			_add_prop_box(cr, Vector3(5.6, 0.52, 0.65), Vector3(-1.4, 5.6, 0), gold_dome)
+			_add_prop_box(cr, Vector3(2.2, 1.4, 3.6), Vector3(0.8, 0.7, 0), dark_bldg)
 
 		"TUTONG":
 			# 1. Tasek Merimbun Heritage Malay Lake Pavilion & Lantern Jetty (North edge!)
@@ -643,7 +710,6 @@ func _build_horizon_props(district: String) -> void:
 			_add_prop_box(pv, Vector3(4.8, 0.65, 4.2), Vector3(0, 3.05, 0), roof_red)
 			_add_prop_box(pv, Vector3(2.8, 0.55, 2.4), Vector3(0, 3.65, 0), gold_dome)
 			_add_prop_box(pv, Vector3(0.55, 0.55, 0.55), Vector3(0, 2.2, 0), window_glow)
-			# Wooden lake jetty extending from pavilion
 			_add_prop_box(pv, Vector3(1.2, 0.16, 3.0), Vector3(0, 0.9, 3.0), wood_mat)
 
 			# 2. Bukit Ambog Angled Solar Collector Banks (North-East & West ridge!)
@@ -654,8 +720,25 @@ func _build_horizon_props(district: String) -> void:
 				_add_prop_box(sb, Vector3(3.4, 0.16, 2.4), Vector3(0, 1.4, 0), solar_mat, Vector3(24, 0, 0))
 				_add_prop_box(sb, Vector3(0.32, 1.4, 0.32), Vector3(0, 0.7, 0), steel_mat)
 
-			# 3. Weeping Peat-Swamp Trees
-			for tp in [Vector3(-4.8, 0, -3.5), Vector3(19.5, 0, -2.0), Vector3(-4.8, 0, 15.0)]:
+			# 3. Pantai Seri Kenangan Sandspit Lighthouse & Pier (East Coastline!)
+			var lh := Node3D.new()
+			lh.position = Vector3(20.6, 0.0, 7.6)
+			_map_root.add_child(lh)
+			_add_prop_box(lh, Vector3(2.8, 0.32, 4.8), Vector3(0, 0.85, 0), wood_mat)
+			_add_prop_cyl(lh, 0.45, 0.68, 5.2, Vector3(0, 2.8, -1.2), ivory_mat, 8)
+			_add_prop_cyl(lh, 0.52, 0.52, 0.65, Vector3(0, 5.6, -1.2), window_glow, 8)
+			_add_prop_sphere(lh, 0.58, 0.62, Vector3(0, 6.1, -1.2), roof_red, 8)
+
+			# 4. Tamu Tutong Traditional Market Hall (South-West Riverbank!)
+			var tm := Node3D.new()
+			tm.position = Vector3(-4.8, 0.0, 16.5)
+			_map_root.add_child(tm)
+			_add_prop_box(tm, Vector3(3.0, 1.4, 5.2), Vector3(0, 0.9, 0), wood_mat)
+			_add_prop_box(tm, Vector3(3.8, 0.85, 5.8), Vector3(0, 2.0, 0), roof_red)
+			_add_prop_box(tm, Vector3(0.14, 0.55, 4.2), Vector3(1.52, 1.0, 0), window_glow)
+
+			# 5. Weeping Peat-Swamp Trees
+			for tp in [Vector3(-4.8, 0, -3.5), Vector3(19.5, 0, -2.0)]:
 				_add_prop_cyl(_map_root, 0.32, 0.52, 3.6, tp + Vector3(0, 1.8, 0), wood_mat, 6)
 				_add_prop_sphere(_map_root, 2.0, 2.2, tp + Vector3(0, 3.8, 0), foliage, 7)
 
@@ -685,8 +768,29 @@ func _build_horizon_props(district: String) -> void:
 			_add_prop_sphere(bd, 2.75, 4.4, Vector3(0, 0.6, 0), bio_mat, 10)
 			_add_prop_sphere(bd, 1.4, 2.0, Vector3(0, 1.4, 0), foliage_hi, 7)
 
-			# 3. Towering Bornean Dipterocarp Rainforest Giants framing the perimeter!
-			for tp in [Vector3(-4.8, 0, -2.5), Vector3(-5.0, 0, 4.5), Vector3(-4.8, 0, 11.8), Vector3(10.5, 0, -5.2), Vector3(21.5, 0, 3.5)]:
+			# 3. Batang Duri Hanging Suspension Footbridge (West River Gorge!)
+			var fb := Node3D.new()
+			fb.position = Vector3(-4.8, 0.0, 8.2)
+			_map_root.add_child(fb)
+			for fz in [-4.0, 4.0]:
+				_add_prop_box(fb, Vector3(0.28, 4.8, 0.28), Vector3(-0.75, 2.4, fz), roof_red)
+				_add_prop_box(fb, Vector3(0.28, 4.8, 0.28), Vector3(0.75, 2.4, fz), roof_red)
+				_add_prop_box(fb, Vector3(1.8, 0.28, 0.28), Vector3(0, 4.5, fz), roof_red)
+			_add_prop_box(fb, Vector3(1.4, 0.16, 8.4), Vector3(0, 1.5, 0), wood_mat)
+			_add_prop_box(fb, Vector3(0.08, 0.08, 8.2), Vector3(-0.72, 3.2, 0), cyan_cable)
+			_add_prop_box(fb, Vector3(0.08, 0.08, 8.2), Vector3(0.72, 3.2, 0), cyan_cable)
+
+			# 4. Bangar Town Waterfront Welcome Arch (East Riverfront!)
+			var ba := Node3D.new()
+			ba.position = Vector3(20.6, 0.0, 8.5)
+			_map_root.add_child(ba)
+			_add_prop_box(ba, Vector3(0.65, 4.0, 0.65), Vector3(0, 2.0, -2.0), ivory_mat)
+			_add_prop_box(ba, Vector3(0.65, 4.0, 0.65), Vector3(0, 2.0, 2.0), ivory_mat)
+			_add_prop_box(ba, Vector3(1.2, 0.85, 5.2), Vector3(0, 4.2, 0), gold_dome)
+			_add_prop_sphere(ba, 0.68, 0.85, Vector3(0, 4.95, 0), gold_dome, 8)
+
+			# 5. Towering Bornean Dipterocarp Rainforest Giants framing the perimeter!
+			for tp in [Vector3(-4.8, 0, -2.5), Vector3(-4.8, 0, 16.5), Vector3(10.5, 0, -5.2), Vector3(21.5, 0, 2.5)]:
 				_add_prop_cyl(_map_root, 0.36, 0.62, 5.0, tp + Vector3(0, 2.5, 0), wood_mat, 6)
 				_add_prop_sphere(_map_root, 2.3, 2.4, tp + Vector3(0, 5.2, 0), foliage, 7)
 				_add_prop_sphere(_map_root, 1.65, 1.7, tp + Vector3(0.9, 6.2, -0.5), foliage_hi, 7)
@@ -1511,7 +1615,7 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 				_spawn_3d_smoke_puff(t_pos + Vector3(0, 0.22, 0), Color("#334155"), 1.05 if is_heavy_wpn else 0.70)
 				_spawn_3d_debris(t_pos, Color("#E9D5FF") if is_plasma else (Color("#6FFFE9") if weapon.family == WeaponData.Family.MELEE or weapon.family == WeaponData.Family.RAIL else Color("#FDE047")), 9 if is_heavy_wpn else 5)
 				_flash_fx_light(t_pos, Color("#C084FC") if is_plasma else Color("#FDBA74"), 5.2 if is_heavy_wpn else 3.4, 0.20)
-				# Iconic FM3 crisp bold white black-outlined stacked damage numbers ("14", "14", "13" — Images 2 & 6!)
+				# Iconic FM3 crisp bold white black-outlined stacked damage numbers ("14", "14", "13" - Images 2 & 6!)
 				_add_stacked_popup(stack_pt, "%d" % dmg, Color("#FFFFFF"), 16)
 				t_rig.play_heavy_knockback(is_heavy_wpn, _speed())
 			_trail_hold = 0.48

@@ -110,6 +110,11 @@ func set_mech_config(cfg: Dictionary) -> void:
 		_rig.build_from_config(cfg)
 
 
+func rotate_manual(delta_deg: float) -> void:
+	if _turntable != null:
+		_turntable.rotation.y += deg_to_rad(delta_deg)
+
+
 func _process(delta: float) -> void:
 	if not visible or _turntable == null:
 		return

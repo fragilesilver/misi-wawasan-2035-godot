@@ -497,7 +497,7 @@ static func draw_fm3_part_stack(canvas: CanvasItem, origin: Vector2, unit: MechU
 			draw_shadow_text(canvas, Vector2(ox, oy + 59), "AP", 10, CYAN_HI if not is_en else GOLD)
 			draw_shadow_text(canvas, Vector2(ox + 185, oy + 59), "%2d" % unit.current_ap, 10, Color("#FFFFFF"))
 	else:
-		# MIRRORED RIGHT-SIDE STACK (Enemy in Cutaway Bottom HUD — exactly like FM3 Images 2, 5, 6!)
+		# MIRRORED RIGHT-SIDE STACK (Enemy in Cutaway Bottom HUD - exactly like FM3 Images 2, 5, 6!)
 		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 2), Vector2(142, 10), float(bdy_hp) / float(bdy_m), is_en, true, false, bdy_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 11), "%3d" % bdy_hp, 10, Color("#FFFFFF"))
 		draw_shadow_text(canvas, Vector2(ox + 178, oy + 11), "Body", 10, lbl_col)

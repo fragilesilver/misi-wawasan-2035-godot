@@ -132,11 +132,11 @@ func load_slot(slot: int) -> bool:
 func get_slot_summary(slot: int) -> String:
 	var data := _read_json(slot_path(slot))
 	if data.is_empty():
-		return "SLOT %02d — [ EMPTY ]" % slot
+		return "SLOT %02d - [ EMPTY ]" % slot
 	var rt := String(data.get("route", "SHARED"))
 	var mid := String(data.get("current_mission_id", "M1"))
 	var cr := int(data.get("credits", 0))
-	return "SLOT %02d — %s | %s | %d BND-C" % [slot, mid, rt, cr]
+	return "SLOT %02d - %s | %s | %d BND-C" % [slot, mid, rt, cr]
 
 
 func has_any_save() -> bool:

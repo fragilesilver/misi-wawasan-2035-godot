@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	header.add_child(sub)
 
 	var tag := Label.new()
-	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 PS1 3D EDITION  ·  v5.0"
+	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 PS1 3D EDITION  ·  v6.0"
 	tag.position = Vector2(0, 88)
 	tag.size = Vector2(564, 18)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -161,7 +161,7 @@ func _refresh() -> void:
 	if _manual_mode:
 		var pages := TacticalManual.get_pages()
 		_manual_page = clampi(_manual_page, 0, pages.size() - 1)
-		_manual_title.text = "MISI WAWASAN 2035 — %s" % String(pages[_manual_page]["title"])
+		_manual_title.text = "MISI WAWASAN 2035 - %s" % String(pages[_manual_page]["title"])
 		_manual_body.text = String(pages[_manual_page]["body"])
 		_status_lbl.text = "[Left / Right / L1 / R1] Turn Page    [B / X] Close Manual"
 		return

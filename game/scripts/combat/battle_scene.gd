@@ -59,6 +59,13 @@ var _weather_overlay: WeatherOverlay
 
 var _dialogue_lines: Array[Dictionary] = []
 var _dialogue_idx: int = 0
+var _dlg_full_text: String = ""
+var _dlg_char_pos: float = 0.0
+var _dlg_blip_accum: int = 0
+var _dlg_pulse: float = 0.0
+var _dlg_voice_pitch: float = 0.0
+var _dlg_count_lbl: Label
+var _dlg_arrow: Control
 
 var _hud: CanvasLayer
 var _top_bar: ColorRect
@@ -510,7 +517,7 @@ func _build_hud() -> void:
 	_top_lbl.add_theme_constant_override("outline_size", 2)
 	_hud.add_child(_top_lbl)
 
-	# 2. FM3 Top Enemy Target Exchange Strip (shown cleanly during TARGET_SELECT — Image 1!)
+	# 2. FM3 Top Enemy Target Exchange Strip (shown cleanly during TARGET_SELECT - Image 1!)
 	_preview_card = ColorRect.new()
 	_preview_card.color = Color(0.03, 0.045, 0.08, 0.80)
 	_preview_card.position = Vector2(10, 32)
@@ -532,7 +539,7 @@ func _build_hud() -> void:
 	_preview_lbl.add_theme_constant_override("outline_size", 2)
 	_preview_card.add_child(_preview_lbl)
 
-	# 3. FM3 Full-Width Translucent Bottom Unit HUD (Portrait + AP + Weapon Card + Slanted Gradient Bars — Image 3!)
+	# 3. FM3 Full-Width Translucent Bottom Unit HUD (Portrait + AP + Weapon Card + Slanted Gradient Bars - Image 3!)
 	_unit_card = ColorRect.new()
 	_unit_card.color = Color(0.025, 0.038, 0.068, 0.84)
 	_unit_card.position = Vector2(0, 376)
@@ -569,7 +576,7 @@ func _build_hud() -> void:
 	_unit_card_lbl.add_theme_constant_override("outline_size", 2)
 	_unit_card.add_child(_unit_card_lbl)
 
-	# 4. FM3 Top-Left Floating Action / Weapon Selector (Brushed Silver Header — Image 1!)
+	# 4. FM3 Top-Left Floating Action / Weapon Selector (Brushed Silver Header - Image 1!)
 	_action_box = UiTheme.make_fm3_silver_bar(Vector2(12, 114), Vector2(226, 198), 0.90)
 	_action_box.visible = false
 	_hud.add_child(_action_box)
@@ -604,30 +611,48 @@ func _build_hud() -> void:
 	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_banner_box.add_child(_banner_lbl)
 
-	# 5. FM3 Top Dialogue Bar (Portrait top-left + Wide Silver-Bordered Speech Box — Image 4!)
+	# 5. FM3 Top Dialogue Bar (Framed Portrait + Brushed-Silver Header + 13px Typewriter Box!)
 	_dlg_box = ColorRect.new()
 	_dlg_box.color = Color(0, 0, 0, 0)
-	_dlg_box.position = Vector2(10, 12)
-	_dlg_box.size = Vector2(620, 96)
+	_dlg_box.position = Vector2(10, 10)
+	_dlg_box.size = Vector2(620, 108)
 	_dlg_box.visible = false
 	_hud.add_child(_dlg_box)
+	var p_frame := UiTheme.make_fm3_panel(Vector2(0, 0), Vector2(88, 106), "", UiTheme.CYAN, 0.96)
+	_dlg_box.add_child(p_frame)
 	_dlg_portrait = TextureRect.new()
-	_dlg_portrait.position = Vector2(0, 2)
-	_dlg_portrait.size = Vector2(78, 92)
+	_dlg_portrait.position = Vector2(4, 4)
+	_dlg_portrait.size = Vector2(80, 98)
 	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_dlg_box.add_child(_dlg_portrait)
-	var dlg_panel := UiTheme.make_fm3_silver_bar(Vector2(86, 2), Vector2(534, 92), 0.88)
+	var dlg_panel := UiTheme.make_fm3_panel(Vector2(94, 0), Vector2(526, 106), "", UiTheme.GOLD, 0.94)
 	_dlg_box.add_child(dlg_panel)
-	_dlg_speaker = _lbl(Vector2(98, 10), Vector2(510, 18), Color("#F8FAFC"), 12)
+	var spk_bar := UiTheme.make_fm3_silver_bar(Vector2(96, 2), Vector2(522, 22), 0.96)
+	_dlg_box.add_child(spk_bar)
+	_dlg_speaker = _lbl(Vector2(106, 5), Vector2(420, 18), Color("#FEF08A"), 12)
 	_dlg_speaker.add_theme_color_override("font_outline_color", Color("#000000"))
 	_dlg_speaker.add_theme_constant_override("outline_size", 2)
 	_dlg_box.add_child(_dlg_speaker)
-	_dlg_text = _lbl(Vector2(98, 30), Vector2(510, 46), Color("#F1F5F9"), 11)
+	_dlg_count_lbl = _lbl(Vector2(540, 6), Vector2(72, 16), Color("#E2E8F0"), 10)
+	_dlg_count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_dlg_box.add_child(_dlg_count_lbl)
+	_dlg_text = _lbl(Vector2(106, 28), Vector2(502, 58), Color("#F8FAFC"), 13)
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_dlg_text.add_theme_constant_override("line_spacing", 2)
 	_dlg_box.add_child(_dlg_text)
+	_dlg_arrow = Control.new()
+	_dlg_arrow.position = Vector2(598, 86)
+	_dlg_arrow.size = Vector2(14, 14)
+	_dlg_arrow.draw.connect(func() -> void:
+		if _dlg_char_pos >= float(_dlg_full_text.length()):
+			var bob := sin(_dlg_pulse * 7.0) * 2.0
+			var tri := PackedVector2Array([Vector2(1, 2 + bob), Vector2(11, 2 + bob), Vector2(6, 10 + bob)])
+			_dlg_arrow.draw_colored_polygon(tri, Color("#FDE047"))
+	)
+	_dlg_box.add_child(_dlg_arrow)
 	var dlg_hint := Control.new()
-	dlg_hint.position = Vector2(452, 74)
-	dlg_hint.size = Vector2(162, 18)
+	dlg_hint.position = Vector2(436, 84)
+	dlg_hint.size = Vector2(158, 18)
 	dlg_hint.draw.connect(func() -> void:
 		var f: Font = UiTheme.get_font()
 		UiTheme.draw_button_glyph(dlg_hint, Vector2(0, 9), "A")
@@ -784,12 +809,12 @@ func _build_rival_clash_lines(hero: MechUnit, boss: MechUnit) -> Array[Dictionar
 	if bc.contains("VALKYRIE"):
 		return [
 			{"s": "VESPERA VANCE // VALKYRIE-0", "p": "portrait_vance", "t": "So you're the local hotshot flying Keris frames. Show me if Brunei's engineers built real armor or parade metal!"},
-			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "You're trespassing in sovereign airspace, Vance. Brace your hull—we're not backing down!"},
+			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "You're trespassing in sovereign airspace, Vance. Brace your hull, we are not backing down!"},
 		]
 	if bc.contains("SUARA PERTAMA"):
 		return [
 			{"s": "SUARA PERTAMA // APEX ARCHIVE", "p": "portrait_hantu", "t": "...RESONANCE THRESHOLD REACHED. PRESENT YOUR WILL, PILOTS OF WAWASAN 2035..."},
-			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "This is for Kampong Ayer, Belait, and Temburong! All Squad Enggang—lock targets and fire!"},
+			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "This is for Kampong Ayer, Belait, and Temburong! All Squad Enggang, lock targets and fire!"},
 		]
 	if bc.contains("CONDUCTOR"):
 		return [
@@ -822,15 +847,43 @@ func _voice_pitch_for(speaker: String, portrait: String) -> float:
 
 func _show_dialogue_line() -> void:
 	var d: Dictionary = _dialogue_lines[_dialogue_idx]
-	_dlg_speaker.text = d["speaker"]
-	_dlg_text.text = d["text"]
+	_dlg_speaker.text = String(d["speaker"])
+	_dlg_full_text = String(d["text"])
+	_dlg_char_pos = 0.0
+	_dlg_blip_accum = 0
+	_dlg_text.text = ""
+	if _dlg_count_lbl != null:
+		_dlg_count_lbl.text = "%d / %d" % [_dialogue_idx + 1, _dialogue_lines.size()]
 	if ResourceLoader.exists(d["portrait"]):
 		_dlg_portrait.texture = load(d["portrait"])
-	AudioMgr.play_sfx("sfx_ui_cursor", 0.02, _voice_pitch_for(String(d["speaker"]), String(d["portrait"])))
-	_prompt_lbl.text = "[A / Z] Continue    [START / SPACE] Skip Dialogue"
+	_dlg_voice_pitch = _voice_pitch_for(String(d["speaker"]), String(d["portrait"]))
+	AudioMgr.play_sfx("sfx_ui_cursor", 0.02, _dlg_voice_pitch)
+	_prompt_lbl.text = "[A / Z] Next Line    [START / SPACE] Skip Dialogue"
 
 
-func _process(_delta: float) -> void:
+func finish_dialogue_typewriter() -> void:
+	_dlg_char_pos = float(_dlg_full_text.length())
+	_dlg_text.text = _dlg_full_text
+	if _dlg_arrow != null:
+		_dlg_arrow.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if state == State.DIALOGUE and _dlg_box != null and _dlg_box.visible:
+		_dlg_pulse += delta
+		var total_len := _dlg_full_text.length()
+		if int(_dlg_char_pos) < total_len:
+			var prev_i := int(_dlg_char_pos)
+			_dlg_char_pos = minf(float(total_len), _dlg_char_pos + delta * 52.0)
+			var cur_i := int(_dlg_char_pos)
+			if cur_i > prev_i:
+				_dlg_text.text = _dlg_full_text.substr(0, cur_i)
+				_dlg_blip_accum += (cur_i - prev_i)
+				if _dlg_blip_accum >= 6:
+					_dlg_blip_accum = 0
+					AudioMgr.play_sfx("sfx_ui_cursor", 0.03, _dlg_voice_pitch)
+		if _dlg_arrow != null:
+			_dlg_arrow.queue_redraw()
 	if _perf_lbl.visible:
 		var mem_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 		var fps := Engine.get_frames_per_second()
@@ -894,6 +947,10 @@ func _input(event: InputEvent) -> void:
 	match state:
 		State.DIALOGUE:
 			if event.is_action_pressed("btn_a"):
+				if int(_dlg_char_pos) < _dlg_full_text.length():
+					finish_dialogue_typewriter()
+					AudioMgr.play_ui("sfx_ui_cursor")
+					return
 				AudioMgr.play_ui("sfx_ui_confirm")
 				_dialogue_idx += 1
 				if _dialogue_idx >= _dialogue_lines.size():
@@ -946,11 +1003,11 @@ func _finish_dialogue() -> void:
 		state = State.DEPLOY_PHASE
 		_deploy_selected = null
 		grid.highlight_deploy = deploy_zone.duplicate()
-		_show_phase_banner("PRE-BATTLE DEPLOY — SWAP SQUAD / [START] BEGIN", Color("#60A5FA"), 12, 0.95)
+		_show_phase_banner("PRE-BATTLE DEPLOY - SWAP SQUAD / [START] BEGIN", Color("#60A5FA"), 12, 0.95)
 		_refresh_hud()
 		return
 	state = State.CURSOR_FREE
-	_show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+	_show_phase_banner("TURN %02d - PLAYER PHASE" % turn_number, Color("#4CE0D2"))
 	_refresh_hud()
 
 
@@ -979,7 +1036,7 @@ func confirm_deploy_formation() -> void:
 	grid.highlight_deploy.clear()
 	state = State.CURSOR_FREE
 	AudioMgr.play_ui("sfx_ui_confirm")
-	_show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+	_show_phase_banner("TURN %02d - PLAYER PHASE" % turn_number, Color("#4CE0D2"))
 	_refresh_hud()
 
 
@@ -1641,7 +1698,7 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	if _check_battle_end():
 		return
 
-	# Mid-Battle Boss Dialogue Bark (Press [A] FM3 Portrait Speech Box — never disappears early!)
+	# Mid-Battle Boss Dialogue Bark (Press [A] FM3 Portrait Speech Box - never disappears early!)
 	var bark := String(mission_cfg.get("boss_bark", ""))
 	if not _boss_bark_fired and not bark.is_empty():
 		for chk in [defender, attacker]:
@@ -1685,7 +1742,7 @@ func _begin_enemy_phase() -> void:
 		_spawn_map_popup(ru.position, "PILOT RE-BOARDED!", Color("#E63946"))
 		await _show_phase_banner("%s PILOT RE-BOARDED MECH!" % ru.callsign, Color("#E63946"), 13, 0.45 if is_fast_enemy_phase() else 0.90)
 
-	await _show_phase_banner("ENEMY PHASE — HOSTILES MOVING%s" % (" [2x]" if is_fast_enemy_phase() else ""), Color("#E63946"), 15, 0.35 if is_fast_enemy_phase() else 0.75)
+	await _show_phase_banner("ENEMY PHASE - HOSTILES MOVING%s" % (" [2x]" if is_fast_enemy_phase() else ""), Color("#E63946"), 15, 0.35 if is_fast_enemy_phase() else 0.75)
 
 	var players := _team_units(MechUnit.Team.PLAYER)
 	var enemies := _team_units(MechUnit.Team.ENEMY)
@@ -1739,9 +1796,9 @@ func _begin_enemy_phase() -> void:
 			u.refresh_turn_ap(grid.is_relay_tile(u.grid_pos), surge)
 	if surge:
 		_trigger_resonance_surge_vfx()
-		await _show_phase_banner("TURN %02d — RESONANCE SURGE (+3 AP ON RELAYS)" % turn_number, Color("#C084FC"), 13, 1.05)
+		await _show_phase_banner("TURN %02d - RESONANCE SURGE (+3 AP ON RELAYS)" % turn_number, Color("#C084FC"), 13, 1.05)
 	else:
-		await _show_phase_banner("TURN %02d — PLAYER PHASE" % turn_number, Color("#4CE0D2"))
+		await _show_phase_banner("TURN %02d - PLAYER PHASE" % turn_number, Color("#4CE0D2"))
 	state = State.CURSOR_FREE
 	_cycle_ready_player(1)
 	_refresh_hud()
@@ -1781,7 +1838,7 @@ func _show_phase_banner(txt: String, col: Color, fsize: int = 16, dur: float = 1
 func build_after_action_report(rank: String, earned_credits: int, escort_bonus: int, new_ribbon_names: PackedStringArray) -> String:
 	var s_note := "(S-Rank: <=6 Turns & <140 Dmg)"
 	var lines: PackedStringArray = [
-		"MISSION CLEAR — %s" % String(mission_cfg["title"]),
+		"MISSION CLEAR - %s" % String(mission_cfg["title"]),
 		"==============================================",
 		"WAWASAN READINESS RANK: [ %s ]   %s" % [rank, s_note],
 		"TURNS: %d  |  DMG TAKEN: %d  |  SALVAGE: %d" % [turn_number, total_player_dmg_taken, frames_captured],
@@ -1793,7 +1850,7 @@ func build_after_action_report(rank: String, earned_credits: int, escort_bonus: 
 		"----------------------------------------------",
 		"SQUAD AFTER-ACTION LEDGER:",
 	]
-	var mvp_name := "—"
+	var mvp_name := "NONE"
 	var mvp_score := -1
 	for uid in pilot_stats.keys():
 		var st: Dictionary = pilot_stats[uid]
@@ -1922,7 +1979,7 @@ func _check_battle_end() -> bool:
 	if convoy_unit != null and not convoy_unit.is_alive():
 		_last_victory = false
 		_end_box.visible = true
-		_end_lbl.text = "ESCORT FAILED — CONVOY-01 DESTROYED\n\nCivilian supply carrier lost.\n\n[A / START] Return to Hangar Hub"
+		_end_lbl.text = "ESCORT FAILED - CONVOY-01 DESTROYED\n\nCivilian supply carrier lost.\n\n[A / START] Return to Hangar Hub"
 		state = State.MISSION_END
 		AudioMgr.stop_ambience()
 		AudioMgr.play_bgm("bgm_defeat")
@@ -1986,11 +2043,11 @@ func _check_battle_end() -> bool:
 			GameState.arena_best_wave = maxi(GameState.arena_best_wave, cleared_w)
 			var bonus_c := cleared_w * 200
 			GameState.credits += bonus_c
-			_end_lbl.text = "OPERASI BENTENG ENDED — WAVE %d/%d REACHED\n\nWaves Cleared: %d   |   Best Record: %d/10\nSurvival Payout: +%d BND-C (Relics kept!)\n\n[A / START] Return to Hangar Hub" % [
+			_end_lbl.text = "OPERASI BENTENG ENDED - WAVE %d/%d REACHED\n\nWaves Cleared: %d   |   Best Record: %d/10\nSurvival Payout: +%d BND-C (Relics kept!)\n\n[A / START] Return to Hangar Hub" % [
 				arena_wave, arena_total_waves, cleared_w, GameState.arena_best_wave, bonus_c
 			]
 		else:
-			_end_lbl.text = "SIGNAL LOST — SQUAD INCAPACITATED\n\nAll Keris Frames offline.\n\n[A / START] Return to Hangar Hub"
+			_end_lbl.text = "SIGNAL LOST - SQUAD INCAPACITATED\n\nAll Keris Frames offline.\n\n[A / START] Return to Hangar Hub"
 		state = State.MISSION_END
 		AudioMgr.stop_ambience()
 		AudioMgr.play_bgm("bgm_defeat")
@@ -2052,13 +2109,13 @@ func _refresh_hud() -> void:
 		elif String(ca2["kind"]) == "HIJACK":
 			_top_lbl.text = "Field Hijack (3AP) : Override ejected enemy mech onto Team PLAYER!"
 		else:
-			_top_lbl.text = "%s — %s (AP %d/%d)" % [selected_unit.callsign, String(ca2["label"]), selected_unit.current_ap, selected_unit.max_ap]
+			_top_lbl.text = "%s - %s (AP %d/%d)" % [selected_unit.callsign, String(ca2["label"]), selected_unit.current_ap, selected_unit.max_ap]
 	elif state == State.TARGET_SELECT and active_weapon != null:
 		_top_lbl.text = "%s : (%s)  Select Target  |  [A] Fire  [L1/R1] Switch Target" % [
 			active_weapon.display_name, CombatCalculator.family_key(int(active_weapon.family))
 		]
 	elif state == State.DEPLOY_PHASE:
-		_top_lbl.text = "PRE-BATTLE DEPLOY — %s  |  Swap squad on BLUE tiles  |  [Start] Begin" % String(mission_cfg["title"])
+		_top_lbl.text = "PRE-BATTLE DEPLOY - %s  |  Swap squad on BLUE tiles  |  [Start] Begin" % String(mission_cfg["title"])
 	else:
 		var w_tag := ""
 		if bool(mission_cfg.get("is_arena", false)):
@@ -2088,7 +2145,7 @@ func _refresh_hud() -> void:
 			obj_txt = "3-Way Clash: Defeat Meridian & Hantu!"
 		elif bool(mission_cfg.get("resonance_surge", false)):
 			obj_txt = "Ride Even-Turn Relay Surges (+3 AP)!"
-		_unit_card_lbl.text = "TILE (%d, %d)  ELEV: %d  —  %s  |  COVER DEF:+%d%%  EVA:%+d%%\nOBJECTIVE: %s\nSelect a Squad Mech [A], press [L1/R1] to jump to ready unit, or [Start] for Menu." % [
+		_unit_card_lbl.text = "TILE (%d, %d)  ELEV: %d  -  %s  |  COVER DEF:+%d%%  EVA:%+d%%\nOBJECTIVE: %s\nSelect a Squad Mech [A], press [L1/R1] to jump to ready unit, or [Start] for Menu." % [
 			grid.cursor_tile.x, grid.cursor_tile.y, grid.get_elevation(grid.cursor_tile),
 			grid.get_terrain_name(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"]), obj_txt
 		]

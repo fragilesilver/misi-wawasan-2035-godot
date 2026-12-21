@@ -55,7 +55,7 @@ func _build_stage() -> void:
 	_stage_shake = Node2D.new()
 	_root.add_child(_stage_shake)
 
-	# Full-screen 3-layer dynamic district parallax backdrop (FM3 full-bleed combat stage — Images 2, 5, 6!)
+	# Full-screen 3-layer dynamic district parallax backdrop (FM3 full-bleed combat stage - Images 2, 5, 6!)
 	_bg_sky = Sprite2D.new()
 	_bg_sky.centered = false
 	_bg_sky.position = Vector2(0, 0)

@@ -15,7 +15,11 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
   - **Distinct Hero & Enemy Chassis + PortMaster Box Art (`v1.9.0`):** Every Squad Enggang pilot now pilots a unique chassis silhouette (`body_keris`, `body_perahu`, `body_besi`, `body_kupu`, `body_perisai`, `body_rimba` at `48×48` & `96×96`) alongside 4 distinct enemy chassis (`body_meridian`, `body_strider`, `body_monolith`, `body_prime`), plus native `cover.png` & `screenshot.png` launcher artwork and automatic **`muOS-Keys`** controller normalization + in-game `FACE BUTTONS` swap option.
   - **Complete 14-Track OGG Soundtrack + Ambient Weather Audio:** Dedicated themes for every district, rival encounter, briefing, hangar, apex finale, victory/defeat, plus looping rain, coastal gale, and Kampong Ayer river ambience.
   - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets, 3-layer district parallax backdrops, directional recoil & hit-stop (`FULL` / `FAST 2×` / `SKIP` options).
-- **Endgame Crucibles (`v5.0.0` — The Definitive Edition):**
+- **Authentic FM3 Hangar/Shop UI, 12 Brunei Maps & Typewriter Story (`v6.0.0`):**
+  - **Front Mission 3 Hangar & Wanzer Shop Overhaul:** `[L1]/[R1]` category table (`Equip Loadout` / `Core Skills` / `Product List`) with teal highlight row, scrollbar, `Money` footer, pilot portrait beside the `[L2]/[R2]` rotatable 3D Wanzer turntable, bold `Remaining Output` bar, bottom **4-column Stat Comparison Table** with live green `▲` / red `▼` stat-delta arrows, and an FM3 **`Buy and equip` / `Buy and stock`** confirmation modal!
+  - **12 Unique Brunei Tactical Maps & 18 Famous 3D Brunei POIs:** Added **4 new district maps** (Yayasan & Istana Waterfront Plaza, Pantai Seri Kenangan Sandspit, Seria Billionth Barrel Seafront, Bangar & Batang Duri River Gorge) and **8 new 3D landmarks**: **Istana Nurul Iman**, **Jame' Asr Hassanil Bolkiah Mosque**, **Mercu Dirgahayu 60**, **Seria Billionth Barrel Monument**, **Kuala Belait Port Crane**, **Pantai Seri Kenangan Lighthouse**, **Tamu Tutong Market Hall**, **Batang Duri Suspension Footbridge**, and **Bangar Waterfront Arch**!
+  - **Expanded Story Cutscenes & FM3 Typewriter Dialogue Box:** Expanded Main Mission intros & outros into richer 5-to-6-line dramatic character exchanges with **0 em-dashes** across all scripts, rendered in a framed `13px` FM3 typewriter speech box synced to character-pitched comms voice blips with a bouncing `▼` prompt.
+- **Endgame Crucibles (`v5.0.0`):**
   - **Operasi Benteng (10-Wave Survival Arena):** Hold Cyber-Kampong Ayer against 10 escalating waves of Hantu Isyarat, Meridian Aces, Conductors, and Suara Pertama with inter-wave **+35% Field Nanite Repair**, partial survival payouts (`+200 BND-C`/wave even on defeat), and persistent `BEST WAVE: X/10` records!
   - **Cabaran Jaguh (4-Stage Ace Boss Rush):** Four back-to-back Ace Boss duels on Belait's Champion-IX Offshore Rig (Vespera Vance → Pemandu Conductor → Col. Rashid Prototype → Suara Pertama Apex) with inter-stage repairs and `3000 BND-C` champion payout!
   - **4 Forgeable Legendary Relic Weapons & 2 Endgame Ribbons:** Unlock **`Keris Emas Sovereign`** (`76×1` Melee, 45% Eject), **`Pelantar Nova Rail`** (`96×1` Railgun, Rng 2–7), **`Temburong Storm Pod`** (`42×4` Thermal Missiles), and **`Gema-Zero Disruptor`** (`66×1` EMP, `-7 AP` Drain), plus **12 Service Ribbons** persisted across saves & New Game+.
@@ -75,6 +79,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`113/113` checks passing):
+- Automated headless Godot 4.4 verification suites (`117/117` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

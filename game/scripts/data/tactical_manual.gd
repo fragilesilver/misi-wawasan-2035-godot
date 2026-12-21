@@ -6,7 +6,7 @@ extends RefCounted
 static func get_pages() -> Array[Dictionary]:
 	return [
 		{
-			"title": "PAGE 1/5 — H700 HANDHELD CONTROLS",
+			"title": "PAGE 1/5 - H700 HANDHELD CONTROLS",
 			"body":
 				"• [D-Pad / Arrows]: Move Cursor, Menus & Aim Targets\n" +
 				"• [A / Z]: Confirm, Select Mech, Swap Deploy Tile\n" +
@@ -20,7 +20,7 @@ static func get_pages() -> Array[Dictionary]:
 				"TIP: Swap South/East face buttons anytime in Hub Options."
 		},
 		{
-			"title": "PAGE 2/5 — KERIS FRAMES, AP & COUNTERS",
+			"title": "PAGE 2/5 - KERIS FRAMES, AP & COUNTERS",
 			"body":
 				"• MODULAR PARTS: Body (HP=0 destroys mech), L/R Arms\n" +
 				"  (broken arm disables its weapon), Legs (broken = 1-step).\n" +
@@ -33,7 +33,7 @@ static func get_pages() -> Array[Dictionary]:
 				"  (+3 AP during Even-Turn Resonance Surges!)."
 		},
 		{
-			"title": "PAGE 3/5 — REACH, FLANKING & LINK FIRE",
+			"title": "PAGE 3/5 - REACH, FLANKING & LINK FIRE",
 			"body":
 				"• WEAPON REACH HIGHLIGHTING: Highlighting a weapon in\n" +
 				"  Action Menu paints Orange reach tiles + Gold targets!\n" +
@@ -46,7 +46,7 @@ static func get_pages() -> Array[Dictionary]:
 				"• WEAPON PROFICIENCY: Using a weapon builds Rank E -> S."
 		},
 		{
-			"title": "PAGE 4/5 — EJECTION, HIJACK & SALVAGE",
+			"title": "PAGE 4/5 - EJECTION, HIJACK & SALVAGE",
 			"body":
 				"• FORCED EJECTION: Heavy hits or Shock Eject can eject an\n" +
 				"  enemy pilot, leaving their intact frame unmanned!\n" +
@@ -59,7 +59,7 @@ static func get_pages() -> Array[Dictionary]:
 				"• SCAVENGE CORE (2AP): Strip core for +4 AP & +30 Body HP."
 		},
 		{
-			"title": "PAGE 5/5 — WEATHER, HAZARDS & MEDALS",
+			"title": "PAGE 5/5 - WEATHER, HAZARDS & MEDALS",
 			"body":
 				"• TROPICAL RAIN: +20% EMP dmg, -15% Thermal, -10% Acc >4.\n" +
 				"• TUTONG MIST: -20% Accuracy beyond 3 tiles.\n" +

@@ -47,11 +47,11 @@ const BANTER_TOPICS: Array[Dictionary] = [
 	{"who": "CPL. SURYA // HELANG-3", "p": "portrait_surya", "title": "Night Shift on Seria Rigs",
 	 "body": "Surya: 'Ten years running heavy cranes on Champion Offshore taught me one rule: respect the wind, respect your weight-to-output margin, and never trust a Meridian contractor smiling during an audit.'\n\nHadi: 'Good thing you're watching our flank, bang.'"},
 	{"who": "DR. MEI-LING // BAYU-4", "p": "portrait_meiling", "title": "The Signal in the Rainforest",
-	 "body": "Mei-Ling: 'Listen to the telemetry recordings from Tasek Merimbun... The Hantu Isyarat aren't broadcasting static. It's rhythmic—almost like they're trying to harmonize with B-NET.'\n\nNura: 'Well, they have a terrible way of saying salam!'"},
+	 "body": "Mei-Ling: 'Listen to the telemetry recordings from Tasek Merimbun... The Hantu Isyarat aren't broadcasting static. It's rhythmic, almost like they're trying to harmonize with B-NET.'\n\nNura: 'Well, they have a terrible way of saying salam!'"},
 	{"who": "LT. HADI // ENGGANG-1", "p": "portrait_hadi", "title": "Wawasan 2035 Promise",
 	 "body": "Hadi: 'I joined ITP to build disaster-response frames that kept Kampong Ayer dry during monsoons, not fight a shadow war.'\n\nCol. Rashid (over comms): 'Peace is built by the people willing to guard it quietly, Lieutenant. Brunei is counting on Enggang.'"},
 	{"who": "CAPT. ISKANDAR / AWANG ZAKI", "p": "portrait_iskandar", "title": "District Pride (Belait & Temburong)",
-	 "body": "Iskandar: 'Whether we're holding steel decks off Belait or elevated walkways over Ulu Temburong's canopy, every district of Brunei Darussalam is worth fighting for.'\n\nZaki: 'From golden domes to emerald trees—nobody takes our home.'"},
+	 "body": "Iskandar: 'Whether we're holding steel decks off Belait or elevated walkways over Ulu Temburong's canopy, every district of Brunei Darussalam is worth fighting for.'\n\nZaki: 'From golden domes to emerald trees, nobody takes our home.'"},
 ]
 
 
@@ -359,11 +359,11 @@ func _refresh() -> void:
 			if sub_idx == 0:
 				_map_district = "BRUNEI_MUARA"
 				_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-				_right_lbl.text = "OPERASI BENTENG — 10-WAVE SURVIVAL\n\nHold Cyber-Kampong Ayer against 10 escalating waves of Hantu, Meridian Aces & Suara Pertama!\n\n• +35% Squad Repair & AP Refresh after each wave\n• Clear W3 / W5 / W7 / W10 to forge 4 Legendary Relic Weapons!\n• Partial +200 BND-C/wave payout even on defeat."
+				_right_lbl.text = "OPERASI BENTENG - 10-WAVE SURVIVAL\n\nHold Cyber-Kampong Ayer against 10 escalating waves of Hantu, Meridian Aces & Suara Pertama!\n\n• +35% Squad Repair & AP Refresh after each wave\n• Clear W3 / W5 / W7 / W10 to forge 4 Legendary Relic Weapons!\n• Partial +200 BND-C/wave payout even on defeat."
 			else:
 				_map_district = "BELAIT"
 				_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
-				_right_lbl.text = "CABARAN JAGUH — 4-STAGE BOSS RUSH\n\nFour back-to-back Ace Boss duels on Belait's Champion-IX Offshore Rig:\n1. Vespera Vance   2. Pemandu Conductor\n3. Col. Rashid     4. Suara Pertama Apex\n\n• +35% Squad Repair between stages\n• Unlocks Legendary Relic Weapons & 3000 BND-C!"
+				_right_lbl.text = "CABARAN JAGUH - 4-STAGE BOSS RUSH\n\nFour back-to-back Ace Boss duels on Belait's Champion-IX Offshore Rig:\n1. Vespera Vance   2. Pemandu Conductor\n3. Col. Rashid     4. Suara Pertama Apex\n\n• +35% Squad Repair between stages\n• Unlocks Legendary Relic Weapons & 3000 BND-C!"
 			_prompt_lbl.text = "[Up/Down] Select Gauntlet    [A / Z] Launch Crucible    [B / X] Back"
 
 		Mode.RIBBONS:
@@ -421,7 +421,7 @@ func _refresh() -> void:
 				_prompt_lbl.text = "[Up/Down] Track   [A] Play BGM   [L1/R1] Mech Dossier   [B] Back"
 
 		Mode.BANTER:
-			var lines: PackedStringArray = ["TEH TARIK LOUNGE — SQUAD BANTER:", ""]
+			var lines: PackedStringArray = ["TEH TARIK LOUNGE - SQUAD BANTER:", ""]
 			for i in range(BANTER_TOPICS.size()):
 				lines.append((">> " if i == sub_idx else "   ") + String(BANTER_TOPICS[i]["title"]))
 			_left_lbl.text = "\n".join(lines)
@@ -467,15 +467,15 @@ func _refresh() -> void:
 			_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
 			_left_lbl.text = "⚡ CRITICAL DECISION (END OF ACT I)\n\n" + (">> " if sub_idx == 0 else "   ") + "ROUTE A: PERISAI DAULAT\n   (Defend Tutong & Belait Fusion Spine)\n\n" + (">> " if sub_idx == 1 else "   ") + "ROUTE B: GEMA RIMBA\n   (Escort Dr. Mei-Ling to Temburong)"
 			if sub_idx == 0:
-				_right_lbl.text = "ROUTE A — PERISAI DAULAT (SOVEREIGN SHIELD)\n\nJoin Col. Rashid & recruit Capt. Iskandar (Harimau-5).\n\nConfront Meridian Dynamics (Vespera Vance) across Tutong Solar Terraces, Seria Energy Corridor, and Champion-IX Offshore Rig!"
+				_right_lbl.text = "ROUTE A - PERISAI DAULAT (SOVEREIGN SHIELD)\n\nJoin Col. Rashid & recruit Capt. Iskandar (Harimau-5).\n\nConfront Meridian Dynamics (Vespera Vance) across Tutong Solar Terraces, Seria Energy Corridor, and Champion-IX Offshore Rig!"
 			else:
-				_right_lbl.text = "ROUTE B — GEMA RIMBA (CANOPY ECHO)\n\nEscort Dr. Mei-Ling & recruit Ranger Awang Zaki (Rimba-6).\n\nInvestigate the Quiet Tide across Ulu Temburong Canopy Array, Tasek Merimbun Mist Basin, and Bio-Dome Sector 4!"
+				_right_lbl.text = "ROUTE B - GEMA RIMBA (CANOPY ECHO)\n\nEscort Dr. Mei-Ling & recruit Ranger Awang Zaki (Rimba-6).\n\nInvestigate the Quiet Tide across Ulu Temburong Canopy Array, Tasek Merimbun Mist Basin, and Bio-Dome Sector 4!"
 			_prompt_lbl.text = "[Up / Down] Compare Routes    [A / Z] Commit Route Decision"
 
 		Mode.FINALE_CHOICE:
 			_portrait.texture = load("res://assets/portraits/portrait_meiling.png")
 			var has_key := bool(GameState.story_flags.get("choir_handshake", false))
-			_left_lbl.text = "DAWN OF 2035 — FINAL CHOICE\n\n" + (">> " if sub_idx == 0 else "   ") + "ENDING 1: SOVEREIGN SILENCE\n   (Purge & Seal the Subsea Tether)\n\n" + (">> " if sub_idx == 1 else "   ") + "ENDING 2: HARMONIC WAWASAN\n   (Establish Stewardship Accord)" + (" [TRUE!]" if has_key else "")
+			_left_lbl.text = "DAWN OF 2035 - FINAL CHOICE\n\n" + (">> " if sub_idx == 0 else "   ") + "ENDING 1: SOVEREIGN SILENCE\n   (Purge & Seal the Subsea Tether)\n\n" + (">> " if sub_idx == 1 else "   ") + "ENDING 2: HARMONIC WAWASAN\n   (Establish Stewardship Accord)" + (" [TRUE!]" if has_key else "")
 			if sub_idx == 0:
 				_right_lbl.text = "SOVEREIGN SILENCE\n\nSever the subsea resonance tether permanently so neither Meridian Dynamics nor ancient intelligences can ever dictate Brunei's destiny. Pure sovereign independence."
 			else:

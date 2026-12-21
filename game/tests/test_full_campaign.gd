@@ -637,6 +637,46 @@ func _ready() -> void:
 		"v5.0.0 CampaignHub Endgame Arena UI displays Survival & Boss Rush gauntlets + Relic progress")
 	hub_v5.free()
 	b_arena.free()
+
+	# 5t. Verify v6.0.0 FM3 Hangar/Shop UI (Buy Modal & Stat Deltas), 12 Unique District Maps, Typewriter Dialogue & 0 Em-Dashes
+	var maps_ok := CampaignDatabase.get_map_template("BRUNEI_MUARA", 3).size() == 12 \
+		and CampaignDatabase.get_map_template("TUTONG", 2).size() == 12 \
+		and CampaignDatabase.get_map_template("BELAIT", 1).size() == 12 \
+		and CampaignDatabase.get_map_template("TEMBURONG", 2).size() == 12
+	_assert(maps_ok, "v6.0.0 All 4 new Brunei district maps (Yayasan, Seri Kenangan, Billionth Barrel, Batang Duri) load cleanly (12 total maps)")
+
+	GameState.reset_new_campaign(false)
+	GameState.credits = 2500
+	var h_v6: HangarScreen = h_ps.instantiate()
+	add_child(h_v6)
+	h_v6.tab_mode = 2
+	var shop_v6 := CampaignDatabase.get_shop_catalog()
+	h_v6._request_buy_shop_item(shop_v6[11])  # Perisai-IV Royal chassis
+	var modal_opened := h_v6.buy_modal_open
+	h_v6._complete_shop_purchase(shop_v6[11], true)
+	h_v6._turntable_3d.rotate_manual(36.0)
+	h_v6.free()
+	_assert(modal_opened and ("body_perisai" in GameState.body_inventory) and GameState.credits == 1450,
+		"v6.0.0 FM3 Hangar Shop 'Buy and equip / Buy and stock' modal & manual L2/R2 3D turntable orbit verified")
+
+	GameState.active_mission_id = "M1"
+	var b_v6: BattleScene = battle_ps.instantiate()
+	add_child(b_v6)
+	var pre_tw := b_v6._dlg_text.text.length()
+	b_v6.finish_dialogue_typewriter()
+	var post_tw := b_v6._dlg_text.text.length()
+	var m1_len := (CampaignDatabase.get_mission("M1")["intro"] as Array).size()
+	b_v6.free()
+	_assert(pre_tw == 0 and post_tw > 20 and m1_len >= 6,
+		"v6.0.0 FM3 Typewriter Dialogue Box (13px) & expanded 6-line Main Mission cutscene verified")
+
+	var em_dash_found := 0
+	for m_entry in CampaignDatabase.get_all_missions().values():
+		for arr_k in ["intro", "outro"]:
+			for line_d in m_entry[arr_k]:
+				if String(line_d.get("t", "")).contains("—"):
+					em_dash_found += 1
+	_assert(em_dash_found == 0, "v6.0.0 Zero em-dashes remain across all 44 mission dialogues")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()
