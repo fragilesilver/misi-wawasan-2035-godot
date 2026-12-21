@@ -54,13 +54,16 @@ var _dialogue_lines: Array[Dictionary] = []
 var _dialogue_idx: int = 0
 
 var _hud: CanvasLayer
+var _top_bar: ColorRect
 var _top_lbl: Label
 var _top_icons: Control
 var _unit_card: ColorRect
+var _unit_portrait: TextureRect
 var _unit_card_lbl: Label
 var _paper_doll: Control
 var _unit_bars: Control
 var _preview_card: ColorRect
+var _enemy_portrait: TextureRect
 var _preview_lbl: Label
 var _preview_bars: Control
 var _action_box: ColorRect
@@ -430,50 +433,85 @@ func _build_hud() -> void:
 	_hud.layer = 10
 	add_child(_hud)
 
-	UiTheme.make_top_bar(_hud, 26.0, UiTheme.GOLD)
+	# 1. FM3 Top Brushed-Silver Translucent Info Bar (Images 1 & 3)
+	_top_bar = UiTheme.make_fm3_silver_bar(Vector2(10, 6), Vector2(620, 24), 0.86)
+	_hud.add_child(_top_bar)
 	_top_icons = Control.new()
-	_top_icons.size = Vector2(640, 26)
+	_top_icons.position = Vector2(10, 6)
+	_top_icons.size = Vector2(620, 24)
 	_top_icons.draw.connect(_draw_top_icons)
 	_hud.add_child(_top_icons)
-	_top_lbl = _lbl(Vector2(26, 5), Vector2(602, 18), Color("#F1F5F9"), 10)
+	_top_lbl = _lbl(Vector2(34, 10), Vector2(574, 18), Color("#F8FAFC"), 11)
+	_top_lbl.add_theme_color_override("font_outline_color", Color("#000000"))
+	_top_lbl.add_theme_constant_override("outline_size", 2)
 	_hud.add_child(_top_lbl)
 
-	_unit_card = _panel(Vector2(8, 344), Vector2(296, 108), UiTheme.GOLD, "// UNIT TELEMETRY")
+	# 2. FM3 Top Enemy Target Exchange Strip (shown cleanly during TARGET_SELECT — Image 1!)
+	_preview_card = ColorRect.new()
+	_preview_card.color = Color(0.03, 0.045, 0.08, 0.80)
+	_preview_card.position = Vector2(10, 32)
+	_preview_card.size = Vector2(620, 76)
+	_preview_card.visible = false
+	_hud.add_child(_preview_card)
+	_preview_bars = Control.new()
+	_preview_bars.size = Vector2(620, 76)
+	_preview_bars.draw.connect(_draw_preview_bars)
+	_preview_card.add_child(_preview_bars)
+	_enemy_portrait = TextureRect.new()
+	_enemy_portrait.position = Vector2(552, 2)
+	_enemy_portrait.size = Vector2(62, 72)
+	_enemy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_card.add_child(_enemy_portrait)
+	_preview_lbl = _lbl(Vector2(246, 8), Vector2(298, 62), Color("#F8FAFC"), 10)
+	_preview_lbl.add_theme_constant_override("line_spacing", 1)
+	_preview_lbl.add_theme_color_override("font_outline_color", Color("#000000"))
+	_preview_lbl.add_theme_constant_override("outline_size", 2)
+	_preview_card.add_child(_preview_lbl)
+
+	# 3. FM3 Full-Width Translucent Bottom Unit HUD (Portrait + AP + Weapon Card + Slanted Gradient Bars — Image 3!)
+	_unit_card = ColorRect.new()
+	_unit_card.color = Color(0.025, 0.038, 0.068, 0.84)
+	_unit_card.position = Vector2(0, 376)
+	_unit_card.size = Vector2(640, 80)
 	_hud.add_child(_unit_card)
+	var u_line := ColorRect.new()
+	u_line.color = Color(0.75, 0.82, 0.90, 0.55)
+	u_line.size = Vector2(640, 1)
+	_unit_card.add_child(u_line)
 
-	_paper_doll = Control.new()
-	_paper_doll.position = Vector2(8, 22)
-	_paper_doll.size = Vector2(48, 76)
-	_paper_doll.draw.connect(_draw_paper_doll)
-	_unit_card.add_child(_paper_doll)
-
-	_unit_card_lbl = _lbl(Vector2(62, 20), Vector2(226, 64), Color("#F1F5F9"), 10)
-	_unit_card_lbl.add_theme_constant_override("line_spacing", 0)
-	_unit_card.add_child(_unit_card_lbl)
+	_unit_portrait = TextureRect.new()
+	_unit_portrait.position = Vector2(10, 4)
+	_unit_portrait.size = Vector2(62, 72)
+	_unit_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_unit_card.add_child(_unit_portrait)
 
 	_unit_bars = Control.new()
-	_unit_bars.position = Vector2(62, 88)
-	_unit_bars.size = Vector2(226, 14)
+	_unit_bars.position = Vector2(0, 0)
+	_unit_bars.size = Vector2(640, 80)
 	_unit_bars.draw.connect(_draw_unit_bars)
 	_unit_card.add_child(_unit_bars)
 
-	_preview_card = _panel(Vector2(310, 344), Vector2(322, 108), UiTheme.CYAN, "// TACTICAL FEED")
-	_hud.add_child(_preview_card)
-	_preview_lbl = _lbl(Vector2(10, 20), Vector2(302, 64), Color("#F1F5F9"), 10)
-	_preview_lbl.add_theme_constant_override("line_spacing", 0)
-	_preview_card.add_child(_preview_lbl)
-	_preview_bars = Control.new()
-	_preview_bars.position = Vector2(10, 88)
-	_preview_bars.size = Vector2(302, 14)
-	_preview_bars.draw.connect(_draw_preview_bars)
-	_preview_card.add_child(_preview_bars)
+	_paper_doll = Control.new()
+	_paper_doll.position = Vector2(10, 4)
+	_paper_doll.size = Vector2(62, 72)
+	_paper_doll.visible = false
+	_paper_doll.draw.connect(_draw_paper_doll)
+	_unit_card.add_child(_paper_doll)
 
-	_action_box = _panel(Vector2(394, 134), Vector2(238, 204), UiTheme.GOLD, "// ACTION COMMAND")
+	# Empty-tile / objective info label (only shown when no unit is under cursor)
+	_unit_card_lbl = _lbl(Vector2(16, 10), Vector2(608, 60), Color("#F8FAFC"), 10)
+	_unit_card_lbl.add_theme_constant_override("line_spacing", 1)
+	_unit_card_lbl.add_theme_color_override("font_outline_color", Color("#000000"))
+	_unit_card_lbl.add_theme_constant_override("outline_size", 2)
+	_unit_card.add_child(_unit_card_lbl)
+
+	# 4. FM3 Top-Left Floating Action / Weapon Selector (Brushed Silver Header — Image 1!)
+	_action_box = UiTheme.make_fm3_silver_bar(Vector2(12, 114), Vector2(226, 198), 0.90)
 	_action_box.visible = false
 	_hud.add_child(_action_box)
 	_action_list = MenuList.new()
-	_action_list.position = Vector2(8, 20)
-	_action_list.size = Vector2(222, 178)
+	_action_list.position = Vector2(4, 4)
+	_action_list.size = Vector2(218, 190)
 	_action_box.add_child(_action_list)
 
 	_prompt_lbl = PromptBar.new()
@@ -502,21 +540,29 @@ func _build_hud() -> void:
 	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_banner_box.add_child(_banner_lbl)
 
-	_dlg_box = _panel(Vector2(8, 338), Vector2(624, 114), UiTheme.GOLD, "// SQUAD COMMS")
+	# 5. FM3 Top Dialogue Bar (Portrait top-left + Wide Silver-Bordered Speech Box — Image 4!)
+	_dlg_box = ColorRect.new()
+	_dlg_box.color = Color(0, 0, 0, 0)
+	_dlg_box.position = Vector2(10, 12)
+	_dlg_box.size = Vector2(620, 96)
 	_dlg_box.visible = false
 	_hud.add_child(_dlg_box)
 	_dlg_portrait = TextureRect.new()
-	_dlg_portrait.position = Vector2(10, 18)
-	_dlg_portrait.size = Vector2(78, 90)
+	_dlg_portrait.position = Vector2(0, 2)
+	_dlg_portrait.size = Vector2(78, 92)
 	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_dlg_box.add_child(_dlg_portrait)
-	_dlg_speaker = _lbl(Vector2(98, 20), Vector2(514, 18), Color("#E6B84C"), 12)
+	var dlg_panel := UiTheme.make_fm3_silver_bar(Vector2(86, 2), Vector2(534, 92), 0.88)
+	_dlg_box.add_child(dlg_panel)
+	_dlg_speaker = _lbl(Vector2(98, 10), Vector2(510, 18), Color("#F8FAFC"), 12)
+	_dlg_speaker.add_theme_color_override("font_outline_color", Color("#000000"))
+	_dlg_speaker.add_theme_constant_override("outline_size", 2)
 	_dlg_box.add_child(_dlg_speaker)
-	_dlg_text = _lbl(Vector2(98, 40), Vector2(514, 62), Color("#F1F5F9"), 11)
+	_dlg_text = _lbl(Vector2(98, 30), Vector2(510, 46), Color("#F1F5F9"), 11)
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_dlg_box.add_child(_dlg_text)
 	var dlg_hint := Control.new()
-	dlg_hint.position = Vector2(452, 92)
+	dlg_hint.position = Vector2(452, 74)
 	dlg_hint.size = Vector2(162, 18)
 	dlg_hint.draw.connect(func() -> void:
 		var f: Font = ThemeDB.fallback_font
@@ -527,14 +573,14 @@ func _build_hud() -> void:
 	)
 	_dlg_box.add_child(dlg_hint)
 
-	_perf_lbl = _lbl(Vector2(452, 30), Vector2(180, 48), Color("#6FFFE9"), 10)
+	_perf_lbl = _lbl(Vector2(452, 34), Vector2(180, 48), Color("#6FFFE9"), 10)
 	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_perf_lbl.visible = false
 	_hud.add_child(_perf_lbl)
 
-	# Crisp 64x64 Top-Right Tactical Minimap (12x12 grid @ 5px/tile)
+	# Crisp 64x64 Top-Right Tactical Minimap (hidden when Target Strip is active)
 	_minimap = Control.new()
-	_minimap.position = Vector2(566, 32)
+	_minimap.position = Vector2(564, 36)
 	_minimap.size = Vector2(66, 66)
 	_minimap.draw.connect(_draw_minimap)
 	_hud.add_child(_minimap)
@@ -592,6 +638,11 @@ func _start_dialogue(lines: Array, is_outro: bool) -> void:
 	_dialogue_idx = 0
 	state = State.DIALOGUE
 	_dlg_box.visible = true
+	_top_bar.visible = false
+	_top_lbl.visible = false
+	_top_icons.visible = false
+	if _minimap != null:
+		_minimap.visible = false
 	_unit_card.visible = false
 	_preview_card.visible = false
 	_show_dialogue_line()
@@ -703,8 +754,11 @@ func _input(event: InputEvent) -> void:
 
 func _finish_dialogue() -> void:
 	_dlg_box.visible = false
+	_top_bar.visible = true
+	_top_lbl.visible = true
+	_top_icons.visible = true
 	_unit_card.visible = true
-	_preview_card.visible = true
+	_preview_card.visible = false
 	if not _resumed_from_quick and turn_number == 1 and not deploy_zone.is_empty():
 		state = State.DEPLOY_PHASE
 		_deploy_selected = null
@@ -897,11 +951,22 @@ func _handle_pause_menu(event: InputEvent) -> void:
 				_refresh_hud()
 
 
+func _resize_action_box(row_count: int, row_h: float) -> void:
+	var h := clampf(float(row_count) * row_h + 32.0, 92.0, 200.0)
+	_action_box.size.y = h
+	_action_list.size.y = h - 8.0
+	for ch in _action_box.get_children():
+		if ch is Control and ch != _action_list:
+			ch.size.y = h
+			ch.queue_redraw()
+
+
 func _render_pause_menu(opts: Array) -> void:
 	var rows: Array[Dictionary] = []
 	for opt in opts:
 		rows.append({"label": String(opt), "enabled": true})
-	_action_list.configure("TACTICAL COMMAND", rows, pause_idx, 18.5, 10, false, UiTheme.GOLD)
+	_resize_action_box(rows.size(), 19.5)
+	_action_list.configure("Tactical Command", rows, pause_idx, 19.5, 11, false, UiTheme.CYAN, true)
 
 
 func _handle_cursor_free(event: InputEvent) -> void:
@@ -1603,51 +1668,103 @@ func _refresh_hud() -> void:
 			enemies_left += 1
 	var diff := String(SaveMgr.settings.get("difficulty", "STANDARD"))
 	var d_tag := " [%s]" % ("VET" if diff == "VETERAN" else diff) if diff != "STANDARD" else ""
-	_top_lbl.text = "%s%s | T%02d | %s | FOES:%d SLV:%d" % [
-		String(mission_cfg["title"]), d_tag, turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
-	]
 
-	var focus := _unit_at(grid.cursor_tile)
+	# Update FM3 floating over-unit AP ribbon on the tactical grid (Image 3!)
+	grid.float_ap_visible = false
+	if selected_unit != null:
+		if state == State.MOVE_PREVIEW and grid.highlight_move.has(grid.cursor_tile):
+			grid.float_ap_visible = true
+			grid.float_ap_tile = grid.cursor_tile
+			grid.float_ap_cur = selected_unit.current_ap
+			grid.float_ap_cost = int(grid.highlight_move[grid.cursor_tile])
+		elif state == State.ACTION_MENU and not action_items.is_empty():
+			var ca: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
+			var cost_a := 0
+			if String(ca["kind"]) == "ATTACK":
+				cost_a = (ca["weapon"] as WeaponData).ap_cost
+			elif String(ca["kind"]) == "CAPTURE":
+				cost_a = 4
+			elif String(ca["kind"]) in ["PIPELINE", "HIJACK", "REPAIR"]:
+				cost_a = 3
+			elif String(ca["kind"]) == "SCAVENGE":
+				cost_a = 2
+			grid.float_ap_visible = true
+			grid.float_ap_tile = selected_unit.grid_pos
+			grid.float_ap_cur = selected_unit.current_ap
+			grid.float_ap_cost = cost_a
+		elif state == State.TARGET_SELECT and active_weapon != null:
+			grid.float_ap_visible = true
+			grid.float_ap_tile = selected_unit.grid_pos
+			grid.float_ap_cur = selected_unit.current_ap
+			grid.float_ap_cost = active_weapon.ap_cost
+
+	# FM3 Top Brushed-Silver Info Bar context text
+	if state == State.ACTION_MENU and not action_items.is_empty():
+		var ca2: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
+		if String(ca2["kind"]) == "ATTACK":
+			var cw: WeaponData = ca2["weapon"]
+			_top_lbl.text = "%s : (%s)  Pow %dx%d  Rng %d-%d  Targets: %d" % [
+				cw.display_name, CombatCalculator.family_key(int(cw.family)), cw.power_per_hit, cw.hits,
+				cw.min_range, cw.max_range, (ca2["targets"] as Array).size()
+			]
+		elif String(ca2["kind"]) == "PIPELINE":
+			_top_lbl.text = "Hydrogen Pipeline Blast (3AP) : 3x3 Thermal 55 dmg + Hex Break"
+		elif String(ca2["kind"]) == "HIJACK":
+			_top_lbl.text = "Field Hijack (3AP) : Override ejected enemy mech onto Team PLAYER!"
+		else:
+			_top_lbl.text = "%s — %s (AP %d/%d)" % [selected_unit.callsign, String(ca2["label"]), selected_unit.current_ap, selected_unit.max_ap]
+	elif state == State.TARGET_SELECT and active_weapon != null:
+		_top_lbl.text = "%s : (%s)  Select Target  |  [A] Fire  [L1/R1] Switch Target" % [
+			active_weapon.display_name, CombatCalculator.family_key(int(active_weapon.family))
+		]
+	elif state == State.DEPLOY_PHASE:
+		_top_lbl.text = "PRE-BATTLE DEPLOY — %s  |  Swap squad on BLUE tiles  |  [Start] Begin" % String(mission_cfg["title"])
+	else:
+		_top_lbl.text = "%s%s | T%02d | %s | FOES:%d SLV:%d" % [
+			String(mission_cfg["title"]), d_tag, turn_number, String(mission_cfg["weather"]), enemies_left, frames_captured
+		]
+
+	# Bottom FM3 Unit HUD focus (always show selected_unit during Target Select so Bottom=Player, Top=Enemy like Image 1!)
+	var focus := selected_unit if (state == State.TARGET_SELECT and selected_unit != null) else _unit_at(grid.cursor_tile)
 	if focus == null:
 		focus = selected_unit
 	if focus != null:
-		var status_str := (" [EJECTED %dT!]" % focus.ejected_countdown) if focus.pilot_ejected else (" [EMP JAM]" if focus.emp_jam_turns > 0 else (" [HIJACKED]" if focus.hijacked else ""))
-		var hex_str := " HEX:%d" % focus.hex_shield_hp if focus.hex_shield_hp > 0 else ""
-		_unit_card_lbl.text = "%s (%s)%s\nAP: %d/%d  %s%s\nBDY:%d/%d  LG:%d/%d\nLA:%d/%d   RA:%d/%d" % [
-			focus.callsign, focus.pilot_name, status_str,
-			focus.current_ap, focus.max_ap, focus.leg_class, hex_str,
-			focus.parts["body"]["hp"], focus.parts["body"]["max_hp"],
-			focus.parts["legs"]["hp"], focus.parts["legs"]["max_hp"],
-			focus.parts["l_arm"]["hp"], focus.parts["l_arm"]["max_hp"],
-			focus.parts["r_arm"]["hp"], focus.parts["r_arm"]["max_hp"]
-		]
+		_unit_portrait.visible = true
+		if ResourceLoader.exists(focus.portrait_path):
+			_unit_portrait.texture = load(focus.portrait_path)
+		_unit_card_lbl.visible = false
 	else:
+		_unit_portrait.visible = false
+		_unit_card_lbl.visible = true
 		var cov := grid.get_cover_bonuses(grid.cursor_tile)
-		_unit_card_lbl.text = "TILE (%d, %d)  ELEV: %d\n%s\nCOVER DEF: +%d%%  EVA: %+d%%\nSelect a Squad Mech [A]" % [
+		var obj_txt := "Defeat or Field Capture all hostiles."
+		if bool(mission_cfg.get("escort_convoy", false)):
+			obj_txt = "Protect CONVOY-01 & defeat all hostiles."
+		elif bool(mission_cfg.get("three_way", false)):
+			obj_txt = "3-Way Clash: Defeat Meridian & Hantu!"
+		elif bool(mission_cfg.get("resonance_surge", false)):
+			obj_txt = "Ride Even-Turn Relay Surges (+3 AP)!"
+		_unit_card_lbl.text = "TILE (%d, %d)  ELEV: %d  —  %s  |  COVER DEF:+%d%%  EVA:%+d%%\nOBJECTIVE: %s\nSelect a Squad Mech [A], press [L1/R1] to jump to ready unit, or [Start] for Menu." % [
 			grid.cursor_tile.x, grid.cursor_tile.y, grid.get_elevation(grid.cursor_tile),
-			grid.get_terrain_name(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"])
+			grid.get_terrain_name(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"]), obj_txt
 		]
-	_paper_doll.queue_redraw()
-	if _top_icons != null:
-		_top_icons.queue_redraw()
-	if _unit_bars != null:
-		_unit_bars.queue_redraw()
-	if _preview_bars != null:
-		_preview_bars.queue_redraw()
 
-	if state == State.DEPLOY_PHASE:
-		if _deploy_selected != null:
-			_preview_lbl.text = "RELOCATING: %s\nMove cursor to any BLUE deploy tile & press [A]\nto place or swap squadmates.\n[B] Cancel pick   [Start / Y] Lock Formation" % _deploy_selected.callsign
-		else:
-			_preview_lbl.text = "PRE-BATTLE FORMATION (%s)\nPress [A] on a Squad Mech to reposition/swap\non BLUE tiles. [X] Inspect Enemies/Terrain.\nPress [Start] or [Y] to START TURN 01!" % String(mission_cfg["title"])
-	elif state == State.TARGET_SELECT and not valid_targets.is_empty():
+	# Show Top Enemy Target Strip ONLY during TARGET_SELECT (exact FM3 Image 1 layout!)
+	var show_tgt_strip := (state == State.TARGET_SELECT and not valid_targets.is_empty())
+	_preview_card.visible = show_tgt_strip
+	if _minimap != null:
+		_minimap.visible = (not perf_visible) and (not show_tgt_strip) and (state != State.DIALOGUE)
+
+	if show_tgt_strip:
 		var tgt := valid_targets[target_idx]
+		if ResourceLoader.exists(tgt.portrait_path):
+			_enemy_portrait.texture = load(tgt.portrait_path)
 		var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
-		var ctr_txt := "YES (%d AP)" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "NO COUNTER!"
+		var ctr_txt := "COUNTER: YES (%d AP)" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "COUNTER: NO COUNTER!"
 		var link_info := CombatCalculator.find_link_supporter(selected_unit, tgt, units)
 		var link_txt := "  LINK:+%s" % (link_info["unit"] as MechUnit).callsign if not link_info.is_empty() else ""
-		_preview_lbl.text = "TARGET: %s%s\nWPN: %s (%d AP)   HIT: %d%%\nEST DMG: %dx%d   ELEV:%+d%% FLANK:+%d%%\nCOUNTER: %s   SHIELD: %d%%" % [
-			tgt.callsign, link_txt, active_weapon.display_name, active_weapon.ap_cost, int(prev["hit_pct"]),
+		_preview_lbl.text = "%s (%s)%s\nHIT: %d%%   EST: %dx%d   ELEV:%+d%% FLANK:+%d%%\n%s   SHIELD: %d%%" % [
+			tgt.callsign, tgt.pilot_name, link_txt, int(prev["hit_pct"]),
 			int(prev["est_per_hit"]), int(prev["hits"]), int(prev["elev_mod"]), int(prev["flank_mod"]),
 			ctr_txt, int(prev["shield_chance"])
 		]
@@ -1667,46 +1784,16 @@ func _refresh_hud() -> void:
 					WeaponData.Family.EMP: icon_id = "EMP"
 			var dis := "" if bool(it["enabled"]) else " [X]"
 			act_rows.append({"label": String(it["label"]) + dis, "icon": icon_id, "enabled": bool(it["enabled"])})
-		_action_list.configure("ACTIONS — %s (AP:%d)" % [selected_unit.callsign, selected_unit.current_ap], act_rows, action_idx, 19.0, 10, true, UiTheme.CYAN)
-		var cur_act: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
-		if String(cur_act["kind"]) == "ATTACK":
-			var cw: WeaponData = cur_act["weapon"]
-			var t_cnt: int = (cur_act["targets"] as Array).size()
-			_preview_lbl.text = "WEAPON: %s (%d AP)\nRANGE: %d-%d TILES  |  POW: %dx%d  ACC: %d%%\nTARGETS IN REACH: %d  (Orange tiles = reach)\nPress [A] to target or [B] to undo move." % [
-				cw.display_name, cw.ap_cost, cw.min_range, cw.max_range, cw.power_per_hit, cw.hits, cw.base_accuracy, t_cnt
-			]
-		elif String(cur_act["kind"]) == "PIPELINE":
-			_preview_lbl.text = "HYDROGEN PIPELINE BLAST (3 AP)\nOrange tiles show exact 3x3 Thermal Blast!\nDeals 55 dmg + strips Obsidian Hex Shields."
-		elif String(cur_act["kind"]) == "HIJACK":
-			_preview_lbl.text = "FIELD HIJACK (3 AP)\nRemote-override ejected enemy frame onto\nTeam PLAYER + salvage its intact weapons!"
-		else:
-			_preview_lbl.text = "Choose action or press [B] to undo move.\nBank 3 AP for close counters (1-2 tiles),\n2 AP for mid (3-4), 1 AP for long (5+)."
-	elif state == State.MOVE_PREVIEW and selected_unit != null:
-		if grid.highlight_move.has(grid.cursor_tile):
-			var m_cost: int = int(grid.highlight_move[grid.cursor_tile])
-			var rem_ap: int = selected_unit.current_ap - m_cost
-			var cov := grid.get_cover_bonuses(grid.cursor_tile)
-			var ctr_note := "Close(3AP) OK" if rem_ap >= 3 else ("Mid(2AP) Only" if rem_ap >= 2 else ("Long(1AP) Only" if rem_ap >= 1 else "NO COUNTER AP!"))
-			_preview_lbl.text = "MOVE %s -> (%d,%d)  COST: -%d AP\nREMAINING AP: %d   [ %s ]\n%s (ELEV %d)\nCOVER DEF:+%d%%  EVA:%+d%%" % [
-				selected_unit.callsign, grid.cursor_tile.x, grid.cursor_tile.y, m_cost,
-				rem_ap, ctr_note, grid.get_terrain_name(grid.cursor_tile),
-				grid.get_elevation(grid.cursor_tile), int(cov["def"] * 100), int(cov["eva"])
-			]
-		else:
-			_preview_lbl.text = "OUT OF MOVE RANGE (%s AP:%d)\nMove cursor onto a cyan tile and press [A],\nor press [B] to cancel." % [
-				selected_unit.callsign, selected_unit.current_ap
-			]
-	else:
-		var obj_txt := "Defeat or Field Capture all hostiles."
-		if bool(mission_cfg.get("escort_convoy", false)):
-			obj_txt = "Protect CONVOY-01 & defeat all hostiles."
-		elif bool(mission_cfg.get("three_way", false)):
-			obj_txt = "3-Way Clash: Defeat Meridian & Hantu!"
-		elif bool(mission_cfg.get("resonance_surge", false)):
-			obj_txt = "Ride Even-Turn Relay Surges (+3 AP)!"
-		_preview_lbl.text = "%s (%s)\nObjective: %s\n[Start] End Phase / Quick-Suspend Save.\n[Select] Live H700 RAM/FPS Telemetry." % [
-			String(mission_cfg["title"]), String(mission_cfg["district"]), obj_txt
-		]
+		_resize_action_box(act_rows.size(), 20.0)
+		_action_list.configure("Select Action", act_rows, action_idx, 20.0, 11, true, UiTheme.CYAN, true)
+
+	_paper_doll.queue_redraw()
+	if _top_icons != null:
+		_top_icons.queue_redraw()
+	if _unit_bars != null:
+		_unit_bars.queue_redraw()
+	if _preview_bars != null:
+		_preview_bars.queue_redraw()
 
 	_prompt_lbl.text = "[D-Pad] Move  [A] Swap Mech  [X] Inspect  [Start/Y] Begin Battle!" if state == State.DEPLOY_PHASE else "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
 	if _minimap != null:
@@ -1797,41 +1884,55 @@ func _draw_paper_doll() -> void:
 
 
 func _draw_unit_bars() -> void:
-	var u := _unit_at(grid.cursor_tile)
-	if u == null:
-		u = selected_unit
-	if u == null:
+	var focus := selected_unit if (state == State.TARGET_SELECT and selected_unit != null) else _unit_at(grid.cursor_tile)
+	if focus == null:
+		focus = selected_unit
+	if focus == null:
 		return
-	# Crisp segmented AP & Body HP gauges positioned cleanly below all 4 text lines
-	var ap_r := float(u.current_ap) / maxf(1.0, float(u.max_ap))
-	UiTheme.draw_meter(_unit_bars, Rect2(0, 2, 134, 9), ap_r, UiTheme.CYAN, mini(12, u.max_ap))
-	var bdy_r := float(u.parts["body"]["hp"]) / maxf(1.0, float(u.parts["body"]["max_hp"]))
-	var bdy_c := UiTheme.CYAN if bdy_r > 0.60 else (UiTheme.AMBER if bdy_r > 0.25 else UiTheme.CRIMSON)
-	UiTheme.draw_meter(_unit_bars, Rect2(140, 2, 84, 9), bdy_r, bdy_c)
+	# Authentic FM3 Bottom Strip: [Portrait] [AP + Callsign] [Weapon Card] [4 Slanted Gradient Bars]
+	var status_str := (" [EJECT %dT]" % focus.ejected_countdown) if focus.pilot_ejected else (" [EMP JAM]" if focus.emp_jam_turns > 0 else (" [HIJACK]" if focus.hijacked else ""))
+	UiTheme.draw_shadow_text(_unit_bars, Vector2(82, 18), "AP %2d/%2d" % [focus.current_ap, focus.max_ap], 12, Color("#FFFFFF"))
+	var w_preview: WeaponData = active_weapon if (state == State.TARGET_SELECT and active_weapon != null) else null
+	if w_preview == null and state == State.ACTION_MENU and not action_items.is_empty():
+		var ca: Dictionary = action_items[clampi(action_idx, 0, action_items.size() - 1)]
+		if String(ca["kind"]) == "ATTACK":
+			w_preview = ca["weapon"]
+	if w_preview == null:
+		var av := focus.get_available_weapons()
+		if not av.is_empty():
+			w_preview = av[0]
+	if w_preview != null:
+		UiTheme.draw_shadow_text(_unit_bars, Vector2(82, 36), "Atk AP %d" % w_preview.ap_cost, 11, UiTheme.GOLD_HI)
+		UiTheme.draw_fm3_weapon_card(_unit_bars, Vector2(262, 14), w_preview)
+	UiTheme.draw_shadow_text(_unit_bars, Vector2(82, 54), "%s%s" % [focus.callsign, status_str], 10, UiTheme.CYAN_HI if focus.team == MechUnit.Team.PLAYER else UiTheme.AMBER)
+	UiTheme.draw_shadow_text(_unit_bars, Vector2(82, 68), "%s  (%s)" % [focus.pilot_name, focus.leg_class], 9, Color("#CBD5E1"))
+	# FM3 4-Row Slanted Parallelogram HP Bars on the right side (exact Image 3 alignment!)
+	UiTheme.draw_fm3_part_stack(_unit_bars, Vector2(404, 7), focus, false)
 
 
 func _draw_preview_bars() -> void:
 	if state != State.TARGET_SELECT or valid_targets.is_empty() or selected_unit == null or active_weapon == null:
 		return
 	var tgt := valid_targets[target_idx]
+	# Left side of Top Target Strip: Enemy's 4 Slanted Red-Yellow FM3 HP Bars (Image 1!)
+	UiTheme.draw_fm3_part_stack(_preview_bars, Vector2(10, 5), tgt, false)
+	# Visual Hit % gauge along bottom of center exchange readout
 	var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
 	var hit_r := float(int(prev["hit_pct"])) / 100.0
 	var h_col := UiTheme.CYAN if hit_r >= 0.75 else (UiTheme.GOLD if hit_r >= 0.50 else UiTheme.CRIMSON)
-	UiTheme.draw_meter(_preview_bars, Rect2(0, 2, 184, 10), hit_r, h_col, 10)
-	# Counter risk beacon pill with crisp text
+	UiTheme.draw_meter(_preview_bars, Rect2(246, 58, 176, 10), hit_r, h_col, 10)
 	var can_ctr := bool(prev["can_counter"])
 	var ctr_col := UiTheme.CRIMSON if can_ctr else UiTheme.CYAN
-	_preview_bars.draw_rect(Rect2(192, 2, 108, 10), Color(ctr_col.r, ctr_col.g, ctr_col.b, 0.22))
-	_preview_bars.draw_rect(Rect2(192, 2, 108, 10), ctr_col, false, 1.0)
-	var f: Font = ThemeDB.fallback_font
+	_preview_bars.draw_rect(Rect2(430, 58, 106, 10), Color(ctr_col.r, ctr_col.g, ctr_col.b, 0.24))
+	_preview_bars.draw_rect(Rect2(430, 58, 106, 10), ctr_col, false, 1.0)
 	var badge := "COUNTER RISK" if can_ctr else "SAFE SHOT"
-	_preview_bars.draw_string(f, Vector2(204, 10), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ctr_col.lightened(0.35))
+	UiTheme.draw_shadow_text(_preview_bars, Vector2(442, 66), badge, 8, ctr_col.lightened(0.35))
 
 
 func _draw_top_icons() -> void:
 	var w_id := String(mission_cfg.get("weather", "CLEAR"))
-	UiTheme.draw_icon(_top_icons, Vector2(10, 7), w_id, UiTheme.CYAN)
-	UiTheme.draw_icon(_top_icons, Vector2(616, 7), "FOE", UiTheme.CRIMSON)
+	UiTheme.draw_icon(_top_icons, Vector2(8, 7), w_id, UiTheme.CYAN)
+	UiTheme.draw_icon(_top_icons, Vector2(602, 7), "FOE", UiTheme.CRIMSON)
 
 
 func _move_cursor(dir: Vector2i) -> void:

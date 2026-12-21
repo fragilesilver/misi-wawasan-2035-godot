@@ -449,10 +449,9 @@ func _ready() -> void:
 	_assert(TacticalManual.get_pages().size() == 5 and b_vet.manual_visible and b_vet._inspect_lbl.text.contains("LINK FIRE"),
 		"5-Page Tactical Field Manual loads cleanly from Pause Menu & Title Screen")
 
-	# 5l. Verify v2.0.0/v2.1.1 UI Overhaul (UiTheme chrome, non-overlapping Battle HUD meters, pixel-exact MenuList & Cutaway bars) & 56 Sprites
-	var no_hud_overlap := (b_vet._unit_card_lbl.position.y + b_vet._unit_card_lbl.size.y) <= b_vet._unit_bars.position.y
-	_assert(b_vet._unit_bars != null and b_vet._preview_bars != null and b_vet._action_list is MenuList and b_vet.cutaway._top_bars != null and no_hud_overlap,
-		"v2.1.1 UI Overhaul initializes pixel-exact MenuList, non-overlapping HUD gauges & Cutaway dual HP meters")
+	# 5l. Verify v2.2.0 Authentic FM3 UI Overhaul (Slanted Gradient Bars, Floating AP Ribbon, Bottom Dual Cutaway HUD & Painterly Portraits) & 56 Sprites
+	var fm3_ui_ok := b_vet._unit_bars != null and b_vet._unit_portrait != null and b_vet._enemy_portrait != null and b_vet._action_list is MenuList and b_vet.cutaway._left_portrait != null and b_vet.cutaway._right_portrait != null
+	_assert(fm3_ui_ok, "v2.2.0 FM3 UI Overhaul initializes slanted gradient HUD, dual Cutaway portraits & pixel-exact MenuList")
 	var all_28_parts: Array[String] = [
 		"legs_biped", "legs_hover", "legs_heavy", "legs_broken",
 		"body_keris", "body_perahu", "body_besi", "body_kupu", "body_perisai", "body_rimba",

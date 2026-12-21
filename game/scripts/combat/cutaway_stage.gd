@@ -23,6 +23,10 @@ var _ui_panel: Control
 var _lbl_left: Label
 var _lbl_right: Label
 var _top_bars: Control
+var _left_portrait: TextureRect
+var _right_portrait: TextureRect
+var _cur_left_u: MechUnit = null
+var _cur_right_u: MechUnit = null
 var _left_hp_r: float = 1.0
 var _right_hp_r: float = 1.0
 var _right_hex_r: float = 0.0
@@ -51,23 +55,23 @@ func _build_stage() -> void:
 	_stage_shake = Node2D.new()
 	_root.add_child(_stage_shake)
 
-	# 3-layer dynamic district parallax backdrop (320x194 scaled 2x nearest -> 640x388)
+	# Full-screen 3-layer dynamic district parallax backdrop (FM3 full-bleed combat stage — Images 2, 5, 6!)
 	_bg_sky = Sprite2D.new()
 	_bg_sky.centered = false
-	_bg_sky.position = Vector2(0, 48)
-	_bg_sky.scale = Vector2(2, 2)
+	_bg_sky.position = Vector2(0, 0)
+	_bg_sky.scale = Vector2(2, 2.2)
 	_stage_shake.add_child(_bg_sky)
 
 	_bg_mid = Sprite2D.new()
 	_bg_mid.centered = false
-	_bg_mid.position = Vector2(0, 48)
-	_bg_mid.scale = Vector2(2, 2)
+	_bg_mid.position = Vector2(0, 20)
+	_bg_mid.scale = Vector2(2, 2.1)
 	_stage_shake.add_child(_bg_mid)
 
 	_bg_ground = Sprite2D.new()
 	_bg_ground.centered = false
-	_bg_ground.position = Vector2(0, 344)
-	_bg_ground.scale = Vector2(2, 2)
+	_bg_ground.position = Vector2(0, 316)
+	_bg_ground.scale = Vector2(2, 2.2)
 	_stage_shake.add_child(_bg_ground)
 	set_district_backdrop("BRUNEI_MUARA")
 
@@ -78,64 +82,75 @@ func _build_stage() -> void:
 	_right_mat.shader = PALETTE_SHADER
 
 	_left_mech = Node2D.new()
-	_left_mech.position = Vector2(180, 316)
+	_left_mech.position = Vector2(180, 276)
 	_stage_shake.add_child(_left_mech)
 
 	_right_mech = Node2D.new()
-	_right_mech.position = Vector2(460, 316)
+	_right_mech.position = Vector2(460, 276)
 	_stage_shake.add_child(_right_mech)
 
 	_vfx_layer = Node2D.new()
 	_stage_shake.add_child(_vfx_layer)
 
-	# Crisp 640x480 Top/Bottom Telemetry Chrome
+	# Authentic FM3 Bottom Mirrored Dual Combat HUD (Images 2, 5, 6!)
 	_ui_panel = Control.new()
 	_ui_panel.size = Vector2(640, 480)
 	add_child(_ui_panel)
 
-	UiTheme.make_top_bar(_ui_panel, 56.0, UiTheme.GOLD)
+	var bot_scrim := ColorRect.new()
+	bot_scrim.color = Color(0.02, 0.03, 0.06, 0.96)
+	bot_scrim.position = Vector2(0, 368)
+	bot_scrim.size = Vector2(640, 88)
+	_ui_panel.add_child(bot_scrim)
+
+	_left_portrait = TextureRect.new()
+	_left_portrait.position = Vector2(6, 376)
+	_left_portrait.size = Vector2(62, 72)
+	_left_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ui_panel.add_child(_left_portrait)
+
+	_right_portrait = TextureRect.new()
+	_right_portrait.position = Vector2(572, 376)
+	_right_portrait.size = Vector2(62, 72)
+	_right_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ui_panel.add_child(_right_portrait)
 
 	_top_bars = Control.new()
-	_top_bars.size = Vector2(640, 56)
+	_top_bars.position = Vector2(0, 368)
+	_top_bars.size = Vector2(640, 88)
 	_top_bars.draw.connect(_draw_cutaway_bars)
 	_ui_panel.add_child(_top_bars)
 
-	_lbl_left = _make_label(Vector2(12, 3), Vector2(300, 30), Color("#6FFFE9"), 10)
-	_lbl_left.add_theme_constant_override("line_spacing", 0)
+	_lbl_left = _make_label(Vector2(74, 370), Vector2(220, 14), Color("#A5F3FC"), 9)
+	_lbl_left.add_theme_color_override("font_outline_color", Color("#000000"))
+	_lbl_left.add_theme_constant_override("outline_size", 2)
 	_ui_panel.add_child(_lbl_left)
 
-	_lbl_right = _make_label(Vector2(328, 3), Vector2(300, 30), Color("#F4A261"), 10)
-	_lbl_right.add_theme_constant_override("line_spacing", 0)
+	_lbl_right = _make_label(Vector2(346, 370), Vector2(220, 14), Color("#FEF08A"), 9)
+	_lbl_right.add_theme_color_override("font_outline_color", Color("#000000"))
+	_lbl_right.add_theme_constant_override("outline_size", 2)
 	_lbl_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ui_panel.add_child(_lbl_right)
 
-	# Dynamic Skill Chain / Counter Cut-in Banner
-	_banner_bg = ColorRect.new()
-	_banner_bg.color = Color(0.043, 0.071, 0.125, 0.92)
-	_banner_bg.position = Vector2(0, 54)
-	_banner_bg.size = Vector2(640, 34)
+	# Dynamic Skill Chain / Counter Cut-in Banner (Top of full-bleed stage)
+	_banner_bg = UiTheme.make_fm3_silver_bar(Vector2(10, 12), Vector2(620, 34), 0.90)
 	_banner_bg.visible = false
 	_ui_panel.add_child(_banner_bg)
 
-	var b_line := ColorRect.new()
-	b_line.color = Color("#E6B84C")
-	b_line.size = Vector2(640, 2)
-	_banner_bg.add_child(b_line)
-
 	_banner_portrait = TextureRect.new()
-	_banner_portrait.position = Vector2(12, 2)
+	_banner_portrait.position = Vector2(8, 2)
 	_banner_portrait.size = Vector2(30, 30)
 	_banner_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_banner_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_banner_bg.add_child(_banner_portrait)
 
-	_banner_lbl = _make_label(Vector2(50, 7), Vector2(578, 22), Color("#FFF0B3"), 13)
+	_banner_lbl = _make_label(Vector2(46, 7), Vector2(564, 22), Color("#FFF0B3"), 13)
 	_banner_bg.add_child(_banner_lbl)
 
-	# Bottom console button glyph hint bar (v2.1)
+	# Bottom console button glyph hint bar
 	_prompt_lbl = PromptBar.new()
-	_prompt_lbl.position = Vector2(0, 444)
-	_prompt_lbl.size = Vector2(640, 36)
+	_prompt_lbl.position = Vector2(0, 456)
+	_prompt_lbl.size = Vector2(640, 24)
 	_prompt_lbl.text = "[HOLD A] 2x Fast-Forward    [Y] Skip Cutaway"
 	_ui_panel.add_child(_prompt_lbl)
 
@@ -387,17 +402,14 @@ func _show_banner(unit: MechUnit, msg: String, col: Color) -> void:
 
 
 func _update_telemetry(left_u: MechUnit, right_u: MechUnit) -> void:
-	_lbl_left.text = "%s  AP:%d\nBDY:%d  LA:%d  RA:%d  LG:%d" % [
-		left_u.callsign, left_u.current_ap,
-		left_u.parts["body"]["hp"], left_u.parts["l_arm"]["hp"],
-		left_u.parts["r_arm"]["hp"], left_u.parts["legs"]["hp"]
-	]
-	var hex_str := " [HEX:%d]" % right_u.hex_shield_hp if right_u.hex_shield_hp > 0 else ""
-	_lbl_right.text = "%s%s  AP:%d\nBDY:%d  LA:%d  RA:%d  LG:%d" % [
-		right_u.callsign, hex_str, right_u.current_ap,
-		right_u.parts["body"]["hp"], right_u.parts["l_arm"]["hp"],
-		right_u.parts["r_arm"]["hp"], right_u.parts["legs"]["hp"]
-	]
+	_cur_left_u = left_u
+	_cur_right_u = right_u
+	_lbl_left.text = "%s  (%s)" % [left_u.pilot_name, left_u.callsign]
+	_lbl_right.text = "%s  (%s)" % [right_u.pilot_name, right_u.callsign]
+	if ResourceLoader.exists(left_u.portrait_path):
+		_left_portrait.texture = load(left_u.portrait_path)
+	if ResourceLoader.exists(right_u.portrait_path):
+		_right_portrait.texture = load(right_u.portrait_path)
 	_left_hp_r = float(left_u.parts["body"]["hp"]) / maxf(1.0, float(left_u.parts["body"]["max_hp"]))
 	_right_hp_r = float(right_u.parts["body"]["hp"]) / maxf(1.0, float(right_u.parts["body"]["max_hp"]))
 	_right_hex_r = float(right_u.hex_shield_hp) / maxf(1.0, float(right_u.hex_shield_max)) if right_u.hex_shield_max > 0 else 0.0
@@ -406,12 +418,11 @@ func _update_telemetry(left_u: MechUnit, right_u: MechUnit) -> void:
 
 
 func _draw_cutaway_bars() -> void:
-	var lc := UiTheme.CYAN if _left_hp_r > 0.5 else (UiTheme.AMBER if _left_hp_r > 0.25 else UiTheme.CRIMSON)
-	var rc := UiTheme.AMBER if _right_hp_r > 0.35 else UiTheme.CRIMSON
-	UiTheme.draw_meter(_top_bars, Rect2(12, 35, 286, 8), _left_hp_r, lc, 10)
-	UiTheme.draw_meter(_top_bars, Rect2(342, 35, 286, 8), _right_hp_r, rc, 10)
-	if _right_hex_r > 0.01:
-		UiTheme.draw_meter(_top_bars, Rect2(488, 46, 140, 5), _right_hex_r, UiTheme.VIOLET)
+	# Exact FM3 Mirrored Dual Slanted Blue-Cyan vs Red-Yellow Part Bars (Images 2, 5, 6!)
+	if _cur_left_u != null:
+		UiTheme.draw_fm3_part_stack(_top_bars, Vector2(76, 18), _cur_left_u, false)
+	if _cur_right_u != null:
+		UiTheme.draw_fm3_part_stack(_top_bars, Vector2(348, 18), _cur_right_u, true)
 
 
 func _spawn_popup(pos: Vector2, text: String, col: Color) -> void:

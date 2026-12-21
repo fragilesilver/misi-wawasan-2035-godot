@@ -32,6 +32,10 @@ var highlight_attack: Array[Vector2i] = []
 var highlight_threat: Array[Vector2i] = []
 var highlight_deploy: Array[Vector2i] = []
 var cursor_tile: Vector2i = Vector2i(4, 10)
+var float_ap_visible: bool = false
+var float_ap_tile: Vector2i = Vector2i.ZERO
+var float_ap_cur: int = 0
+var float_ap_cost: int = 0
 var _pulse: float = 0.0
 
 
@@ -358,29 +362,32 @@ func grid_to_world(c: Vector2i, elev_override: int = -1) -> Vector2:
 
 func _draw_overlays() -> void:
 	for tile in highlight_deploy:
-		_draw_diamond(tile, Color(0.22, 0.56, 0.98, 0.34), Color("#60A5FA"), 1.8)
+		_draw_diamond(tile, Color(0.18, 0.62, 0.98, 0.42), Color("#93C5FD"), 1.8)
 	for tile in highlight_threat:
-		_draw_diamond(tile, Color(0.90, 0.22, 0.27, 0.30), Color(1.0, 0.30, 0.35, 0.85), 1.5)
+		_draw_diamond(tile, Color(0.90, 0.22, 0.27, 0.34), Color(1.0, 0.35, 0.38, 0.88), 1.5)
+	# Iconic FM3 glowing translucent aqua-cyan movement tiles (Image 1!)
 	for tile in highlight_move.keys():
-		_draw_diamond(tile, Color(0.25, 0.92, 0.86, 0.34), Color("#6FFFE9"), 1.5)
+		_draw_diamond(tile, Color(0.16, 0.92, 0.88, 0.46), Color("#A5F3FC"), 1.6)
 	if highlight_path.size() >= 2:
 		var pts := PackedVector2Array()
 		for t in highlight_path:
 			pts.append(grid_to_world(t))
 		_overlay_node.draw_polyline(pts, Color("#FFF0B3"), 2.5, false)
+	# Iconic FM3 glowing luminous orange weapon-range tiles (Image 3!)
 	for tile in highlight_range:
-		_draw_diamond(tile, Color(0.96, 0.34, 0.18, 0.30), Color("#FF8C42"), 1.5)
+		_draw_diamond(tile, Color(0.98, 0.46, 0.14, 0.44), Color("#FDBA74"), 1.6)
 	for tile in highlight_attack:
-		_draw_diamond(tile, Color(1.0, 0.45, 0.15, 0.52), Color("#FFF0B3"), 2.5)
+		_draw_diamond(tile, Color(1.0, 0.38, 0.12, 0.62), Color("#FEF08A"), 2.5)
 
+	# Iconic FM3 emerald-green active tile cursor frame (Images 1 & 3!)
 	if in_bounds(cursor_tile):
-		var expand := 2.0 if sin(_pulse) > 0.0 else 0.0
-		_draw_diamond(cursor_tile, Color(1.0, 0.82, 0.30, 0.28), Color("#FFF0B3"), 2.5, expand)
-		# Floating animated gold chevron indicator above the cursor tile
-		var c := grid_to_world(cursor_tile) + Vector2(0, -26.0 + roundf(sin(_pulse) * 2.5))
-		var chev := PackedVector2Array([c + Vector2(-5, -6), c + Vector2(5, -6), c + Vector2(0, 0)])
-		_overlay_node.draw_colored_polygon(chev, Color("#E6B84C"))
-		_overlay_node.draw_polyline(PackedVector2Array([chev[0], chev[1], chev[2], chev[0]]), Color("#FFF0B3"), 1.0)
+		var expand := 1.5 if sin(_pulse) > 0.0 else 0.0
+		_draw_diamond(cursor_tile, Color(0.13, 0.82, 0.42, 0.24), Color("#22C55E"), 2.8, expand)
+		_draw_diamond(cursor_tile, Color(0, 0, 0, 0), Color("#DCFCE7"), 1.0, expand - 2.0)
+
+	# Iconic FM3 slanted dark-blue "AP 12 -4" floating ribbon over selected mech (Image 3!)
+	if float_ap_visible and in_bounds(float_ap_tile):
+		UiTheme.draw_fm3_floating_ap(_overlay_node, grid_to_world(float_ap_tile), float_ap_cur, float_ap_cost)
 
 
 func _draw_diamond(c: Vector2i, fill_col: Color, border_col: Color, width: float = 1.0, expand: float = 0.0) -> void:

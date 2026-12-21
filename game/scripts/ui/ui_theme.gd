@@ -294,3 +294,216 @@ static func draw_icon(canvas: CanvasItem, pos: Vector2, icon_id: String, col: Co
 				Vector2(x + 7, y + 6.5), Vector2(x + 7.5, y + 9), Vector2(x + 5, y + 7.5),
 				Vector2(x + 2.5, y + 9), Vector2(x + 3, y + 6.5), Vector2(x + 1, y + 4.5), Vector2(x + 3.5, y + 4)
 			]), GOLD)
+
+
+# =========================================================================
+# FRONT MISSION 3 (PS1) AUTHENTIC HUD PRIMITIVES (v2.2.0)
+# =========================================================================
+
+static func draw_shadow_text(canvas: CanvasItem, pos: Vector2, txt: String, fsize: int, col: Color = TEXT_MAIN, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
+	var f: Font = ThemeDB.fallback_font
+	canvas.draw_string(f, pos + Vector2(1, 1), txt, align, width, fsize, Color(0.0, 0.0, 0.0, 0.92))
+	canvas.draw_string(f, pos + Vector2(-1, 1), txt, align, width, fsize, Color(0.0, 0.0, 0.0, 0.72))
+	canvas.draw_string(f, pos, txt, align, width, fsize, col)
+
+
+static func make_fm3_silver_bar(pos: Vector2, sz: Vector2, bg_alpha: float = 0.84) -> ColorRect:
+	# Authentic FM3 dark-charcoal translucent bar with double brushed-silver bevel frame
+	var r := ColorRect.new()
+	r.color = Color(0.055, 0.068, 0.095, bg_alpha)
+	r.position = pos
+	r.size = sz
+	var deco := Control.new()
+	deco.size = sz
+	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deco.draw.connect(func() -> void:
+		var w := deco.size.x
+		var h := deco.size.y
+		deco.draw_rect(Rect2(0.5, 0.5, w - 1.0, h - 1.0), Color("#CBD5E1"), false, 1.5)
+		deco.draw_rect(Rect2(2.5, 2.5, w - 5.0, h - 5.0), Color("#475569"), false, 1.0)
+		deco.draw_line(Vector2(2, 1.5), Vector2(w - 2, 1.5), Color("#F8FAFC"), 1.0)
+	)
+	r.add_child(deco)
+	return r
+
+
+static func draw_fm3_bar(canvas: CanvasItem, pos: Vector2, sz: Vector2, ratio: float, is_enemy: bool = false, mirror_left: bool = false, custom_violet: bool = false) -> void:
+	# Iconic Front Mission 3 slanted parallelogram gradient HP bar (Blue->Cyan for Player, Red->Gold for Enemy)
+	var r := clampf(ratio, 0.0, 1.0)
+	var x := pos.x
+	var y := pos.y
+	var w := sz.x
+	var h := sz.y
+	var skew := -5.0 if mirror_left else 5.0
+
+	var bg_pts := PackedVector2Array([
+		Vector2(x + skew, y),
+		Vector2(x + w + skew, y),
+		Vector2(x + w, y + h),
+		Vector2(x, y + h),
+	])
+	canvas.draw_colored_polygon(bg_pts, Color(0.04, 0.06, 0.11, 0.88))
+
+	# Smooth 12-band horizontal gradient inside parallelogram
+	if r > 0.005:
+		var c0 := Color("#4C1D95") if custom_violet else (Color("#B91C1C") if is_enemy else Color("#1E3A8A"))
+		var c1 := Color("#A855F7") if custom_violet else (Color("#F59E0B") if is_enemy else Color("#06B6D4"))
+		var c2 := Color("#E9D5FF") if custom_violet else (Color("#FEF08A") if is_enemy else Color("#A5F3FC"))
+		var steps := 10
+		var fill_w := w * r
+		for s in range(steps):
+			var t0 := float(s) / float(steps)
+			var t1 := float(s + 1) / float(steps)
+			var tm := (t0 + t1) * 0.5
+			var seg_col := c0.lerp(c1, tm * 2.0) if tm < 0.5 else c1.lerp(c2, (tm - 0.5) * 2.0)
+			var sx0 := (x + w - fill_w * t1) if mirror_left else (x + fill_w * t0)
+			var sx1 := (x + w - fill_w * t0) if mirror_left else (x + fill_w * t1)
+			var seg_pts := PackedVector2Array([
+				Vector2(sx0 + skew, y + 1.0),
+				Vector2(sx1 + skew, y + 1.0),
+				Vector2(sx1, y + h - 1.0),
+				Vector2(sx0, y + h - 1.0),
+			])
+			canvas.draw_colored_polygon(seg_pts, seg_col)
+		# Crisp specular top highlight ribbon
+		var hx0 := (x + w - fill_w) if mirror_left else x
+		var hx1 := (x + w) if mirror_left else (x + fill_w)
+		canvas.draw_line(Vector2(hx0 + skew, y + 1.5), Vector2(hx1 + skew, y + 1.5), Color(1.0, 1.0, 1.0, 0.55), 1.0)
+
+	# Metallic parallelogram outline
+	var outline := PackedVector2Array([bg_pts[0], bg_pts[1], bg_pts[2], bg_pts[3], bg_pts[0]])
+	canvas.draw_polyline(outline, Color(0.76, 0.84, 0.94, 0.78), 1.0)
+
+
+static func draw_fm3_part_stack(canvas: CanvasItem, origin: Vector2, unit: MechUnit, mirror_left: bool = false) -> void:
+	# Authentic FM3 4-Row Status Stack: Body / Arm L + R / Leg / Hex(or AP)
+	# Fits cleanly in 216 x 66 px with zero overlap!
+	if unit == null:
+		return
+	var is_en := (unit.team == MechUnit.Team.ENEMY)
+	var ox := origin.x
+	var oy := origin.y
+	var bdy_hp: int = int(unit.parts["body"]["hp"])
+	var bdy_m: int = maxi(1, int(unit.parts["body"]["max_hp"]))
+	var la_hp: int = int(unit.parts["l_arm"]["hp"])
+	var la_m: int = maxi(1, int(unit.parts["l_arm"]["max_hp"]))
+	var ra_hp: int = int(unit.parts["r_arm"]["hp"])
+	var ra_m: int = maxi(1, int(unit.parts["r_arm"]["max_hp"]))
+	var lg_hp: int = int(unit.parts["legs"]["hp"])
+	var lg_m: int = maxi(1, int(unit.parts["legs"]["max_hp"]))
+	var lbl_col := Color("#E2E8F0")
+
+	if not mirror_left:
+		# LEFT-ALIGNED STACK (Player Bottom HUD / Top-Left Exchange HUD)
+		# Row 0: Body
+		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 2), Vector2(138, 10), float(bdy_hp) / float(bdy_m), is_en, false)
+		draw_shadow_text(canvas, Vector2(ox, oy + 11), "Body", 10, lbl_col)
+		draw_shadow_text(canvas, Vector2(ox + 185, oy + 11), "%3d" % bdy_hp, 10, Color("#FFFFFF"))
+		# Row 1: Arm L | R (FM3 split-arm row!)
+		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 18), Vector2(60, 10), float(la_hp) / float(la_m), is_en, false)
+		draw_fm3_bar(canvas, Vector2(ox + 116, oy + 18), Vector2(60, 10), float(ra_hp) / float(ra_m), is_en, false)
+		draw_shadow_text(canvas, Vector2(ox, oy + 27), "Arm L", 10, lbl_col)
+		draw_shadow_text(canvas, Vector2(ox + 82, oy + 27), "%3d" % la_hp, 10, Color("#FFFFFF") if la_hp > 0 else CRIMSON)
+		draw_shadow_text(canvas, Vector2(ox + 106, oy + 27), "R", 10, GOLD)
+		draw_shadow_text(canvas, Vector2(ox + 185, oy + 27), "%3d" % ra_hp, 10, Color("#FFFFFF") if ra_hp > 0 else CRIMSON)
+		# Row 2: Leg
+		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 34), Vector2(138, 10), float(lg_hp) / float(lg_m), is_en, false)
+		draw_shadow_text(canvas, Vector2(ox, oy + 43), "Leg", 10, lbl_col)
+		draw_shadow_text(canvas, Vector2(ox + 185, oy + 43), "%3d" % lg_hp, 10, Color("#FFFFFF") if lg_hp > 0 else CRIMSON)
+		# Row 3: Hex Shield (if unit has Hex Shield) OR AP Gauge
+		if unit.hex_shield_max > 0:
+			draw_fm3_bar(canvas, Vector2(ox + 38, oy + 50), Vector2(138, 10), float(unit.hex_shield_hp) / float(unit.hex_shield_max), false, false, true)
+			draw_shadow_text(canvas, Vector2(ox, oy + 59), "Hex", 10, Color("#E9D5FF"))
+			draw_shadow_text(canvas, Vector2(ox + 185, oy + 59), "%3d" % unit.hex_shield_hp, 10, Color("#E9D5FF"))
+		else:
+			draw_fm3_bar(canvas, Vector2(ox + 38, oy + 50), Vector2(138, 10), float(unit.current_ap) / maxf(1.0, float(unit.max_ap)), is_en, false)
+			draw_shadow_text(canvas, Vector2(ox, oy + 59), "AP", 10, CYAN_HI if not is_en else GOLD)
+			draw_shadow_text(canvas, Vector2(ox + 185, oy + 59), "%2d" % unit.current_ap, 10, Color("#FFFFFF"))
+	else:
+		# MIRRORED RIGHT-SIDE STACK (Enemy in Cutaway Bottom HUD — exactly like FM3 Images 2, 5, 6!)
+		# Row 0: Body
+		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 2), Vector2(142, 10), float(bdy_hp) / float(bdy_m), is_en, true)
+		draw_shadow_text(canvas, Vector2(ox, oy + 11), "%3d" % bdy_hp, 10, Color("#FFFFFF"))
+		draw_shadow_text(canvas, Vector2(ox + 178, oy + 11), "Body", 10, lbl_col)
+		# Row 1: Arm L | R
+		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 18), Vector2(64, 10), float(la_hp) / float(la_m), is_en, true)
+		draw_fm3_bar(canvas, Vector2(ox + 110, oy + 18), Vector2(64, 10), float(ra_hp) / float(ra_m), is_en, true)
+		draw_shadow_text(canvas, Vector2(ox, oy + 27), "%3d" % la_hp, 10, Color("#FFFFFF") if la_hp > 0 else CRIMSON)
+		draw_shadow_text(canvas, Vector2(ox + 98, oy + 27), "L", 10, GOLD)
+		draw_shadow_text(canvas, Vector2(ox + 109, oy + 27), "%3d" % ra_hp, 10, Color("#FFFFFF") if ra_hp > 0 else CRIMSON)
+		draw_shadow_text(canvas, Vector2(ox + 178, oy + 27), "Arm R", 10, lbl_col)
+		# Row 2: Leg
+		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 34), Vector2(142, 10), float(lg_hp) / float(lg_m), is_en, true)
+		draw_shadow_text(canvas, Vector2(ox, oy + 43), "%3d" % lg_hp, 10, Color("#FFFFFF") if lg_hp > 0 else CRIMSON)
+		draw_shadow_text(canvas, Vector2(ox + 178, oy + 43), "Leg", 10, lbl_col)
+		# Row 3: Hex Shield or AP
+		if unit.hex_shield_max > 0:
+			draw_fm3_bar(canvas, Vector2(ox + 32, oy + 50), Vector2(142, 10), float(unit.hex_shield_hp) / float(unit.hex_shield_max), false, true, true)
+			draw_shadow_text(canvas, Vector2(ox, oy + 59), "%3d" % unit.hex_shield_hp, 10, Color("#E9D5FF"))
+			draw_shadow_text(canvas, Vector2(ox + 178, oy + 59), "Hex", 10, Color("#E9D5FF"))
+		else:
+			draw_fm3_bar(canvas, Vector2(ox + 32, oy + 50), Vector2(142, 10), float(unit.current_ap) / maxf(1.0, float(unit.max_ap)), is_en, true)
+			draw_shadow_text(canvas, Vector2(ox, oy + 59), "%2d" % unit.current_ap, 10, Color("#FFFFFF"))
+			draw_shadow_text(canvas, Vector2(ox + 178, oy + 59), "AP", 10, GOLD)
+
+
+static func draw_fm3_weapon_card(canvas: CanvasItem, pos: Vector2, weapon: WeaponData) -> void:
+	# Authentic FM3 Center Weapon Telemetry Block (Weapon Icon + [I/P/T/E] Square Badge + Power x Hits + Range)
+	if weapon == null:
+		return
+	var x := pos.x
+	var y := pos.y
+	# Dark translucent weapon box
+	canvas.draw_rect(Rect2(x, y, 102, 52), Color(0.05, 0.07, 0.11, 0.72))
+	canvas.draw_rect(Rect2(x, y, 102, 52), Color(0.45, 0.55, 0.68, 0.45), false, 1.0)
+	# Crisp 2x weapon icon on left
+	var ic := "ASSAULT"
+	match weapon.family:
+		WeaponData.Family.MELEE: ic = "MELEE"
+		WeaponData.Family.ASSAULT: ic = "ASSAULT"
+		WeaponData.Family.RAIL: ic = "RAIL"
+		WeaponData.Family.MISSILE: ic = "MISSILE"
+		WeaponData.Family.EMP: ic = "EMP"
+	draw_icon(canvas, Vector2(x + 12, y + 6), ic, GOLD_HI)
+	# FM3 Square Damage-Type Badge ([I] / [P] / [T] / [E])
+	var dmg_letter := "I"
+	var badge_col := Color("#64748B")
+	match weapon.damage_type:
+		WeaponData.DamageType.IMPACT: dmg_letter = "I"; badge_col = Color("#94A3B8")
+		WeaponData.DamageType.PIERCE: dmg_letter = "P"; badge_col = Color("#3B82F6")
+		WeaponData.DamageType.THERMAL: dmg_letter = "T"; badge_col = Color("#EA580C")
+		WeaponData.DamageType.EMP: dmg_letter = "E"; badge_col = Color("#06B6D4")
+	canvas.draw_rect(Rect2(x + 74, y + 4, 18, 18), badge_col)
+	canvas.draw_rect(Rect2(x + 74, y + 4, 18, 18), Color("#F8FAFC"), false, 1.0)
+	draw_shadow_text(canvas, Vector2(x + 79, y + 17), dmg_letter, 12, Color("#FFFFFF"))
+	# Power x Hits + Range line
+	draw_shadow_text(canvas, Vector2(x + 6, y + 34), "%d X %d hit" % [weapon.power_per_hit, weapon.hits], 10, Color("#F8FAFC"))
+	draw_shadow_text(canvas, Vector2(x + 6, y + 47), "Rng %d-%d   %dAP" % [weapon.min_range, weapon.max_range, weapon.ap_cost], 9, Color("#CBD5E1"))
+
+
+static func draw_fm3_floating_ap(canvas: CanvasItem, anchor: Vector2, cur_ap: int, spend_ap: int) -> void:
+	# Authentic FM3 slanted dark-blue "AP 12 -4" ribbon floating right above the active mech!
+	var w := 76.0
+	var h := 18.0
+	var x := anchor.x - w * 0.5
+	var y := anchor.y - 48.0
+	var skew := 8.0
+	var pts := PackedVector2Array([
+		Vector2(x + skew, y),
+		Vector2(x + w + skew, y),
+		Vector2(x + w, y + h),
+		Vector2(x, y + h),
+	])
+	canvas.draw_colored_polygon(pts, Color(0.05, 0.11, 0.24, 0.94))
+	canvas.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("#60A5FA"), 1.5)
+	draw_shadow_text(canvas, Vector2(x + 11, y + 13), "AP %2d" % cur_ap, 11, Color("#FFFFFF"))
+	if spend_ap > 0:
+		draw_shadow_text(canvas, Vector2(x + 51, y + 11), "-%d" % spend_ap, 10, Color("#FDE047"))
+	# Crisp emerald-green downward pointer triangle (Image 3!)
+	var tri := PackedVector2Array([
+		Vector2(anchor.x - 5.0, y + h + 2.0),
+		Vector2(anchor.x + 5.0, y + h + 2.0),
+		Vector2(anchor.x, y + h + 10.0),
+	])
+	canvas.draw_colored_polygon(tri, Color("#22C55E"))
+	canvas.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color("#DCFCE7"), 1.0)
