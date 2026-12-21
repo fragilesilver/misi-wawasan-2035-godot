@@ -568,7 +568,25 @@ func _ready() -> void:
 	var hadi_v4: MechUnit = b_v4.units[0]
 	_assert(hadi_v4.body_sprite_key == "body_monolith" and hadi_v4.hex_shield_max == 65 and hadi_v4.coating == new_coat,
 		"v4.0.0 Deployed player mech inherits Hangar Body Chassis, Integrated Hex Shield (65) & Coating (%s) in battle" % hadi_v4.coating)
+
+	# 5r. Verify v4.1.0 3D Brunei Landmarks, Persistent Scorch Craters, Water Ripples & True 3D Weather
+	var s3d_v41 := b_v4.stage_3d
+	s3d_v41.spawn_scorch_crater(Vector2i(5, 5), true)
+	s3d_v41.spawn_water_ripple(Vector2i(0, 0))
+	var crater_ok := s3d_v41._crater_tiles.size() >= 1 and s3d_v41._scorch_tex != null
 	b_v4.free()
+	GameState.active_mission_id = "M8A"
+	var b_belait_3d: BattleScene = battle_ps.instantiate()
+	add_child(b_belait_3d)
+	var anim_lm_ok := b_belait_3d.stage_3d._animated_landmarks.size() >= 4
+	b_belait_3d.free()
+	GameState.active_mission_id = "M2"
+	var b_rain_3d: BattleScene = battle_ps.instantiate()
+	add_child(b_rain_3d)
+	var weather_3d_ok := b_rain_3d.stage_3d._weather_particles.size() >= 20 and b_rain_3d.stage_3d._weather_3d_mode == "RAIN"
+	b_rain_3d.free()
+	_assert(crater_ok and anim_lm_ok and weather_3d_ok,
+		"v4.1.0 3D Brunei Landmarks (animated Belait pumpjacks/flare), persistent Scorch Craters & True 3D Weather verified")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()

@@ -122,6 +122,11 @@ func _ready() -> void:
 	elif String(mission_cfg["district"]) == "TEMBURONG":
 		_spawn_procedural_weather("FIREFLIES")
 
+	if _weather_fx != null:
+		_weather_fx.visible = not is_3d_mode()
+	if _weather_overlay != null:
+		_weather_overlay.visible = not is_3d_mode()
+
 	AudioMgr.play_bgm(String(mission_cfg["bgm"]))
 	if w_str == "RAIN":
 		AudioMgr.play_ambience("amb_rain")
@@ -392,6 +397,11 @@ func _apply_graphics_mode() -> void:
 			stage_3d.snap_camera_to_tile(grid.cursor_tile)
 	if grid != null:
 		grid.visible = not use_3d
+	# Use true 3D weather particles in 3D_PS1 mode (keep 2D weather CanvasLayers for 2D_PIXEL!)
+	if _weather_fx != null:
+		_weather_fx.visible = not use_3d
+	if _weather_overlay != null:
+		_weather_overlay.visible = not use_3d
 	_sync_unit_transforms()
 
 

@@ -18,6 +18,8 @@ var _map_root: Node3D
 var _overlay_3d_root: Node3D
 var _units_root: Node3D
 var _vfx_3d_root: Node3D
+var _weather_3d_root: Node3D
+var _crater_root: Node3D
 
 var _screen_overlay: Control
 var _cutaway_layer: CanvasLayer
@@ -40,7 +42,12 @@ var _cursor_mesh: MeshInstance3D = null
 var _cursor_inner: MeshInstance3D = null
 var _pipeline_meshes: Dictionary = {}   # Vector2i -> Node3D
 var _pillar_entries: Array[Dictionary] = []  # [{tile: Vector2i, world: Vector3, mat: StandardMaterial3D}]
+var _animated_landmarks: Array[Dictionary] = []  # [{node: Node3D, kind: String, phase: float}]
+var _weather_particles: Array[Dictionary] = []   # [{node: MeshInstance3D, vel: Vector3, phase: float}]
+var _weather_3d_mode: String = "CLEAR"
 var _tile_hl_tex: ImageTexture = null
+var _scorch_tex: ImageTexture = null
+var _crater_tiles: Dictionary = {}               # Vector2i -> MeshInstance3D
 var _water_mats: Array[StandardMaterial3D] = []
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
@@ -130,12 +137,16 @@ func _build_viewport() -> void:
 
 	_map_root = Node3D.new()
 	_world.add_child(_map_root)
+	_crater_root = Node3D.new()
+	_world.add_child(_crater_root)
 	_overlay_3d_root = Node3D.new()
 	_world.add_child(_overlay_3d_root)
 	_units_root = Node3D.new()
 	_world.add_child(_units_root)
 	_vfx_3d_root = Node3D.new()
 	_world.add_child(_vfx_3d_root)
+	_weather_3d_root = Node3D.new()
+	_world.add_child(_weather_3d_root)
 
 	# 2D screen-space overlay projected from 3D camera (unit HP bars + FM3 floating AP ribbon)
 	_screen_overlay = Control.new()
@@ -269,11 +280,18 @@ func build_map(p_grid: TacticalGrid) -> void:
 	_grid = p_grid
 	for c in _map_root.get_children():
 		c.queue_free()
+	for c in _crater_root.get_children():
+		c.queue_free()
 	for c in _overlay_3d_root.get_children():
+		c.queue_free()
+	for c in _weather_3d_root.get_children():
 		c.queue_free()
 	_tile_overlays.clear()
 	_pipeline_meshes.clear()
 	_pillar_entries.clear()
+	_animated_landmarks.clear()
+	_weather_particles.clear()
+	_crater_tiles.clear()
 	_water_mats.clear()
 
 	_configure_district_environment(_grid.district, _grid.weather)
@@ -424,8 +442,9 @@ func build_map(p_grid: TacticalGrid) -> void:
 	_overlay_3d_root.add_child(_cursor_mesh)
 	_overlay_3d_root.add_child(_cursor_inner)
 
-	# Build atmospheric distant Brunei horizon props (skyline towers, SOAS bridge pylons, Temburong trees)
+	# Build iconic 3D Brunei Darussalam landmarks & true 3D weather particles!
 	_build_horizon_props(_grid.district)
+	_build_3d_weather(_grid.district, _grid.weather)
 	snap_camera_to_tile(_grid.cursor_tile)
 
 
@@ -512,41 +531,358 @@ func _configure_district_environment(district: String, weather: String) -> void:
 
 
 func _build_horizon_props(district: String) -> void:
+	# Authentic Iconic Brunei Darussalam 3D Landmarks framing North & West skyline edges (Mali-G31 low-poly!)
+	var ivory_mat := StandardMaterial3D.new()
+	ivory_mat.albedo_color = Color("#ECEFF4")
+	ivory_mat.roughness = 0.62
 	var dark_bldg := _tile_mat("hz_bldg", "tex_bridge_concrete", Color("#334155"), 0.90)
-	var gold_dome := _tile_mat("hz_gold", "tex_pillar_gold", Color("#E6B84C"), 0.45, Color("#E6B84C"), 0.18)
-	var foliage := _tile_mat("hz_tree", "tex_canopy_bridge", Color("#2D5A3F"), 0.92)
-	var tower_positions: Array[Vector3] = [
-		Vector3(-6.0, 0, -5.0), Vector3(4.0, 0, -7.0), Vector3(14.0, 0, -6.5),
-		Vector3(24.0, 0, -4.0), Vector3(25.0, 0, 8.0), Vector3(-6.5, 0, 10.0),
-		Vector3(24.0, 0, 21.0), Vector3(-5.5, 0, 22.0), Vector3(10.0, 0, 25.0),
-	]
-	for idx in range(tower_positions.size()):
-		var p := tower_positions[idx]
-		if district == "TEMBURONG":
-			var trunk := MeshInstance3D.new()
-			var tc := CylinderMesh.new()
-			tc.top_radius = 0.35; tc.bottom_radius = 0.55; tc.height = 4.2; tc.radial_segments = 6
-			trunk.mesh = tc; trunk.material_override = dark_bldg; trunk.position = p + Vector3(0, 2.1, 0)
-			_map_root.add_child(trunk)
-			var crown := MeshInstance3D.new()
-			var cs := SphereMesh.new()
-			cs.radius = 2.2; cs.height = 2.6; cs.radial_segments = 7; cs.rings = 4
-			crown.mesh = cs; crown.material_override = foliage; crown.position = p + Vector3(0, 4.4, 0)
-			_map_root.add_child(crown)
+	var steel_mat := _tile_mat("hz_steel", "tex_steel_offshore", Color("#64748B"), 0.65)
+	var wood_mat := _tile_mat("hz_wood", "tex_stilt_wood", Color("#8B5A3C"), 0.88)
+	var roof_red := _tile_mat("hz_roof", "tex_stilt_wood", Color("#9A3412"), 0.85)
+	var gold_dome := _tile_mat("hz_gold", "tex_pillar_gold", Color("#F3CA52"), 0.35, Color("#E6B84C"), 0.28)
+	var solar_mat := _tile_mat("hz_solar", "tex_rooftop_solar", Color("#38BDF8"), 0.35, Color("#0284C7"), 0.18)
+	var cyan_cable := _tile_mat("hz_cable", "tex_relay_pad", Color("#6FFFE9"), 0.30, Color("#22D3EE"), 0.65)
+	var foliage := _tile_mat("hz_tree", "tex_canopy_bridge", Color("#2D6A4F"), 0.90)
+	var foliage_hi := _tile_mat("hz_tree_hi", "tex_canopy_bridge", Color("#40916C"), 0.88)
+	var window_glow := _tile_mat("hz_win", "tex_relay_pad", Color("#FEF08A"), 0.20, Color("#F59E0B"), 0.95)
+
+	match district:
+		"BRUNEI_MUARA":
+			# 1. Omar Ali Saifuddien (SOAS) Mosque Golden Dome & Minarets on North-West lagoon edge!
+			var mq := Node3D.new()
+			mq.position = Vector3(5.6, 0.0, -4.8)
+			_map_root.add_child(mq)
+			_add_prop_box(mq, Vector3(6.2, 2.2, 4.4), Vector3(0, 1.1, 0), ivory_mat)
+			_add_prop_box(mq, Vector3(5.0, 0.6, 3.4), Vector3(0, 2.5, 0), ivory_mat)
+			_add_prop_box(mq, Vector3(4.6, 0.25, 0.12), Vector3(0, 1.35, 2.22), window_glow)
+			# Golden main dome + finial spire
+			_add_prop_sphere(mq, 1.75, 2.25, Vector3(0, 3.6, 0), gold_dome, 10)
+			_add_prop_cyl(mq, 0.04, 0.12, 1.25, Vector3(0, 5.1, 0), gold_dome, 6)
+			# Iconic tall Western marble minaret + golden cupola
+			_add_prop_cyl(mq, 0.38, 0.48, 5.8, Vector3(-3.8, 2.9, 0.4), ivory_mat, 8)
+			_add_prop_sphere(mq, 0.46, 0.65, Vector3(-3.8, 6.0, 0.4), gold_dome, 8)
+			# Twin smaller corner cupolas
+			for cx in [-2.4, 2.4]:
+				_add_prop_cyl(mq, 0.26, 0.30, 1.2, Vector3(cx, 2.8, 1.6), ivory_mat, 6)
+				_add_prop_sphere(mq, 0.32, 0.42, Vector3(cx, 3.5, 1.6), gold_dome, 6)
+			# Ceremonial Royal Barge (Mahligai) moored beside the mosque lagoon!
+			_add_prop_box(mq, Vector3(2.2, 0.45, 0.9), Vector3(4.4, 0.22, 1.2), ivory_mat)
+			_add_prop_box(mq, Vector3(1.1, 0.55, 0.7), Vector3(4.4, 0.65, 1.2), gold_dome)
+
+			# 2. Sultan Haji Omar 'Ali Saifuddien (SOAS) Suspension Bridge Twin Cable Towers (North-East!)
+			for px in [14.2, 20.6]:
+				var py := Node3D.new()
+				py.position = Vector3(px, 0.0, -4.4)
+				_map_root.add_child(py)
+				_add_prop_box(py, Vector3(0.42, 6.4, 0.46), Vector3(-0.75, 3.2, 0), ivory_mat, Vector3(0, 0, -9))
+				_add_prop_box(py, Vector3(0.42, 6.4, 0.46), Vector3(0.75, 3.2, 0), ivory_mat, Vector3(0, 0, 9))
+				_add_prop_box(py, Vector3(1.6, 0.32, 0.42), Vector3(0, 2.4, 0), ivory_mat)
+				_add_prop_box(py, Vector3(0.55, 0.45, 0.50), Vector3(0, 6.2, 0), gold_dome)
+				# Glowing cyan cable stays fanning out to the bridge deck
+				for side in [-1.0, 1.0]:
+					for c_i in range(3):
+						_add_prop_box(py, Vector3(0.06, 4.4 + float(c_i) * 0.6, 0.06), Vector3(side * (1.2 + float(c_i) * 0.7), 3.1, 0), cyan_cable, Vector3(0, 0, side * (22 + c_i * 8)))
+			_add_prop_box(_map_root, Vector3(11.0, 0.28, 1.2), Vector3(17.4, 1.35, -4.4), steel_mat)
+
+			# 3. Kampong Ayer Stilted Water-Village Houses on West Bank!
+			for hz in [2.5, 7.5, 12.8]:
+				var kh := Node3D.new()
+				kh.position = Vector3(-4.4, 0.0, hz)
+				_map_root.add_child(kh)
+				_add_prop_box(kh, Vector3(2.4, 0.18, 2.6), Vector3(0, 0.9, 0), wood_mat)
+				_add_prop_box(kh, Vector3(2.0, 1.2, 2.2), Vector3(0, 1.6, 0), wood_mat)
+				_add_prop_box(kh, Vector3(2.5, 0.55, 2.7), Vector3(0, 2.45, 0), roof_red)
+				_add_prop_box(kh, Vector3(0.10, 0.42, 1.3), Vector3(1.02, 1.65, 0), window_glow)
+
+		"BELAIT":
+			# 1. Seria Animated "Nodding Donkey" Oil Pumpjacks along North & West shoreline!
+			var pj_positions: Array[Vector3] = [Vector3(3.2, 0.0, -4.6), Vector3(11.5, 0.0, -4.6), Vector3(-4.6, 0.0, 5.8)]
+			for p_idx in range(pj_positions.size()):
+				var p_pos: Vector3 = pj_positions[p_idx]
+				var pj := Node3D.new()
+				pj.position = p_pos
+				if p_idx == 2:
+					pj.rotation_degrees.y = 90.0
+				_map_root.add_child(pj)
+				_add_prop_box(pj, Vector3(3.2, 0.45, 1.8), Vector3(0, 0.22, 0), steel_mat)
+				_add_prop_box(pj, Vector3(0.32, 3.0, 0.32), Vector3(-0.3, 1.7, -0.45), steel_mat, Vector3(0, 0, -10))
+				_add_prop_box(pj, Vector3(0.32, 3.0, 0.32), Vector3(0.3, 1.7, -0.45), steel_mat, Vector3(0, 0, 10))
+				var beam := Node3D.new()
+				beam.position = Vector3(0, 3.1, 0)
+				pj.add_child(beam)
+				_add_prop_box(beam, Vector3(3.6, 0.32, 0.36), Vector3(0, 0, 0), gold_dome)
+				# Iconic curved horsehead on front of walking beam
+				_add_prop_box(beam, Vector3(0.55, 1.15, 0.46), Vector3(1.75, -0.18, 0), roof_red)
+				_animated_landmarks.append({"node": beam, "kind": "pumpjack", "phase": float(p_idx) * 2.1})
+
+			# 2. Champion-IX Offshore Flare Stack Derrick + Flickering Orange-Gold Gas Flame + LNG Tanks!
+			var fl := Node3D.new()
+			fl.position = Vector3(17.8, 0.0, -4.2)
+			_map_root.add_child(fl)
+			_add_prop_cyl(fl, 0.24, 0.58, 6.2, Vector3(0, 3.1, 0), steel_mat, 6)
+			var flame_mat := StandardMaterial3D.new()
+			flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			flame_mat.albedo_color = Color("#FB923C")
+			var flame := _add_prop_sphere(fl, 0.58, 1.25, Vector3(0, 6.55, 0), flame_mat, 6)
+			_animated_landmarks.append({"node": flame, "kind": "flare", "phase": 0.0})
+			# Twin white LNG storage spheres
+			for lx in [-4.5, -4.5]:
+				pass
+			_add_prop_sphere(_map_root, 1.65, 3.2, Vector3(-4.8, 1.4, 12.2), ivory_mat, 10)
+			_add_prop_sphere(_map_root, 1.45, 2.8, Vector3(-4.8, 1.2, 16.0), ivory_mat, 10)
+
+		"TUTONG":
+			# 1. Tasek Merimbun Heritage Malay Lake Pavilion & Lantern Jetty (North edge!)
+			var pv := Node3D.new()
+			pv.position = Vector3(6.5, 0.0, -4.6)
+			_map_root.add_child(pv)
+			_add_prop_box(pv, Vector3(4.2, 0.24, 3.6), Vector3(0, 1.1, 0), wood_mat)
+			for px in [-1.7, 1.7]:
+				for pz in [-1.4, 1.4]:
+					_add_prop_box(pv, Vector3(0.22, 2.8, 0.22), Vector3(px, 1.4, pz), wood_mat)
+			_add_prop_box(pv, Vector3(4.8, 0.65, 4.2), Vector3(0, 3.05, 0), roof_red)
+			_add_prop_box(pv, Vector3(2.8, 0.55, 2.4), Vector3(0, 3.65, 0), gold_dome)
+			_add_prop_box(pv, Vector3(0.55, 0.55, 0.55), Vector3(0, 2.2, 0), window_glow)
+			# Wooden lake jetty extending from pavilion
+			_add_prop_box(pv, Vector3(1.2, 0.16, 3.0), Vector3(0, 0.9, 3.0), wood_mat)
+
+			# 2. Bukit Ambog Angled Solar Collector Banks (North-East & West ridge!)
+			for sp in [Vector3(14.5, 0.0, -4.6), Vector3(-4.6, 0.0, 3.5), Vector3(-4.6, 0.0, 9.5)]:
+				var sb := Node3D.new()
+				sb.position = sp
+				_map_root.add_child(sb)
+				_add_prop_box(sb, Vector3(3.4, 0.16, 2.4), Vector3(0, 1.4, 0), solar_mat, Vector3(24, 0, 0))
+				_add_prop_box(sb, Vector3(0.32, 1.4, 0.32), Vector3(0, 0.7, 0), steel_mat)
+
+			# 3. Weeping Peat-Swamp Trees
+			for tp in [Vector3(-4.8, 0, -3.5), Vector3(19.5, 0, -2.0), Vector3(-4.8, 0, 15.0)]:
+				_add_prop_cyl(_map_root, 0.32, 0.52, 3.6, tp + Vector3(0, 1.8, 0), wood_mat, 6)
+				_add_prop_sphere(_map_root, 2.0, 2.2, tp + Vector3(0, 3.8, 0), foliage, 7)
+
+		"TEMBURONG":
+			# 1. Ulu Temburong Iconic 60m Steel Canopy Observation Tower (North-West!)
+			var twr := Node3D.new()
+			twr.position = Vector3(5.2, 0.0, -4.6)
+			_map_root.add_child(twr)
+			for tx in [-1.1, 1.1]:
+				for tz in [-1.1, 1.1]:
+					_add_prop_box(twr, Vector3(0.20, 7.2, 0.20), Vector3(tx, 3.6, tz), steel_mat)
+			for deck_y in [2.2, 4.5, 6.8]:
+				_add_prop_box(twr, Vector3(2.8, 0.22, 2.8), Vector3(0, deck_y, 0), wood_mat)
+			_add_prop_box(twr, Vector3(0.42, 0.42, 0.42), Vector3(0, 7.35, 0), cyan_cable)
+
+			# 2. Translucent Emerald Geodesic Bio-Dome Sector 4 (North-East!)
+			var bio_mat := StandardMaterial3D.new()
+			bio_mat.albedo_color = Color(0.18, 0.85, 0.62, 0.42)
+			bio_mat.emission_enabled = true
+			bio_mat.emission = Color("#10B981")
+			bio_mat.emission_energy_multiplier = 0.35
+			bio_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var bd := Node3D.new()
+			bd.position = Vector3(15.2, 0.0, -4.8)
+			_map_root.add_child(bd)
+			_add_prop_cyl(bd, 2.8, 3.0, 0.6, Vector3(0, 0.3, 0), steel_mat, 10)
+			_add_prop_sphere(bd, 2.75, 4.4, Vector3(0, 0.6, 0), bio_mat, 10)
+			_add_prop_sphere(bd, 1.4, 2.0, Vector3(0, 1.4, 0), foliage_hi, 7)
+
+			# 3. Towering Bornean Dipterocarp Rainforest Giants framing the perimeter!
+			for tp in [Vector3(-4.8, 0, -2.5), Vector3(-5.0, 0, 4.5), Vector3(-4.8, 0, 11.8), Vector3(10.5, 0, -5.2), Vector3(21.5, 0, 3.5)]:
+				_add_prop_cyl(_map_root, 0.36, 0.62, 5.0, tp + Vector3(0, 2.5, 0), wood_mat, 6)
+				_add_prop_sphere(_map_root, 2.3, 2.4, tp + Vector3(0, 5.2, 0), foliage, 7)
+				_add_prop_sphere(_map_root, 1.65, 1.7, tp + Vector3(0.9, 6.2, -0.5), foliage_hi, 7)
+
+
+func _add_prop_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = sz
+	mi.mesh = b; mi.material_override = mat; mi.position = pos; mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+func _add_prop_cyl(parent: Node3D, top_r: float, bot_r: float, h: float, pos: Vector3, mat: Material, segs: int = 8) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = top_r; c.bottom_radius = bot_r; c.height = h; c.radial_segments = segs; c.rings = 1
+	mi.mesh = c; mi.material_override = mat; mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _add_prop_sphere(parent: Node3D, r: float, h: float, pos: Vector3, mat: Material, segs: int = 8) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = r; s.height = h; s.radial_segments = segs; s.rings = 4
+	mi.mesh = s; mi.material_override = mat; mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _get_scorch_tex() -> ImageTexture:
+	if _scorch_tex != null:
+		return _scorch_tex
+	# Procedural 32x32 charred radial crater decal with warm glowing ember cracks (zero disk cost!)
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for py in range(32):
+		for px in range(32):
+			var dx := (float(px) - 15.5) / 15.5
+			var dy := (float(py) - 15.5) / 15.5
+			var d := sqrt(dx * dx + dy * dy)
+			if d > 0.95:
+				img.set_pixel(px, py, Color(0, 0, 0, 0))
+			elif d < 0.36:
+				var ember := ((px * 7 + py * 13) % 11 == 0)
+				img.set_pixel(px, py, Color(0.95, 0.38, 0.08, 0.85) if ember else Color(0.05, 0.04, 0.05, 0.90))
+			else:
+				var a := clampf((0.95 - d) / 0.59, 0.0, 1.0) * 0.78
+				img.set_pixel(px, py, Color(0.08, 0.07, 0.09, a))
+	_scorch_tex = ImageTexture.create_from_image(img)
+	return _scorch_tex
+
+
+func spawn_scorch_crater(c: Vector2i, big: bool = false) -> void:
+	if _grid == null or not _grid.in_bounds(c):
+		return
+	if int(_grid.get_cell(c)["kind"]) == TacticalGrid.TileKind.WATER:
+		spawn_water_ripple(c)
+		return
+	if _crater_tiles.has(c):
+		var old_c: MeshInstance3D = _crater_tiles[c]
+		if is_instance_valid(old_c):
+			old_c.queue_free()
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	var sz := (TILE_SIZE * 0.92) if big else (TILE_SIZE * 0.64)
+	pm.size = Vector2(sz, sz)
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = 1
+	m.albedo_texture = _get_scorch_tex()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mi.material_override = m
+	mi.position = Vector3(float(c.x) * TILE_SIZE, get_tile_surface_y(c) + 0.022, float(c.y) * TILE_SIZE)
+	mi.rotation_degrees.y = _rng.randf_range(0.0, 360.0)
+	_crater_root.add_child(mi)
+	_crater_tiles[c] = mi
+
+
+func spawn_water_ripple(c: Vector2i) -> void:
+	if _grid == null or not _grid.in_bounds(c):
+		return
+	var mi := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.42; cy.bottom_radius = 0.42; cy.height = 0.02; cy.radial_segments = 10
+	mi.mesh = cy
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.68, 0.96, 1.0, 0.72)
+	mi.material_override = m
+	mi.position = Vector3(float(c.x) * TILE_SIZE, get_tile_surface_y(c) + 0.03, float(c.y) * TILE_SIZE)
+	_vfx_3d_root.add_child(mi)
+	var tw := create_tween()
+	tw.tween_property(mi, "scale", Vector3(2.2, 1.0, 2.2), 0.45)
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.finished.connect(mi.queue_free)
+
+
+func _build_3d_weather(district: String, weather: String) -> void:
+	_weather_3d_mode = weather
+	if weather == "CLEAR" and district == "TEMBURONG":
+		_weather_3d_mode = "FIREFLIES"
+	if _weather_3d_mode == "CLEAR":
+		return
+	var count := 38 if _weather_3d_mode == "RAIN" else (24 if _weather_3d_mode == "GALE" else (18 if _weather_3d_mode == "MIST" else 26))
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mesh: Mesh
+	match _weather_3d_mode:
+		"RAIN":
+			var b := BoxMesh.new()
+			b.size = Vector3(0.03, 0.62, 0.03)
+			mesh = b
+			mat.albedo_color = Color(0.68, 0.92, 1.0, 0.48)
+		"GALE":
+			var b2 := BoxMesh.new()
+			b2.size = Vector3(1.15, 0.035, 0.04)
+			mesh = b2
+			mat.albedo_color = Color(0.78, 0.94, 1.0, 0.42)
+		"MIST":
+			var p := PlaneMesh.new()
+			p.size = Vector2(4.6, 4.6)
+			mesh = p
+			var m_img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+			for my in range(32):
+				for mx in range(32):
+					var mdx := (float(mx) - 15.5) / 15.5
+					var mdy := (float(my) - 15.5) / 15.5
+					var md := sqrt(mdx * mdx + mdy * mdy)
+					var ma := pow(clampf(1.0 - md, 0.0, 1.0), 1.6) * 0.24
+					m_img.set_pixel(mx, my, Color(0.76, 0.92, 0.90, ma))
+			mat.albedo_texture = ImageTexture.create_from_image(m_img)
+			mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_: # FIREFLIES (Temburong Rainforest!)
+			var s := SphereMesh.new()
+			s.radius = 0.08; s.height = 0.16; s.radial_segments = 5; s.rings = 3
+			mesh = s
+			mat.albedo_color = Color(0.72, 1.0, 0.56, 0.88)
+
+	for i in range(count):
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		var px := _rng.randf_range(-2.0, 20.0)
+		var pz := _rng.randf_range(-2.0, 20.0)
+		var py := _rng.randf_range(0.5, 1.2) if _weather_3d_mode == "MIST" else _rng.randf_range(0.6, 6.8)
+		mi.position = Vector3(px, py, pz)
+		if _weather_3d_mode == "RAIN":
+			mi.rotation_degrees = Vector3(12.0, 0.0, -14.0)
+		_weather_3d_root.add_child(mi)
+		var vel := Vector3(-1.8, -11.0, 0.0) if _weather_3d_mode == "RAIN" else (Vector3(10.5, -0.4, 2.2) if _weather_3d_mode == "GALE" else (Vector3(0.7, 0.0, 0.4) if _weather_3d_mode == "MIST" else Vector3(0.35, 0.25, -0.25)))
+		_weather_particles.append({"node": mi, "vel": vel, "phase": float(i) * 0.7})
+
+
+func _update_3d_landmarks_and_weather(delta: float) -> void:
+	for lm in _animated_landmarks:
+		var n: Node3D = lm["node"]
+		if not is_instance_valid(n):
+			continue
+		var ph: float = float(lm["phase"])
+		if String(lm["kind"]) == "pumpjack":
+			n.rotation_degrees.z = sin(_time * 1.9 + ph) * 18.0
+		elif String(lm["kind"]) == "flare":
+			var fl_sc := 0.88 + 0.24 * sin(_time * 11.0)
+			n.scale = Vector3(fl_sc, 0.9 + 0.3 * cos(_time * 9.0), fl_sc)
+
+	for wp in _weather_particles:
+		var mi: MeshInstance3D = wp["node"]
+		if not is_instance_valid(mi):
+			continue
+		var vel: Vector3 = wp["vel"]
+		var ph: float = float(wp["phase"])
+		if _weather_3d_mode == "FIREFLIES":
+			mi.position.x = wrapf(mi.position.x + cos(_time * 0.8 + ph) * delta * 0.65, -1.5, 20.0)
+			mi.position.z = wrapf(mi.position.z + sin(_time * 0.7 + ph) * delta * 0.65, -1.5, 20.0)
+			mi.position.y = clampf(mi.position.y + sin(_time * 2.4 + ph) * delta * 0.45, 0.7, 4.2)
 		else:
-			var h := 3.6 + float((idx * 17) % 5) * 1.15
-			var b := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(2.8, h, 2.6)
-			b.mesh = bm; b.material_override = dark_bldg; b.position = p + Vector3(0, h * 0.5 - 0.2, 0)
-			_map_root.add_child(b)
-			if district == "BRUNEI_MUARA" and idx == 1:
-				# Iconic Bandar Seri Begawan Golden Mosque Dome silhouette on horizon!
-				var dm := MeshInstance3D.new()
-				var ds := SphereMesh.new()
-				ds.radius = 1.45; ds.height = 1.9; ds.radial_segments = 10; ds.rings = 5
-				dm.mesh = ds; dm.material_override = gold_dome; dm.position = p + Vector3(0, h + 0.5, 0)
-				_map_root.add_child(dm)
+			mi.position += vel * delta
+			if _weather_3d_mode == "RAIN" and mi.position.y < 0.05:
+				mi.position.y = _rng.randf_range(5.5, 7.5)
+				mi.position.x = _rng.randf_range(-1.5, 20.5)
+				mi.position.z = _rng.randf_range(-1.5, 20.5)
+			elif _weather_3d_mode == "GALE" and mi.position.x > 21.0:
+				mi.position.x = -2.0
+				mi.position.y = _rng.randf_range(0.8, 5.5)
+				mi.position.z = _rng.randf_range(-1.5, 20.0)
+			elif _weather_3d_mode == "MIST":
+				mi.position.x = wrapf(mi.position.x, -2.0, 21.0)
+				mi.position.z = wrapf(mi.position.z, -2.0, 21.0)
 
 
 func get_tile_surface_y(c: Vector2i) -> float:
@@ -620,6 +956,10 @@ func animate_unit_walk_3d(u: MechUnit, step_tile: Vector2i, step_dur: float) -> 
 		elapsed += get_process_delta_time()
 	rig.position = dst
 	rig.reset_pose()
+	if _grid != null:
+		var tk := int(_grid.get_cell(step_tile)["kind"])
+		if tk == TacticalGrid.TileKind.WATER or tk == TacticalGrid.TileKind.MANGROVE:
+			spawn_water_ripple(step_tile)
 
 
 func remove_pipeline_3d(c: Vector2i) -> void:
@@ -629,6 +969,9 @@ func remove_pipeline_3d(c: Vector2i) -> void:
 			n.queue_free()
 		_pipeline_meshes.erase(c)
 	_spawn_3d_explosion(grid_to_world_3d(c) + Vector3(0, 0.6, 0), 1.65)
+	spawn_scorch_crater(c, true)
+	for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		spawn_scorch_crater(c + d, false)
 
 
 func spawn_map_popup_3d(tile: Vector2i, text: String, col: Color) -> void:
@@ -679,10 +1022,11 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 
-	# Scroll Brunei River water texture subtly
+	# Scroll Brunei River water texture subtly + animate 3D Brunei landmarks & weather
 	for wm in _water_mats:
 		wm.uv1_offset.x = fmod(_time * 0.14, 1.0)
 		wm.uv1_offset.y = fmod(_time * 0.07, 1.0)
+	_update_3d_landmarks_and_weather(delta)
 
 	# Idle animation on all live 3D Wanzer rigs
 	for uid in _rigs.keys():
@@ -1201,6 +1545,7 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 		t_rig.play_collapse_ko(0.45 / _speed())
 		_spawn_3d_explosion(t_rig.get_center_world_pos(), 1.85)
 		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#FB923C"), 14)
+		spawn_scorch_crater(target.grid_pos, true)
 		_cam_shake_amp = 0.26
 		await _wait(0.32)
 		_spawn_3d_explosion(t_rig.get_center_world_pos() + Vector3(0, 0.3, 0), 2.45)
