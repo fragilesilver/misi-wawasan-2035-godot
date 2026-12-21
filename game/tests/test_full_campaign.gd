@@ -331,8 +331,8 @@ func _ready() -> void:
 	add_child(h2)
 	var old_pal := String(GameState.squad_roster["hadi"]["palette"])
 	var new_pal := h2.cycle_paint_scheme(1)
-	_assert(new_pal != old_pal and CampaignDatabase.get_shop_catalog().size() == 15,
-		"Hangar Paint Shop repaints live (%s -> %s) & Shop includes Backpacks/Hull/Limb tuning (15 items)" % [old_pal, new_pal])
+	_assert(new_pal != old_pal and CampaignDatabase.get_shop_catalog().size() == 23,
+		"Hangar Paint Shop repaints live (%s -> %s) & Wanzer Shop includes 23 Weapons/Chassis/Coatings/Upgrades" % [old_pal, new_pal])
 	var old_bp := String(GameState.squad_roster["hadi"]["backpack"])
 	var new_bp := h2.cycle_backpack(1)
 	_assert(new_bp != old_bp and CampaignDatabase.get_backpacks().size() == 5,
@@ -544,6 +544,32 @@ func _ready() -> void:
 		"v3.2.0 All 144 3D tile highlights sit cleanly above exact physical tile surface with luminous FM3 border texture")
 	_assert(pillars_translucent and s3d._fx_light != null,
 		"v3.2.0 Cover pillars use translucent alpha materials & dynamic OmniLight3D combat FX light initialized")
+
+	# 5q. Verify v4.0.0 True FM3 Wanzer Shop (11 Body Chassis, 4 Armor Coatings, Salvage Unlocks & Battle Hex Shield Deployment)
+	_assert(CampaignDatabase.get_chassis_catalog().size() == 11 and CampaignDatabase.get_coating_catalog().size() == 4,
+		"v4.0.0 Wanzer Shop catalogs contain all 11 Body Chassis & 4 Armor Coatings")
+	GameState.reset_new_campaign(false)
+	var salvaged_foe: MechUnit = b_vet.units[b_vet.units.size() - 1]
+	salvaged_foe.body_sprite_key = "body_monolith"
+	salvaged_foe.coating = "OBSIDIAN_HEX"
+	var loot_txt := b_vet.claim_salvaged_gear(salvaged_foe)
+	_assert(("body_monolith" in GameState.body_inventory) and ("OBSIDIAN_HEX" in GameState.coating_inventory) and loot_txt.contains("Monolith"),
+		"v4.0.0 Field Capture salvages enemy Body Chassis & Armor Coating into Hangar inventory (%s)" % loot_txt)
+	var h_v4: HangarScreen = h_ps.instantiate()
+	add_child(h_v4)
+	GameState.apply_chassis_to_pilot(GameState.squad_roster["hadi"], "body_monolith")
+	var new_coat := h_v4.cycle_armor_coating(1)
+	h_v4._refresh()
+	_assert(String(GameState.squad_roster["hadi"]["body_key"]) == "body_monolith" and int(GameState.squad_roster["hadi"]["hex_shield"]) == 65 and new_coat != "COMPOSITE",
+		"v4.0.0 Hangar mounts salvaged Monolith Hull (+65 Hex Shield) & cycles Armor Coating (%s) live" % new_coat)
+	h_v4.free()
+	var b_v4: BattleScene = battle_ps.instantiate()
+	add_child(b_v4)
+	var hadi_v4: MechUnit = b_v4.units[0]
+	_assert(hadi_v4.body_sprite_key == "body_monolith" and hadi_v4.hex_shield_max == 65 and hadi_v4.coating == new_coat,
+		"v4.0.0 Deployed player mech inherits Hangar Body Chassis, Integrated Hex Shield (65) & Coating (%s) in battle" % hadi_v4.coating)
+	b_v4.free()
+	GameState.reset_new_campaign(false)
 
 	b_vet.free()
 	SaveMgr.settings["graphics_mode"] = "3D_PS1"

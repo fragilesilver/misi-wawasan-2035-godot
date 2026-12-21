@@ -20,6 +20,8 @@ var bnet_unlocked_vaults: Array[String] = []
 var weapon_inventory: Array[String] = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg"]
 var leg_inventory: Array[String] = ["legs_biped", "legs_hover", "legs_heavy"]
 var backpack_inventory: Array[String] = ["bp_standard", "bp_repair", "bp_salvage"]
+var body_inventory: Array[String] = ["body_keris", "body_perahu", "body_besi", "body_kupu"]
+var coating_inventory: Array[String] = ["COMPOSITE", "STEEL"]
 
 # Persistent customizable Squad Roster (Dict of pilot_id -> config dict)
 var squad_roster: Dictionary = {}
@@ -41,6 +43,8 @@ func reset_new_campaign(keep_ng_plus: bool = false) -> void:
 		weapon_inventory = ["itp35", "vkeris", "sg12", "shockk", "petir01", "bayusmg", "helang_r35", "missile_pod"]
 		leg_inventory = ["legs_biped", "legs_hover", "legs_heavy"]
 		backpack_inventory = ["bp_standard", "bp_repair", "bp_salvage"]
+		body_inventory = ["body_keris", "body_perahu", "body_besi", "body_kupu"]
+		coating_inventory = ["COMPOSITE", "STEEL"]
 		mission_ranks.clear()
 		credits = 1200
 	else:
@@ -49,6 +53,12 @@ func reset_new_campaign(keep_ng_plus: bool = false) -> void:
 		for bp in ["bp_reactor", "bp_turbo"]:
 			if not (bp in backpack_inventory):
 				backpack_inventory.append(bp)
+		for bk in ["body_perisai", "body_rimba", "body_meridian", "body_prime"]:
+			if not (bk in body_inventory):
+				body_inventory.append(bk)
+		for ck in ["CERAMIC", "OBSIDIAN_HEX"]:
+			if not (ck in coating_inventory):
+				coating_inventory.append(ck)
 		evaluate_ribbons()
 
 	route = "SHARED"
@@ -136,20 +146,74 @@ func get_deployable_pilots() -> Array[Dictionary]:
 func _ensure_pilot_fields(p: Dictionary) -> void:
 	if not p.has("backpack") or String(p["backpack"]).is_empty():
 		p["backpack"] = "bp_standard"
+	if not p.has("coating") or String(p["coating"]).is_empty():
+		p["coating"] = "COMPOSITE"
+	if not p.has("hex_shield"):
+		var ch_cat := CampaignDatabase.get_chassis_catalog()
+		var bk := String(p.get("body_key", "body_keris"))
+		p["hex_shield"] = int(ch_cat.get(bk, ch_cat["body_keris"])["hex_shield"])
+	if not p.has("tuned_hp"):
+		p["tuned_hp"] = 0
+	if not p.has("tuned_armor"):
+		p["tuned_armor"] = 0
+	if not p.has("tuned_output"):
+		p["tuned_output"] = 0
 	if not p.has("proficiency") or not (p["proficiency"] is Dictionary):
 		p["proficiency"] = {"MELEE": 0, "ASSAULT": 0, "RAIL": 0, "MISSILE": 0, "EMP": 0}
-	var custom_bodies := {
-		"nura": "body_perahu", "surya": "body_besi", "meiling": "body_kupu",
-		"iskandar": "body_perisai", "zaki": "body_rimba",
-	}
-	var pid := String(p.get("id", ""))
-	if custom_bodies.has(pid) and String(p.get("body_key", "body_keris")) == "body_keris":
-		p["body_key"] = custom_bodies[pid]
 	else:
 		var prof: Dictionary = p["proficiency"]
 		for k in CombatCalculator.PROFICIENCY_KEYS:
 			if not prof.has(k):
 				prof[k] = 0
+	var custom_bodies := {
+		"nura": "body_perahu", "surya": "body_besi", "meiling": "body_kupu",
+		"iskandar": "body_perisai", "zaki": "body_rimba",
+	}
+	var pid := String(p.get("id", ""))
+	if not bool(p.get("custom_body_chosen", false)) and custom_bodies.has(pid) and String(p.get("body_key", "body_keris")) == "body_keris":
+		p["body_key"] = custom_bodies[pid]
+
+
+func get_pilot_chassis(p: Dictionary) -> Dictionary:
+	var cat := CampaignDatabase.get_chassis_catalog()
+	var bk := String(p.get("body_key", "body_keris"))
+	return cat.get(bk, cat["body_keris"])
+
+
+func apply_chassis_to_pilot(p: Dictionary, body_key: String) -> bool:
+	var cat := CampaignDatabase.get_chassis_catalog()
+	if not cat.has(body_key):
+		return false
+	_ensure_pilot_fields(p)
+	var ch: Dictionary = cat[body_key]
+	p["body_key"] = body_key
+	p["mech"] = String(ch["name"])
+	p["body_hp"] = int(ch["body_hp"]) + int(p.get("tuned_hp", 0))
+	p["armor"] = int(ch["armor"]) + int(p.get("tuned_armor", 0))
+	p["output"] = int(ch["output"]) + int(p.get("tuned_output", 0))
+	p["hex_shield"] = int(ch["hex_shield"])
+	p["custom_body_chosen"] = true
+	return true
+
+
+func unlock_chassis(body_key: String) -> bool:
+	var cat := CampaignDatabase.get_chassis_catalog()
+	if not cat.has(body_key):
+		return false
+	if not (body_key in body_inventory):
+		body_inventory.append(body_key)
+		return true
+	return false
+
+
+func unlock_coating(coat_id: String) -> bool:
+	var cat := CampaignDatabase.get_coating_catalog()
+	if not cat.has(coat_id):
+		return false
+	if not (coat_id in coating_inventory):
+		coating_inventory.append(coat_id)
+		return true
+	return false
 
 
 func get_pilot_backpack(p: Dictionary) -> Dictionary:
@@ -254,7 +318,8 @@ func format_proficiency_line(prof: Dictionary) -> String:
 
 func calc_loadout_weight(p: Dictionary) -> int:
 	var wpns := CampaignDatabase.get_weapons()
-	var w := 42  # Base body + frame skeleton
+	var ch := get_pilot_chassis(p)
+	var w := int(ch["weight"])  # True modular Body Chassis weight (42 for Keris-01)
 	if String(p["leg_class"]) == "HEAVY":
 		w += 22
 	elif String(p["leg_class"]) == "HOVER":
@@ -303,6 +368,8 @@ func complete_mission(mission_id: String, rank: String, salvaged: int) -> void:
 	var new_pilot := String(m.get("unlock_pilot", ""))
 	if not new_pilot.is_empty() and not (new_pilot in unlocked_pilots):
 		unlocked_pilots.append(new_pilot)
+		if squad_roster.has(new_pilot):
+			unlock_chassis(String(squad_roster[new_pilot].get("body_key", "")))
 
 	if not is_side_or_sim:
 		var nxt := String(m.get("next_id", ""))
@@ -380,6 +447,8 @@ func to_save_dict() -> Dictionary:
 		"weapon_inventory": weapon_inventory,
 		"leg_inventory": leg_inventory,
 		"backpack_inventory": backpack_inventory,
+		"body_inventory": body_inventory,
+		"coating_inventory": coating_inventory,
 		"unlocked_pilots": unlocked_pilots,
 		"squad_roster": squad_roster,
 	}
@@ -409,6 +478,10 @@ func from_save_dict(d: Dictionary) -> void:
 	for x in d.get("leg_inventory", ["legs_biped", "legs_hover", "legs_heavy"]): leg_inventory.append(String(x))
 	backpack_inventory.clear()
 	for x in d.get("backpack_inventory", ["bp_standard", "bp_repair", "bp_salvage"]): backpack_inventory.append(String(x))
+	body_inventory.clear()
+	for x in d.get("body_inventory", ["body_keris", "body_perahu", "body_besi", "body_kupu"]): body_inventory.append(String(x))
+	coating_inventory.clear()
+	for x in d.get("coating_inventory", ["COMPOSITE", "STEEL"]): coating_inventory.append(String(x))
 	unlocked_pilots.clear()
 	for x in d.get("unlocked_pilots", ["hadi", "nura", "surya", "meiling"]): unlocked_pilots.append(String(x))
 	var sr: Variant = d.get("squad_roster", {})

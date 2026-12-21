@@ -59,6 +59,31 @@ static func get_backpacks() -> Dictionary:
 	}
 
 
+static func get_chassis_catalog() -> Dictionary:
+	return {
+		"body_keris": {"id": "body_keris", "name": "Keris-01 Mk.II", "faction": "ITP BRUNEI", "body_hp": 145, "armor": 12, "output": 100, "weight": 42, "hex_shield": 0, "desc": "Balanced Brunei ITP Vanguard hull."},
+		"body_perahu": {"id": "body_perahu", "name": "Perahu-H4 Hull", "faction": "KG. TAMOI", "body_hp": 125, "armor": 10, "output": 95, "weight": 36, "hex_shield": 0, "desc": "Featherweight coastal hull (-6 Wt for Lightweight AP bonus)."},
+		"body_besi": {"id": "body_besi", "name": "Besi-IX Bastion", "faction": "SERIA YARDS", "body_hp": 165, "armor": 15, "output": 120, "weight": 46, "hex_shield": 0, "desc": "Heavy Belait artillery hull (+120 Output, high armor)."},
+		"body_kupu": {"id": "body_kupu", "name": "Kupu-EW Survey", "faction": "TEMBURONG LAB", "body_hp": 118, "armor": 9, "output": 95, "weight": 37, "hex_shield": 0, "desc": "Light EW recon hull tuned for EMP & support packs."},
+		"body_perisai": {"id": "body_perisai", "name": "Perisai-IV Royal", "faction": "ROYAL GUARD", "body_hp": 175, "armor": 16, "output": 125, "weight": 48, "hex_shield": 0, "desc": "Heavy Royal Coastal commander frame (175 HP, 16 Armor)."},
+		"body_rimba": {"id": "body_rimba", "name": "Rimba-S2 Canopy", "faction": "RANGERS", "body_hp": 132, "armor": 11, "output": 105, "weight": 38, "hex_shield": 0, "desc": "Agile rainforest sniper hull with strong output-to-weight."},
+		"body_meridian": {"id": "body_meridian", "name": "Talon-M5 Meridian", "faction": "MERIDIAN PMC", "body_hp": 154, "armor": 13, "output": 116, "weight": 40, "hex_shield": 0, "desc": "Salvaged corporate interceptor hull (116 Output at 40 Wt!)."},
+		"body_hantu": {"id": "body_hantu", "name": "Gema-1 Echo Core", "faction": "HANTU SALVAGE", "body_hp": 140, "armor": 11, "output": 108, "weight": 39, "hex_shield": 35, "desc": "Salvaged Signal Ghost chassis w/ 35 HP Integrated Hex Shield!"},
+		"body_strider": {"id": "body_strider", "name": "Jangkung-3 Strider", "faction": "HANTU SALVAGE", "body_hp": 136, "armor": 11, "output": 118, "weight": 38, "hex_shield": 30, "desc": "Long-range Sentinel sniper hull + 30 HP Integrated Hex Shield!"},
+		"body_monolith": {"id": "body_monolith", "name": "Benteng-4 Monolith", "faction": "HANTU SALVAGE", "body_hp": 190, "armor": 17, "output": 134, "weight": 52, "hex_shield": 65, "desc": "Salvaged fortress hull (190 HP, 17 Armor, 65 HP Hex Shield!)."},
+		"body_prime": {"id": "body_prime", "name": "Suara Pertama Apex", "faction": "APEX ARCHIVE", "body_hp": 215, "armor": 18, "output": 144, "weight": 50, "hex_shield": 90, "desc": "Sovereign Apex chassis (215 HP, 144 Out, 90 HP Hex Shield!)."},
+	}
+
+
+static func get_coating_catalog() -> Dictionary:
+	return {
+		"COMPOSITE": {"id": "COMPOSITE", "name": "Composite Std", "desc": "Balanced armor (IMP 1.0 | PRC 1.0 | THM 1.0 | EMP 1.0)"},
+		"STEEL": {"id": "STEEL", "name": "Belait Steel", "desc": "-25% Thermal dmg (Missiles/Pipes), +25% EMP taken"},
+		"CERAMIC": {"id": "CERAMIC", "name": "Meridian Ceramic", "desc": "-25% Pierce dmg (Rifles/Railguns), +25% Melee taken"},
+		"OBSIDIAN_HEX": {"id": "OBSIDIAN_HEX", "name": "Obsidian Hex", "desc": "-30% Pierce & Thermal w/ Hex Shield, +50% EMP taken"},
+	}
+
+
 static func get_shop_catalog() -> Array[Dictionary]:
 	return [
 		{"id": "vkeris", "kind": "WEAPON", "name": "Vibro-Keris Blade", "price": 450, "desc": "Melee Impact 46x1, High Eject"},
@@ -72,6 +97,14 @@ static func get_shop_catalog() -> Array[Dictionary]:
 		{"id": "legs_hover", "kind": "LEGS", "name": "Perahu-H4 Hover Legs", "price": 600, "desc": "Glides Water/Mud 1AP, +22 Evade"},
 		{"id": "legs_heavy", "kind": "LEGS", "name": "Besi-IX Heavy Strider", "price": 750, "desc": "+40 Leg HP, +4 Armor, Heavy Output"},
 		{"id": "legs_biped", "kind": "LEGS", "name": "Keris-Std Biped Legs", "price": 400, "desc": "Balanced 1AP Deck, +14 Evade"},
+		{"id": "body_perisai", "kind": "CHASSIS", "name": "[BODY] Perisai-IV Royal", "price": 1050, "desc": "175 HP, 16 Arm, 125 Out — Royal Heavy Vanguard Hull"},
+		{"id": "body_rimba", "kind": "CHASSIS", "name": "[BODY] Rimba-S2 Canopy", "price": 850, "desc": "132 HP, 11 Arm, 105 Out, 38 Wt — Agile Ranger Hull"},
+		{"id": "body_meridian", "kind": "CHASSIS", "name": "[BODY] Talon-M5 Meridian", "price": 1200, "desc": "154 HP, 13 Arm, 116 Out, 40 Wt — Salvaged PMC Hull"},
+		{"id": "body_hantu", "kind": "CHASSIS", "name": "[BODY] Gema-1 Echo Core", "price": 1350, "desc": "140 HP, 108 Out + 35 HP Integrated Hex Shield!"},
+		{"id": "body_monolith", "kind": "CHASSIS", "name": "[BODY] Benteng-4 Monolith", "price": 1750, "desc": "190 HP, 17 Arm, 134 Out + 65 HP Hex Shield Fortress!"},
+		{"id": "body_prime", "kind": "CHASSIS", "name": "[BODY] Suara Pertama Apex", "price": 2400, "desc": "215 HP, 18 Arm, 144 Out + 90 HP Apex Hex Shield!"},
+		{"id": "CERAMIC", "kind": "COATING", "name": "[COAT] Meridian Ceramic", "price": 650, "desc": "-25% Pierce dmg (Rifles/Railguns), +25% Melee"},
+		{"id": "OBSIDIAN_HEX", "kind": "COATING", "name": "[COAT] Obsidian Hex Weave", "price": 950, "desc": "-30% Pierce & Thermal w/ Hex Shield, +50% EMP"},
 		{"id": "upg_output", "kind": "UPGRADE", "name": "ITP Reactor Tune (+15 Out)", "price": 700, "desc": "Raises Pilot Mech Output by +15"},
 		{"id": "upg_ap", "kind": "UPGRADE", "name": "Core AP Overclock (+2 MaxAP)", "price": 1100, "desc": "Raises Pilot Max AP by +2 (cap 24)"},
 		{"id": "upg_hull", "kind": "UPGRADE", "name": "Composite Hull (+20HP +2Arm)", "price": 800, "desc": "Raises Pilot Body HP +20 & Armor +2"},

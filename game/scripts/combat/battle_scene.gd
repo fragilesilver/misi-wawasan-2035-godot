@@ -168,11 +168,13 @@ func _spawn_mission_units() -> void:
 			"id": p["id"], "pilot": p["pilot"], "callsign": p["callsign"], "mech": p["mech"],
 			"team": MechUnit.Team.PLAYER, "palette": p["palette"], "portrait": p["portrait"],
 			"pos": slot_pos, "facing": Vector2i.UP, "leg_class": p["leg_class"],
+			"coating": String(p.get("coating", "COMPOSITE")),
 			"body_key": p["body_key"], "legs_key": p["legs_key"],
 			"body_hp": int(p["body_hp"]), "arm_hp": int(p["arm_hp"]), "leg_hp": int(p["leg_hp"]),
 			"armor": int(p["armor"]), "evade": int(p["evade"]), "max_ap": GameState.calc_effective_max_ap(p),
 			"r_wpn": wpns.get(String(p["r_wpn"]), null), "l_wpn": wpns.get(String(p["l_wpn"]), null),
-			"shield": bool(p["shield"]), "repair": int(bp["repair"]), "salvage_range": int(bp["salvage_range"]),
+			"shield": bool(p["shield"]), "hex_shield": int(p.get("hex_shield", 0)),
+			"repair": int(bp["repair"]), "salvage_range": int(bp["salvage_range"]),
 			"emp_resist": bool(bp["emp_resist"]), "backpack_name": String(bp["name"]),
 			"backpack_sprite_key": String(bp.get("sprite_key", "backpack_std")),
 			"weight": GameState.calc_loadout_weight(p), "output": GameState.calc_effective_output(p), "skills": p_skills,
@@ -453,12 +455,24 @@ func _spawn_map_popup(world_pos: Vector2, text: String, col: Color, tile_overrid
 
 
 func claim_salvaged_gear(u: MechUnit) -> String:
+	var loot_names: PackedStringArray = []
+	# Salvage enemy Body Chassis & Armor Coating into Mobile Hangar (True FM3 Wanzer Shop!)
+	if GameState.unlock_chassis(u.body_sprite_key):
+		var ch_cat := CampaignDatabase.get_chassis_catalog()
+		var ch_name := String(ch_cat[u.body_sprite_key]["name"])
+		salvaged_weapons.append("[BODY] " + ch_name)
+		loot_names.append(ch_name + " Hull")
+	if GameState.unlock_coating(u.coating):
+		var c_cat := CampaignDatabase.get_coating_catalog()
+		var c_name := String(c_cat[u.coating]["name"])
+		salvaged_weapons.append("[COAT] " + c_name)
 	for w in [u.r_weapon, u.l_weapon]:
 		if w != null and not (w.id in GameState.weapon_inventory):
 			GameState.weapon_inventory.append(w.id)
 			salvaged_weapons.append(w.display_name)
-			return w.display_name
-	return ""
+			loot_names.append(w.display_name)
+			break
+	return " + ".join(loot_names)
 
 
 func _build_hud() -> void:
