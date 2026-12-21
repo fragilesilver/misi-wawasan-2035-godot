@@ -7,14 +7,18 @@ extends Node2D
 
 enum State { DIALOGUE, DEPLOY_PHASE, CURSOR_FREE, MOVE_PREVIEW, ACTION_MENU, TARGET_SELECT, BUSY, PAUSE_MENU, MISSION_END }
 
+signal _mid_dlg_finished
+
 var state: State = State.DIALOGUE
 var mission_cfg: Dictionary = {}
 var turn_number: int = 1
 var is_player_phase: bool = true
 var pause_idx: int = 0
 var _outro_mode: bool = false
+var _mid_battle_dlg: bool = false
 var _last_victory: bool = false
 var _boss_bark_fired: bool = false
+var _boss_clash_fired: bool = false
 var _manual_facing_set: bool = false
 var _resumed_from_quick: bool = false
 var deploy_zone: Array[Vector2i] = []
@@ -651,6 +655,7 @@ func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
 
 func _start_dialogue(lines: Array, is_outro: bool) -> void:
 	_outro_mode = is_outro
+	_mid_battle_dlg = false
 	_dialogue_lines.clear()
 	for entry in lines:
 		_dialogue_lines.append({
@@ -667,6 +672,7 @@ func _start_dialogue(lines: Array, is_outro: bool) -> void:
 	_dialogue_idx = 0
 	state = State.DIALOGUE
 	_dlg_box.visible = true
+	_banner_box.visible = false
 	_top_bar.visible = false
 	_top_lbl.visible = false
 	_top_icons.visible = false
@@ -675,6 +681,91 @@ func _start_dialogue(lines: Array, is_outro: bool) -> void:
 	_unit_card.visible = false
 	_preview_card.visible = false
 	_show_dialogue_line()
+
+
+func play_mid_battle_dialogue(lines: Array) -> void:
+	# Authentic FM3 Mid-Battle Portrait Speech Box: pauses battle until player presses [A]!
+	if lines.is_empty():
+		return
+	_dialogue_lines.clear()
+	for entry in lines:
+		var p_key := String(entry.get("p", "portrait_hadi"))
+		var p_path := p_key if p_key.begins_with("res://") else ("res://assets/portraits/%s.png" % p_key)
+		_dialogue_lines.append({
+			"speaker": String(entry.get("s", "COMMS")),
+			"portrait": p_path,
+			"text": String(entry.get("t", ""))
+		})
+	_dialogue_idx = 0
+	_mid_battle_dlg = true
+	var prev_state := state
+	state = State.DIALOGUE
+	_dlg_box.visible = true
+	_banner_box.visible = false
+	_top_bar.visible = false
+	_top_lbl.visible = false
+	_top_icons.visible = false
+	_action_box.visible = false
+	if _minimap != null:
+		_minimap.visible = false
+	_unit_card.visible = false
+	_preview_card.visible = false
+	AudioMgr.play_ui("sfx_ui_tab")
+	_show_dialogue_line()
+	await _mid_dlg_finished
+	state = prev_state
+
+
+func _finish_mid_battle_dialogue() -> void:
+	_mid_battle_dlg = false
+	_dlg_box.visible = false
+	_top_bar.visible = true
+	_top_lbl.visible = true
+	_top_icons.visible = true
+	_unit_card.visible = true
+	_mid_dlg_finished.emit()
+
+
+func _parse_bark_to_dialogue(bark: String, speaker_unit: MechUnit = null) -> Array[Dictionary]:
+	var spk := "HOSTILE COMMS"
+	var body := bark.strip_edges()
+	var colon := body.find(":")
+	if colon > 0 and colon < 28:
+		spk = body.substr(0, colon).strip_edges()
+		body = body.substr(colon + 1).strip_edges()
+	if body.begins_with("'") and body.ends_with("'") and body.length() >= 2:
+		body = body.substr(1, body.length() - 2)
+	var p_key := "portrait_hantu"
+	var u_spk := spk.to_upper()
+	if u_spk.contains("VANCE") or u_spk.contains("VALKYRIE"):
+		p_key = "portrait_vance"
+	elif u_spk.contains("RASHID"):
+		p_key = "portrait_rashid"
+	elif speaker_unit != null and not speaker_unit.portrait_path.is_empty():
+		p_key = speaker_unit.portrait_path
+	return [{"s": spk, "p": p_key, "t": body}]
+
+
+func _build_rival_clash_lines(hero: MechUnit, boss: MechUnit) -> Array[Dictionary]:
+	var bc := boss.callsign.to_upper()
+	var hc := hero.callsign.to_upper()
+	var hp := hero.portrait_path
+	if bc.contains("VALKYRIE"):
+		return [
+			{"s": "VESPERA VANCE // VALKYRIE-0", "p": "portrait_vance", "t": "So you're the local hotshot flying Keris frames. Show me if Brunei's engineers built real armor or parade metal!"},
+			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "You're trespassing in sovereign airspace, Vance. Brace your hull—we're not backing down!"},
+		]
+	if bc.contains("SUARA PERTAMA"):
+		return [
+			{"s": "SUARA PERTAMA // APEX ARCHIVE", "p": "portrait_hantu", "t": "...RESONANCE THRESHOLD REACHED. PRESENT YOUR WILL, PILOTS OF WAWASAN 2035..."},
+			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "This is for Kampong Ayer, Belait, and Temburong! All Squad Enggang—lock targets and fire!"},
+		]
+	if bc.contains("CONDUCTOR"):
+		return [
+			{"s": "%s" % bc, "p": "portrait_hantu", "t": "...INTERCEPTING LOCAL KERIS SIGNAL. INITIATING HARMONIC OVERRIDE..."},
+			{"s": "%s // %s" % [hero.pilot_name.to_upper(), hc], "p": hp, "t": "Watch its Hex Shield and counter-fire! Break its limbs first and hold formation!"},
+		]
+	return []
 
 
 func _show_dialogue_line() -> void:
@@ -753,7 +844,9 @@ func _input(event: InputEvent) -> void:
 				AudioMgr.play_ui("sfx_ui_confirm")
 				_dialogue_idx += 1
 				if _dialogue_idx >= _dialogue_lines.size():
-					if _outro_mode:
+					if _mid_battle_dlg:
+						_finish_mid_battle_dialogue()
+					elif _outro_mode:
 						SceneRouter.goto("hub")
 					else:
 						_finish_dialogue()
@@ -761,7 +854,9 @@ func _input(event: InputEvent) -> void:
 					_show_dialogue_line()
 			elif event.is_action_pressed("btn_start"):
 				AudioMgr.play_ui("sfx_ui_cancel")
-				if _outro_mode:
+				if _mid_battle_dlg:
+					_finish_mid_battle_dialogue()
+				elif _outro_mode:
 					SceneRouter.goto("hub")
 				else:
 					_finish_dialogue()
@@ -1406,6 +1501,18 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	defender.facing = _cardinal_dir(attacker.grid_pos - defender.grid_pos)
 	_sync_unit_transforms()
 
+	# First Boss / Rival Clash Mid-Battle FM3 Dialogue (press [A] to advance before combat begins!)
+	if not _boss_clash_fired:
+		var hero_u: MechUnit = attacker if attacker.team == MechUnit.Team.PLAYER else defender
+		var foe_u: MechUnit = defender if attacker.team == MechUnit.Team.PLAYER else attacker
+		if hero_u.team == MechUnit.Team.PLAYER and foe_u.team == MechUnit.Team.ENEMY and int(foe_u.parts["body"]["max_hp"]) >= 180:
+			var clash_lines := _build_rival_clash_lines(hero_u, foe_u)
+			if not clash_lines.is_empty():
+				_boss_clash_fired = true
+				if is_3d_mode() and stage_3d != null:
+					stage_3d.focus_tile(foe_u.grid_pos)
+				await play_mid_battle_dialogue(clash_lines)
+
 	var pre_atk_hp := BattleStage3D.snapshot_unit_hp(attacker)
 	var pre_def_hp := BattleStage3D.snapshot_unit_hp(defender)
 
@@ -1471,11 +1578,11 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	_sync_unit_transforms()
 	_rebuild_threat_overlay()
 	if not prof_rank_up_msg.is_empty():
-		await _show_phase_banner(prof_rank_up_msg, Color("#6FFFE9"), 13, 0.85)
+		await _show_phase_banner(prof_rank_up_msg, Color("#6FFFE9"), 13, 1.45)
 	if _check_battle_end():
 		return
 
-	# Mid-Battle Boss Dialogue Bark when Boss/Ace drops below 50% Body HP while still active
+	# Mid-Battle Boss Dialogue Bark (Press [A] FM3 Portrait Speech Box — never disappears early!)
 	var bark := String(mission_cfg.get("boss_bark", ""))
 	if not _boss_bark_fired and not bark.is_empty():
 		for chk in [defender, attacker]:
@@ -1484,7 +1591,9 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 				var cur_b := int(chk.parts["body"]["hp"])
 				if max_b >= 180 and cur_b * 2 <= max_b:
 					_boss_bark_fired = true
-					await _show_phase_banner(bark, Color("#E6B84C"), 11, 1.45)
+					if is_3d_mode() and stage_3d != null:
+						stage_3d.focus_tile(chk.grid_pos)
+					await play_mid_battle_dialogue(_parse_bark_to_dialogue(bark, chk))
 					break
 
 	if is_player_phase:
@@ -1597,7 +1706,7 @@ func get_hostile_targets_for(actor: MechUnit) -> Array[MechUnit]:
 	return out
 
 
-func _show_phase_banner(txt: String, col: Color, fsize: int = 16, dur: float = 0.75) -> void:
+func _show_phase_banner(txt: String, col: Color, fsize: int = 16, dur: float = 1.15) -> void:
 	_banner_box.visible = true
 	_banner_lbl.text = txt
 	_banner_lbl.add_theme_color_override("font_color", col)

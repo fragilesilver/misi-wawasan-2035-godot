@@ -15,6 +15,8 @@ var _l_arm: Node3D
 var _r_arm: Node3D
 var _hex_bubble: MeshInstance3D
 var _spark_node: Node3D
+var _thruster_flare: Node3D
+var in_combat_pose: bool = false
 
 var _mat_primary: StandardMaterial3D
 var _mat_secondary: StandardMaterial3D
@@ -77,11 +79,21 @@ func _ensure_rig_nodes() -> void:
 	_spark_node.position = Vector3(0.0, 0.85, 0.0)
 	_rig_root.add_child(_spark_node)
 
+	_thruster_flare = Node3D.new()
+	_thruster_flare.position = Vector3(0.0, 0.16, -0.44)
+	_thruster_flare.visible = false
+	_torso.add_child(_thruster_flare)
+	var fl_mat := StandardMaterial3D.new()
+	fl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fl_mat.albedo_color = Color("#6FFFE9")
+	_add_cyl(_thruster_flare, 0.02, 0.11, 0.42, Vector3(-0.14, -0.04, -0.18), fl_mat, Vector3(72, 0, 0), 6)
+	_add_cyl(_thruster_flare, 0.02, 0.11, 0.42, Vector3(0.14, -0.04, -0.18), fl_mat, Vector3(72, 0, 0), 6)
+
 
 func _clear_part_children() -> void:
 	for n in [_l_leg, _r_leg, _torso, _head, _l_arm, _r_arm, _spark_node]:
 		for c in n.get_children():
-			if c != _head and c != _l_arm and c != _r_arm:
+			if c != _head and c != _l_arm and c != _r_arm and c != _thruster_flare:
 				c.queue_free()
 	if _hex_bubble != null and is_instance_valid(_hex_bubble):
 		_hex_bubble.queue_free()
@@ -390,7 +402,7 @@ func set_facing_grid(dir: Vector2i) -> void:
 
 
 func animate_idle(t: float) -> void:
-	if _pelvis == null or _ejected:
+	if _pelvis == null or _ejected or in_combat_pose:
 		return
 	if _is_hover and not _legs_broken:
 		_pelvis.position.y = 0.10 + sin(t * 4.5) * 0.06
@@ -408,54 +420,193 @@ func animate_walk(t: float) -> void:
 	if _l_leg == null or _r_leg == null:
 		return
 	if _is_hover:
-		_torso.rotation.x = 0.14
+		_torso.rotation.x = 0.18
+		set_thruster_flare(true)
 		return
-	var swing := sin(t * 14.0) * 0.42
+	# Heavy multi-ton hydraulic Wanzer stomp cadence!
+	var phase := t * 11.0
+	var swing := sin(phase) * 0.48
+	var stomp := absf(cos(phase))
 	_l_leg.rotation.x = swing
 	_r_leg.rotation.x = -swing
-	_l_arm.rotation.x = -swing * 0.35
-	_r_arm.rotation.x = swing * 0.35
-	_pelvis.position.y = absf(sin(t * 14.0)) * 0.05
+	_l_arm.rotation.x = -swing * 0.38
+	_r_arm.rotation.x = swing * 0.38
+	_torso.rotation.x = 0.11 + stomp * 0.04
+	_torso.rotation.z = sin(phase) * 0.06
+	_pelvis.position.y = -0.04 + (1.0 - stomp) * 0.07
 
 
-func reset_pose() -> void:
+func set_thruster_flare(active: bool) -> void:
+	if _thruster_flare != null:
+		_thruster_flare.visible = active
+
+
+func reset_pose(smooth_dur: float = 0.0) -> void:
+	in_combat_pose = false
+	set_thruster_flare(false)
 	if _l_leg == null:
 		return
-	_l_leg.rotation = Vector3.ZERO
-	_r_leg.rotation = Vector3.ZERO
-	_l_arm.rotation = Vector3.ZERO
-	_r_arm.rotation = Vector3.ZERO
-	_torso.rotation = Vector3.ZERO
+	var base_py := -0.12 if _legs_broken else 0.0
+	if smooth_dur <= 0.01:
+		_pelvis.position = Vector3(0.0, base_py, 0.0)
+		_pelvis.rotation = Vector3.ZERO
+		_l_leg.rotation = Vector3.ZERO
+		_r_leg.rotation = Vector3.ZERO
+		_l_arm.rotation = Vector3.ZERO
+		_r_arm.rotation = Vector3.ZERO
+		_torso.rotation = Vector3.ZERO
+		_head.rotation = Vector3.ZERO
+		return
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_pelvis, "position", Vector3(0.0, base_py, 0.0), smooth_dur)
+	tw.tween_property(_pelvis, "rotation", Vector3.ZERO, smooth_dur)
+	tw.tween_property(_l_leg, "rotation", Vector3.ZERO, smooth_dur)
+	tw.tween_property(_r_leg, "rotation", Vector3.ZERO, smooth_dur)
+	tw.tween_property(_l_arm, "rotation", Vector3.ZERO, smooth_dur)
+	tw.tween_property(_r_arm, "rotation", Vector3.ZERO, smooth_dur)
+	tw.tween_property(_torso, "rotation", Vector3.ZERO, smooth_dur)
+	tw.tween_property(_head, "rotation", Vector3.ZERO, smooth_dur)
 
 
-func play_recoil(is_left: bool) -> void:
+func pose_aim_stance(is_left: bool, weapon_family: int, dur: float = 0.28) -> void:
+	# Authentic FM3 heavy Wanzer pre-shot aiming stance: crouch brace + torso twist + weapon raise!
+	if _torso == null:
+		return
+	in_combat_pose = true
+	var fire_arm := _l_arm if is_left else _r_arm
+	var off_arm := _r_arm if is_left else _l_arm
+	var side := -1.0 if is_left else 1.0
+	var base_py := -0.12 if _legs_broken else 0.0
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Heavy leg hydraulic squat to plant feet before recoil!
+	tw.tween_property(_pelvis, "position:y", base_py - 0.08, dur)
+	tw.tween_property(_l_leg, "rotation:x", -0.22, dur)
+	tw.tween_property(_r_leg, "rotation:x", 0.20, dur)
+	if weapon_family == WeaponData.Family.MISSILE:
+		# Brace backward & pitch shoulder missile launcher upward
+		tw.tween_property(_torso, "rotation", Vector3(-0.18, -side * 0.16, 0.0), dur)
+		tw.tween_property(fire_arm, "rotation", Vector3(-0.32, 0.0, side * 0.10), dur)
+		tw.tween_property(off_arm, "rotation", Vector3(0.18, 0.0, -side * 0.14), dur)
+	elif weapon_family == WeaponData.Family.MELEE:
+		# Forward coiled boost-charge crouch
+		tw.tween_property(_torso, "rotation", Vector3(0.24, side * 0.34, 0.0), dur)
+		tw.tween_property(fire_arm, "rotation", Vector3(-0.85, side * 0.25, side * 0.22), dur)
+		tw.tween_property(off_arm, "rotation", Vector3(-0.25, -side * 0.30, 0.0), dur)
+	else:
+		# Heavy rifle / railgun / EMP leveled shoulder aim
+		tw.tween_property(_torso, "rotation", Vector3(0.06, -side * 0.26, 0.0), dur)
+		tw.tween_property(_head, "rotation:y", side * 0.22, dur)
+		tw.tween_property(fire_arm, "rotation", Vector3(-0.16, side * 0.18, 0.0), dur)
+		tw.tween_property(off_arm, "rotation", Vector3(-0.22, -side * 0.28, 0.0), dur)
+
+
+func play_heavy_recoil(is_left: bool, heavy: bool = false, speed_mult: float = 1.0) -> void:
 	var arm := _l_arm if is_left else _r_arm
 	if arm == null:
 		return
+	var kick_arm := -0.78 if heavy else -0.48
+	var kick_torso := -0.24 if heavy else -0.12
+	var kick_z := -0.14 if heavy else -0.06
+	var base_py := -0.12 if _legs_broken else -0.08
+	var t_kick := (0.055 if heavy else 0.04) / speed_mult
+	var t_rec := (0.22 if heavy else 0.14) / speed_mult
 	var tw := create_tween()
-	tw.tween_property(arm, "rotation:x", -0.45, 0.05)
-	tw.parallel().tween_property(_torso, "rotation:x", -0.10, 0.05)
-	tw.tween_property(arm, "rotation:x", 0.0, 0.11)
-	tw.parallel().tween_property(_torso, "rotation:x", 0.0, 0.11)
+	tw.set_parallel(true)
+	tw.tween_property(arm, "rotation:x", kick_arm, t_kick).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_torso, "rotation:x", kick_torso, t_kick)
+	tw.tween_property(_pelvis, "position:z", kick_z, t_kick)
+	tw.tween_property(_pelvis, "position:y", base_py - (0.05 if heavy else 0.02), t_kick)
+	tw.chain().set_parallel(true)
+	tw.tween_property(arm, "rotation:x", -0.16, t_rec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_torso, "rotation:x", 0.06, t_rec)
+	tw.tween_property(_pelvis, "position:z", 0.0, t_rec)
+	tw.tween_property(_pelvis, "position:y", base_py, t_rec)
+
+
+func play_recoil(is_left: bool) -> void:
+	play_heavy_recoil(is_left, false, 1.0)
+
+
+func play_melee_windup(dur: float = 0.22) -> void:
+	if _r_arm == null:
+		return
+	in_combat_pose = true
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_r_arm, "rotation", Vector3(-1.45, 0.45, 0.35), dur)
+	tw.tween_property(_torso, "rotation", Vector3(-0.14, 0.52, -0.08), dur)
+	tw.tween_property(_pelvis, "position:y", (-0.12 if _legs_broken else 0.0) - 0.10, dur)
+
+
+func play_melee_heavy_slash(dur: float = 0.16) -> void:
+	if _r_arm == null:
+		return
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_r_arm, "rotation", Vector3(0.72, -0.68, -0.25), dur)
+	tw.tween_property(_torso, "rotation", Vector3(0.24, -0.58, 0.12), dur)
+	tw.tween_property(_pelvis, "position:z", 0.16, dur)
 
 
 func play_melee_slash() -> void:
-	if _r_arm == null:
+	play_melee_heavy_slash(0.16)
+
+
+func pose_shield_brace(speed_mult: float = 1.0) -> void:
+	# Defender raises heavy Left Buckler Shield across torso and absorbs impact shock!
+	if _l_arm == null:
 		return
+	in_combat_pose = true
+	var base_py := -0.12 if _legs_broken else 0.0
 	var tw := create_tween()
-	tw.tween_property(_r_arm, "rotation", Vector3(-1.3, 0.3, 0.2), 0.08)
-	tw.tween_property(_r_arm, "rotation", Vector3(0.65, -0.5, -0.2), 0.10)
-	tw.parallel().tween_property(_torso, "rotation:y", -0.38, 0.10)
-	tw.tween_property(_r_arm, "rotation", Vector3.ZERO, 0.14)
-	tw.parallel().tween_property(_torso, "rotation:y", 0.0, 0.14)
+	tw.set_parallel(true)
+	tw.tween_property(_l_arm, "rotation", Vector3(-0.55, 0.82, 0.18), 0.07 / speed_mult)
+	tw.tween_property(_torso, "rotation", Vector3(-0.10, 0.42, -0.06), 0.07 / speed_mult)
+	tw.tween_property(_pelvis, "position", Vector3(0.0, base_py - 0.09, -0.12), 0.07 / speed_mult)
+	tw.tween_property(_l_leg, "rotation:x", -0.26, 0.07 / speed_mult)
+	tw.tween_property(_r_leg, "rotation:x", 0.24, 0.07 / speed_mult)
+	tw.chain().set_parallel(true)
+	tw.tween_property(_pelvis, "position:z", -0.04, 0.18 / speed_mult)
+	tw.tween_property(_torso, "rotation:x", 0.04, 0.18 / speed_mult)
+
+
+func play_heavy_knockback(heavy: bool = false, speed_mult: float = 1.0) -> void:
+	# Heavy armored stagger: torso violently snaps back, feet skid backward, then weight settles!
+	if _torso == null:
+		return
+	in_combat_pose = true
+	var base_py := -0.12 if _legs_broken else 0.0
+	var tilt := -0.44 if heavy else -0.24
+	var skid := -0.24 if heavy else -0.11
+	var arm_flail := -0.55 if heavy else -0.25
+	var t_hit := (0.07 if heavy else 0.05) / speed_mult
+	var t_rec := (0.28 if heavy else 0.18) / speed_mult
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_torso, "rotation", Vector3(tilt, 0.14 if heavy else 0.06, -0.10 if heavy else 0.0), t_hit).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_pelvis, "position", Vector3(0.0, base_py - (0.08 if heavy else 0.03), skid), t_hit)
+	tw.tween_property(_l_arm, "rotation:x", arm_flail, t_hit)
+	tw.tween_property(_r_arm, "rotation:x", arm_flail * 0.8, t_hit)
+	tw.chain().set_parallel(true)
+	tw.tween_property(_torso, "rotation", Vector3(0.06, 0.0, 0.0), t_rec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_pelvis, "position", Vector3(0.0, base_py, 0.0), t_rec)
+	tw.tween_property(_l_arm, "rotation:x", 0.0, t_rec)
+	tw.tween_property(_r_arm, "rotation:x", 0.0, t_rec)
 
 
 func play_hit_stagger() -> void:
-	if _torso == null:
+	play_heavy_knockback(false, 1.0)
+
+
+func play_collapse_ko(dur: float = 0.45) -> void:
+	# Dramatic heavy Wanzer buckle & collapse as body HP hits 0!
+	if _pelvis == null:
 		return
-	var tw := create_tween()
-	tw.tween_property(_torso, "rotation:x", -0.26, 0.05)
-	tw.tween_property(_torso, "rotation:x", 0.0, 0.14)
+	in_combat_pose = true
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(_pelvis, "position:y", -0.34, dur)
+	tw.tween_property(_pelvis, "rotation", Vector3(0.42, 0.25, 0.35), dur)
+	tw.tween_property(_torso, "rotation", Vector3(0.55, 0.0, 0.22), dur)
+	tw.tween_property(_l_arm, "rotation", Vector3(0.65, 0.0, -0.55), dur)
+	tw.tween_property(_r_arm, "rotation", Vector3(0.55, 0.0, 0.55), dur)
 
 
 func set_hit_flash(active: bool) -> void:

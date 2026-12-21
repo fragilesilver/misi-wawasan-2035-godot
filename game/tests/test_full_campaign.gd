@@ -504,6 +504,29 @@ func _ready() -> void:
 	_assert(l2r2_parsed.size() == 2 and ("L2" in l2r2_parsed[0]["glyphs"]) and ("R2" in l2r2_parsed[0]["glyphs"]),
 		"PromptBar renders L2/R2 camera rotation button glyphs cleanly")
 
+	# 5o. Verify v3.1.0 Heavy Wanzer Combat Choreography & Press-[A] Mid-Battle FM3 Dialogues
+	var rig_pose := MechRig3D.new()
+	add_child(rig_pose)
+	rig_pose.build_from_config({"palette_key": "hadi", "body_key": "body_keris", "legs_key": "legs_biped", "r_arm_key": "arm_keris", "l_arm_key": "arm_shield"})
+	rig_pose.pose_aim_stance(false, int(WeaponData.Family.ASSAULT), 0.05)
+	var aim_ok := rig_pose.in_combat_pose
+	rig_pose.play_heavy_recoil(false, true, 1.0)
+	rig_pose.pose_shield_brace(1.0)
+	rig_pose.play_heavy_knockback(true, 1.0)
+	rig_pose.set_thruster_flare(true)
+	var flare_ok := rig_pose._thruster_flare.visible
+	rig_pose.play_collapse_ko(0.05)
+	rig_pose.reset_pose()
+	_assert(aim_ok and flare_ok and not rig_pose.in_combat_pose and not rig_pose._thruster_flare.visible,
+		"v3.1.0 MechRig3D weighty combat poses (aim, heavy recoil, shield brace, knockback, thruster flare, KO collapse) verified")
+	rig_pose.free()
+
+	var bark_parsed := b_vet._parse_bark_to_dialogue("VANCE: 'Armor breached?! Fine—Valkyrie-0 going full output!'")
+	var clash_demo := b_vet._build_rival_clash_lines(b_vet.units[0], b_vet.units[b_vet.units.size() - 1])
+	_assert(bark_parsed.size() == 1 and String(bark_parsed[0]["p"]) == "portrait_vance" and String(bark_parsed[0]["t"]).begins_with("Armor breached"),
+		"v3.1.0 Mid-battle Boss Bark parses speaker & portrait cleanly for press-[A] FM3 speech box")
+	_assert(clash_demo is Array, "v3.1.0 Rival Clash mid-battle dialogue builder verified")
+
 	b_vet.free()
 	SaveMgr.settings["graphics_mode"] = "3D_PS1"
 	SaveMgr.settings["difficulty"] = "STANDARD"

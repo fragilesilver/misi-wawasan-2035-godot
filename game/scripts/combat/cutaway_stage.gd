@@ -240,14 +240,14 @@ func _animate_volley(
 	var target_mat := _right_mat if actor_on_left else _left_mat
 	var dir := 1.0 if actor_on_left else -1.0
 
-	# Skill Chain Cut-In Banner
+	# Skill Chain Cut-In Banner (readable FM3 hold!)
 	var skills: Array = res.get("triggered_skills", [])
 	if not skills.is_empty():
 		var chain_txt := " >> " + " -> ".join(skills) + (" (CHAIN x%d!)" % skills.size() if skills.size() > 1 else "!")
 		await _show_banner(actor, chain_txt, Color("#FFF0B3"))
 		AudioMgr.play_sfx("sfx_ui_skill_chain", 0.02, float(skills.size() - 1) * 0.12)
 		VfxMgr.spawn_one_shot(_vfx_layer, "energy_core", actor_node.position + Vector2(0, -16), Vector2(1.4, 1.4), not actor_on_left, _speed())
-		await _wait(0.35)
+		await _wait(0.75)
 
 	# Melee lunge or ranged recoil + 2.5D midground parallax camera pan
 	var orig_pos := actor_node.position
@@ -276,10 +276,10 @@ func _animate_volley(
 			var tracer := "plasma_shot" if weapon.sfx_fire == "sfx_wpn_plasma_invader" else "bullet_tracer"
 			VfxMgr.spawn_one_shot(_vfx_layer, tracer, (muzzle_pos + target_node.position) * 0.5 + Vector2(0, -10), Vector2(1.6, 1.6), not actor_on_left, _speed())
 
-		# Actor recoil nudge
-		actor_node.position.x -= dir * 4.0
-		await _wait(0.08)
-		actor_node.position.x += dir * 4.0
+		# Heavy actor recoil nudge & readable impact beat
+		actor_node.position.x -= dir * 6.0
+		await _wait(0.11)
+		actor_node.position.x += dir * 6.0
 
 		var impact_pos := target_node.position + Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-34, 4))
 		if bool(ev.get("hit", false)):
@@ -304,10 +304,11 @@ func _animate_volley(
 			target_mat.set_shader_parameter("hit_flash", 1.0)
 			target_node.position.x += dir * 5.0
 			var is_heavy := (weapon.family == WeaponData.Family.MELEE or weapon.family == WeaponData.Family.RAIL or bool(ev.get("hex_shattered", false)))
-			_shake_stage(5 if is_heavy else 2)
-			await _wait(0.09 if is_heavy else 0.065)
+			_shake_stage(6 if is_heavy else 3)
+			await _wait(0.14 if is_heavy else 0.10)
 			target_node.position.x -= dir * 5.0
 			target_mat.set_shader_parameter("hit_flash", 0.0)
+			await _wait(0.10 if is_heavy else 0.06)
 		else:
 			AudioMgr.play_sfx("sfx_hit_miss_whiz")
 			_spawn_popup(impact_pos, "MISS", Color("#94A3B8"))
@@ -344,7 +345,7 @@ func _animate_volley(
 		AudioMgr.play_sfx("sfx_pilot_eject")
 		VfxMgr.spawn_one_shot(_vfx_layer, "jetpack", target_node.position + Vector2(0, -40), Vector2(1.6, 1.6), false, _speed())
 		await _show_banner(target, "PILOT EJECTED!  INTACT FRAME READY FOR SALVAGE!", Color("#E6B84C"))
-		await _wait(0.45)
+		await _wait(0.90)
 
 	if bool(res.get("target_destroyed", false)):
 		AudioMgr.play_sfx("sfx_mech_explode")

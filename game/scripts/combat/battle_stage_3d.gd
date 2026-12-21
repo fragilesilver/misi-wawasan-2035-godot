@@ -540,10 +540,10 @@ func animate_unit_walk_3d(u: MechUnit, step_tile: Vector2i, step_dur: float) -> 
 	rig.set_facing_grid(u.facing)
 	var dst := grid_to_world_3d(step_tile)
 	focus_tile(step_tile)
-	var tw := create_tween()
-	tw.tween_property(rig, "position", dst, step_dur * 2.0)
+	var total := step_dur * 2.6
+	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(rig, "position", dst, total)
 	var elapsed := 0.0
-	var total := step_dur * 2.0
 	while elapsed < total:
 		rig.animate_walk(_time + elapsed)
 		await get_tree().process_frame
@@ -845,7 +845,7 @@ func play_exchange_3d(
 
 	# Save camera and swoop smoothly to dynamic low-angle over-the-shoulder shot!
 	await _swoop_cutaway_camera(attacker, defender)
-	await _wait(0.16)
+	await _wait(0.28)
 
 	# 1. Attacker Volley
 	await _animate_volley_3d(attacker, defender, weapon, atk_result, _right_disp_hp if atk_is_left else _left_disp_hp)
@@ -855,13 +855,14 @@ func play_exchange_3d(
 	else:
 		_left_disp_hp = snapshot_unit_hp(defender)
 	_cutaway_bars.queue_redraw()
+	await _wait(0.32)
 
 	# 2. Defender Counter-Attack (swoops camera over defender's shoulder!)
 	if not counter_result.is_empty() and counter_weapon != null and not _cut_skip:
 		await _show_cut_banner(defender, "COUNTER-ATTACK!  (-%d AP)" % counter_ap_spent, Color("#F4A261"))
 		AudioMgr.play_sfx("sfx_ui_tab")
 		await _swoop_cutaway_camera(defender, attacker)
-		await _wait(0.16)
+		await _wait(0.45)
 		await _animate_volley_3d(defender, attacker, counter_weapon, counter_result, _left_disp_hp if atk_is_left else _right_disp_hp)
 		if atk_is_left:
 			_left_disp_hp = snapshot_unit_hp(attacker)
@@ -869,7 +870,11 @@ func play_exchange_3d(
 			_right_disp_hp = snapshot_unit_hp(attacker)
 		_cutaway_bars.queue_redraw()
 
-	await _wait(0.36)
+	await _wait(0.55)
+	for u_end in [attacker, defender]:
+		var r_end: MechRig3D = _rigs.get(u_end.unit_id, null)
+		if r_end != null and is_instance_valid(r_end) and r_end.visible:
+			r_end.reset_pose()
 	_cut_banner_bg.visible = false
 	_cutaway_layer.visible = false
 	_overlay_3d_root.visible = true
@@ -903,17 +908,17 @@ func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit) -> void:
 	_cut_cam_base_pos = cam_pos
 	_cut_cam_look_at = look_pos
 
-	var tw := create_tween()
-	tw.tween_property(_cam, "position", cam_pos, 0.24 / _speed())
-	tw.parallel().tween_property(_cam, "fov", 44.0, 0.24 / _speed())
+	var dur := 0.36 / _speed()
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_cam, "position", cam_pos, dur)
+	tw.parallel().tween_property(_cam, "fov", 42.0, dur)
 	var elapsed := 0.0
-	var dur := 0.24 / _speed()
 	while elapsed < dur and not _cut_skip:
 		_cam.look_at(look_pos, Vector3.UP)
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
 	_cam.position = cam_pos
-	_cam.fov = 44.0
+	_cam.fov = 42.0
 	_cam.look_at(look_pos, Vector3.UP)
 
 
@@ -925,23 +930,36 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 	if a_rig == null or t_rig == null:
 		return
 
-	# Skill Chain Cut-In Banner
+	# Skill Chain Cut-In Banner (held long enough to read clearly!)
 	var skills: Array = res.get("triggered_skills", [])
 	if not skills.is_empty():
 		var chain_txt := " >> " + " -> ".join(skills) + (" (CHAIN x%d!)" % skills.size() if skills.size() > 1 else "!")
 		await _show_cut_banner(actor, chain_txt, Color("#FFF0B3"))
 		AudioMgr.play_sfx("sfx_ui_skill_chain", 0.02, float(skills.size() - 1) * 0.12)
-		_spawn_3d_ring(a_rig.get_center_world_pos(), Color("#6FFFE9"), 1.1)
-		await _wait(0.32)
+		_spawn_3d_ring(a_rig.get_center_world_pos(), Color("#6FFFE9"), 1.2)
+		await _wait(0.78)
 
 	var is_left_wpn := (actor.l_weapon == weapon and actor.r_weapon != weapon)
+	var is_heavy_wpn := (weapon.family == WeaponData.Family.MELEE or weapon.family == WeaponData.Family.RAIL or weapon.family == WeaponData.Family.MISSILE)
+
+	# Heavy Wanzer Pre-Shot Aiming Stance & Hydraulic Brace (authentic FM3 anticipation!)
+	a_rig.pose_aim_stance(is_left_wpn, int(weapon.family), 0.32 / _speed())
+	AudioMgr.play_sfx("sfx_mech_step_wood", 0.04, -0.18)
+	await _wait(0.42)
+
 	var orig_pos := a_rig.position
-	if weapon.family == WeaponData.Family.MELEE:
+	if weapon.family == WeaponData.Family.MELEE and not _cut_skip:
 		var dir := (t_rig.position - a_rig.position).normalized()
-		var lunge_pos := t_rig.position - dir * 1.15
-		var tw := create_tween()
-		tw.tween_property(a_rig, "position", lunge_pos, 0.16 / _speed())
+		var lunge_pos := t_rig.position - dir * 1.12
+		a_rig.set_thruster_flare(true)
+		AudioMgr.play_sfx("sfx_mech_hover", 0.04, 0.15)
+		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(a_rig, "position", lunge_pos, 0.28 / _speed())
 		await tw.finished
+		a_rig.set_thruster_flare(false)
+		# Heavy melee backswing anticipation before cleave!
+		a_rig.play_melee_windup(0.22 / _speed())
+		await _wait(0.24)
 
 	var hits: Array = res.get("hit_events", [])
 	var max_vis := mini(hits.size(), 6)
@@ -951,16 +969,22 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 		var ev: Dictionary = hits[i]
 		AudioMgr.play_sfx(weapon.sfx_fire)
 		var m_pos := a_rig.get_muzzle_world_pos(is_left_wpn)
-		var t_pos := t_rig.get_center_world_pos() + Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(-0.22, 0.25), _rng.randf_range(-0.22, 0.22))
+		var t_pos := t_rig.get_center_world_pos() + Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(-0.18, 0.24), _rng.randf_range(-0.22, 0.22))
 
 		if weapon.family == WeaponData.Family.MELEE:
-			a_rig.play_melee_slash()
+			if i > 0:
+				a_rig.play_melee_windup(0.16 / _speed())
+				await _wait(0.18)
+			a_rig.play_melee_heavy_slash(0.15 / _speed())
 			_spawn_3d_slash(t_pos)
+			await _wait(0.08)
 		elif weapon.family == WeaponData.Family.EMP:
-			a_rig.play_recoil(is_left_wpn)
-			_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#22D3EE"), 1.35)
+			a_rig.play_heavy_recoil(is_left_wpn, true, _speed())
+			_spawn_3d_muzzle_flash(m_pos, weapon)
+			_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#22D3EE"), 1.45)
+			await _wait(0.12)
 		else:
-			a_rig.play_recoil(is_left_wpn)
+			a_rig.play_heavy_recoil(is_left_wpn, is_heavy_wpn, _speed())
 			_spawn_3d_muzzle_flash(m_pos, weapon)
 			await _spawn_3d_projectile(m_pos, t_pos, weapon)
 
@@ -975,60 +999,81 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 			if is_hex:
 				target_disp_hp["hex"] = maxi(0, int(target_disp_hp.get("hex", 0)) - dmg)
 				AudioMgr.play_sfx("sfx_hit_shield_shatter" if bool(ev.get("hex_shattered", false)) else "sfx_hit_shield_metal")
-				_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#C084FC"), 1.25)
+				_spawn_3d_ring(t_rig.get_center_world_pos(), Color("#C084FC"), 1.35)
+				_spawn_3d_debris(t_pos, Color("#E9D5FF"), 7 if bool(ev.get("hex_shattered", false)) else 4)
 				_add_stacked_popup(stack_pt, "SHATTER!" if bool(ev.get("hex_shattered", false)) else "%d" % dmg, Color("#E9D5FF"), 15)
+				t_rig.play_heavy_knockback(bool(ev.get("hex_shattered", false)), _speed())
 			elif shielded:
 				target_disp_hp["l_arm"] = maxi(0, int(target_disp_hp.get("l_arm", 0)) - dmg)
 				AudioMgr.play_sfx("sfx_hit_shield_metal")
-				_spawn_3d_explosion(t_pos, 0.55)
+				_spawn_3d_explosion(t_pos, 0.58)
+				_spawn_3d_debris(t_pos, Color("#6FFFE9"), 5)
 				_add_stacked_popup(stack_pt, "%d" % dmg, Color("#6FFFE9"), 15)
+				t_rig.pose_shield_brace(_speed())
 			else:
 				if target_disp_hp.has(pkey):
 					target_disp_hp[pkey] = maxi(0, int(target_disp_hp[pkey]) - dmg)
 				AudioMgr.play_sfx("sfx_hit_armor")
-				_spawn_3d_explosion(t_pos, 0.95 if weapon.family == WeaponData.Family.MISSILE or weapon.family == WeaponData.Family.RAIL else 0.65)
+				_spawn_3d_explosion(t_pos, 1.05 if is_heavy_wpn else 0.72)
+				_spawn_3d_debris(t_pos, Color("#FDE047") if is_heavy_wpn else Color("#FB923C"), 8 if is_heavy_wpn else 4)
 				# Iconic FM3 crisp bold white black-outlined stacked damage numbers ("14", "14", "13" — Images 2 & 6!)
 				_add_stacked_popup(stack_pt, "%d" % dmg, Color("#FFFFFF"), 16)
-			_trail_hold = 0.28
+				t_rig.play_heavy_knockback(is_heavy_wpn, _speed())
+			_trail_hold = 0.48
 			_cutaway_bars.queue_redraw()
 			t_rig.set_hit_flash(true)
-			t_rig.play_hit_stagger()
-			_cam_shake_amp = 0.14 if (weapon.family == WeaponData.Family.RAIL or weapon.family == WeaponData.Family.MISSILE or weapon.family == WeaponData.Family.MELEE) else 0.06
-			await _wait(0.085)
+			_cam_shake_amp = 0.20 if is_heavy_wpn else 0.09
+			# Punchy impact hit-stop & weighty cadence between rounds!
+			await _wait(0.11 if is_heavy_wpn else 0.075)
 			t_rig.set_hit_flash(false)
+			await _wait(0.18 if is_heavy_wpn else 0.095)
 		else:
 			AudioMgr.play_sfx("sfx_hit_miss_whiz")
 			_add_stacked_popup(stack_pt, "MISS", Color("#CBD5E1"), 13)
-			await _wait(0.07)
+			await _wait(0.14)
 
-	# Return melee attacker
+	# Return melee attacker smoothly with thruster settle
 	if weapon.family == WeaponData.Family.MELEE and not _cut_skip:
-		var tw2 := create_tween()
-		tw2.tween_property(a_rig, "position", orig_pos, 0.16 / _speed())
+		await _wait(0.18)
+		a_rig.set_thruster_flare(true)
+		var tw2 := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(a_rig, "position", orig_pos, 0.28 / _speed())
 		await tw2.finished
+		a_rig.set_thruster_flare(false)
+	a_rig.reset_pose(0.20 / _speed())
+	if t_rig.visible and not bool(res.get("target_destroyed", false)):
+		t_rig.reset_pose(0.22 / _speed())
 
-	# Part Destruction / Ejection / Total Explosion drama
+	# Part Destruction / Ejection / Total Explosion drama (weighty pauses & flying armor debris!)
 	var broken: Array = res.get("broken_parts", [])
 	for bp in broken:
 		AudioMgr.play_sfx("sfx_part_break")
-		_spawn_3d_explosion(t_rig.get_center_world_pos(), 1.2)
+		_spawn_3d_explosion(t_rig.get_center_world_pos(), 1.35)
+		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#94A3B8"), 10)
+		t_rig.play_heavy_knockback(true, _speed())
 		var sp := _cam.unproject_position(t_rig.get_center_world_pos())
-		_add_stacked_popup(sp + Vector2(-42, -52), "%s DESTROYED!" % String(bp).to_upper(), Color("#EF4444"), 13)
-		_cam_shake_amp = 0.16
-		await _wait(0.24)
+		_add_stacked_popup(sp + Vector2(-46, -52), "%s DESTROYED!" % String(bp).to_upper(), Color("#EF4444"), 13)
+		_cam_shake_amp = 0.22
+		await _wait(0.55)
 
 	if bool(res.get("pilot_ejected", false)):
 		AudioMgr.play_sfx("sfx_pilot_eject")
-		_spawn_3d_ring(t_rig.get_center_world_pos() + Vector3(0, 0.8, 0), Color("#E6B84C"), 1.3)
+		_spawn_3d_ring(t_rig.get_center_world_pos() + Vector3(0, 0.8, 0), Color("#E6B84C"), 1.4)
 		await _show_cut_banner(target, "PILOT EJECTED!  INTACT FRAME READY FOR SALVAGE!", Color("#E6B84C"))
-		await _wait(0.42)
+		await _wait(0.95)
 
 	if bool(res.get("target_destroyed", false)):
 		AudioMgr.play_sfx("sfx_mech_explode")
-		_spawn_3d_explosion(t_rig.get_center_world_pos(), 2.2)
-		_cam_shake_amp = 0.22
+		t_rig.play_collapse_ko(0.45 / _speed())
+		_spawn_3d_explosion(t_rig.get_center_world_pos(), 1.85)
+		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#FB923C"), 14)
+		_cam_shake_amp = 0.26
+		await _wait(0.32)
+		_spawn_3d_explosion(t_rig.get_center_world_pos() + Vector3(0, 0.3, 0), 2.45)
+		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#64748B"), 10)
+		_cam_shake_amp = 0.28
 		t_rig.visible = false
-		await _wait(0.48)
+		await _wait(0.68)
 
 
 func _spawn_3d_muzzle_flash(pos: Vector3, weapon: WeaponData) -> void:
@@ -1061,12 +1106,43 @@ func _spawn_3d_projectile(from_p: Vector3, to_p: Vector3, weapon: WeaponData) ->
 	_vfx_3d_root.add_child(mi)
 	if (to_p - from_p).length() > 0.05:
 		mi.look_at(to_p, Vector3.UP)
-	var travel := 0.065 / _speed()
+	var travel := (0.14 if weapon.family == WeaponData.Family.MISSILE else 0.10) / _speed()
 	var tw := create_tween()
-	tw.tween_property(mi, "position", to_p, travel)
+	if weapon.family == WeaponData.Family.MISSILE:
+		var apex := (from_p + to_p) * 0.5 + Vector3(0.0, 1.15, 0.0)
+		tw.tween_property(mi, "position", apex, travel * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "position", to_p, travel * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		tw.tween_property(mi, "position", to_p, travel)
 	await tw.finished
 	if is_instance_valid(mi):
 		mi.queue_free()
+
+
+func _spawn_3d_debris(pos: Vector3, col: Color, count: int = 6) -> void:
+	# Tumbling low-poly PS1 armor shards & glowing impact sparks flying off hits/part breaks!
+	for i in range(count):
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		var sz := _rng.randf_range(0.05, 0.13)
+		b.size = Vector3(sz, sz * 0.7, sz * 1.4)
+		mi.mesh = b
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = col if i % 2 == 0 else Color("#334155")
+		mi.material_override = m
+		mi.position = pos
+		_vfx_3d_root.add_child(mi)
+		var burst_dir := Vector3(_rng.randf_range(-1.1, 1.1), _rng.randf_range(0.45, 1.45), _rng.randf_range(-1.1, 1.1))
+		var end_pos := pos + burst_dir * Vector3(1.1, -0.35, 1.1)
+		var peak_pos := pos + burst_dir * 0.55
+		var dur := _rng.randf_range(0.32, 0.52) / _speed()
+		var tw := create_tween()
+		tw.tween_property(mi, "position", peak_pos, dur * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(mi, "rotation_degrees", Vector3(360, 270, 180), dur)
+		tw.tween_property(mi, "position", end_pos, dur * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(mi, "scale", Vector3(0.1, 0.1, 0.1), dur * 0.55)
+		tw.finished.connect(mi.queue_free)
 
 
 func _spawn_3d_slash(pos: Vector3) -> void:
