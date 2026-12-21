@@ -24,6 +24,7 @@ var _list_lbl: Label
 var _stats_lbl: Label
 var _weight_bar: Control
 var _prompt_lbl: PromptBar
+var _turntable_3d: MechTurntable3D
 var _preview_root: Node2D
 var _shader_mat: ShaderMaterial
 var _hover_t: float = 0.0
@@ -44,41 +45,41 @@ func _build_ui() -> void:
 	bg.size = Vector2(640, 480)
 	add_child(bg)
 
-	UiTheme.make_top_bar(self, 32.0, UiTheme.GOLD)
-	_top_lbl = _lbl(Vector2(12, 7), Vector2(616, 20), Color("#E6B84C"), 12)
+	var top_bar := UiTheme.make_fm3_silver_bar(Vector2(6, 4), Vector2(628, 28), 0.94)
+	add_child(top_bar)
+	_top_lbl = _lbl(Vector2(14, 9), Vector2(612, 20), Color("#FEF08A"), 11)
 	add_child(_top_lbl)
 
-	# Left Panel: Equip / Shop / Core Skills (v2.0 Mecha Chrome)
-	var lp := _panel(Vector2(10, 40), Vector2(334, 408), UiTheme.CYAN, "// GARAGE LOADOUT & SHOP")
+	# Left Panel: Equip / Shop / Core Skills (FM3 Brushed-Silver Panel)
+	var lp := _panel(Vector2(10, 38), Vector2(334, 410), UiTheme.CYAN, "// GARAGE LOADOUT & SHOP")
 	add_child(lp)
-	_list_lbl = _lbl(Vector2(10, 22), Vector2(314, 378), Color("#F1F5F9"), 10)
+	_list_lbl = _lbl(Vector2(10, 24), Vector2(314, 378), Color("#F1F5F9"), 10)
 	_list_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lp.add_child(_list_lbl)
 
-	# Right Panel: Live 96x96 Blueprint Bay + Weight/Output Gauge + Telemetry
-	var rp := _panel(Vector2(354, 40), Vector2(276, 408), UiTheme.GOLD, "// KERIS FRAME BAY")
+	# Right Panel: Live 3D Rotating Keris Frame Turntable Bay + Weight/Output Gauge + Telemetry
+	var rp := _panel(Vector2(354, 38), Vector2(276, 410), UiTheme.GOLD, "// KERIS 3D TURNTABLE BAY")
 	add_child(rp)
 
-	var stage_bg := Control.new()
-	stage_bg.position = Vector2(12, 22)
-	stage_bg.size = Vector2(252, 146)
-	stage_bg.draw.connect(func() -> void:
-		stage_bg.draw_rect(Rect2(0, 0, 252, 146), Color("#07101E"))
-		for gx in range(18, 252, 18):
-			stage_bg.draw_line(Vector2(gx, 0), Vector2(gx, 146), Color(0.18, 0.55, 0.62, 0.16), 1.0)
-		for gy in range(18, 146, 18):
-			stage_bg.draw_line(Vector2(0, gy), Vector2(252, gy), Color(0.18, 0.55, 0.62, 0.16), 1.0)
-		# Holographic pedestal pad beneath mech feet
-		stage_bg.draw_rect(Rect2(56, 124, 140, 8), Color(0.30, 0.88, 0.82, 0.22))
-		stage_bg.draw_rect(Rect2(56, 124, 140, 8), Color(0.30, 0.88, 0.82, 0.65), false, 1.0)
-		stage_bg.draw_rect(Rect2(0.5, 0.5, 251, 145), Color(0.30, 0.88, 0.82, 0.55), false, 1.0)
+	_turntable_3d = MechTurntable3D.new()
+	_turntable_3d.position = Vector2(10, 22)
+	_turntable_3d.size = Vector2(256, 150)
+	rp.add_child(_turntable_3d)
+
+	var bay_frame := Control.new()
+	bay_frame.position = Vector2(10, 22)
+	bay_frame.size = Vector2(256, 150)
+	bay_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bay_frame.draw.connect(func() -> void:
+		bay_frame.draw_rect(Rect2(0.5, 0.5, 255, 149), Color("#94A3B8"), false, 1.0)
 	)
-	rp.add_child(stage_bg)
+	rp.add_child(bay_frame)
 
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = PALETTE_SHADER
 	_preview_root = Node2D.new()
 	_preview_root.position = Vector2(138, 96)
+	_preview_root.visible = false
 	rp.add_child(_preview_root)
 
 	_weight_bar = Control.new()
@@ -113,7 +114,7 @@ func _draw_weight_bar() -> void:
 
 
 func _panel(pos: Vector2, sz: Vector2, col: Color, header_tag: String = "") -> ColorRect:
-	return UiTheme.make_panel(pos, sz, col, header_tag)
+	return UiTheme.make_fm3_panel(pos, sz, header_tag, col)
 
 
 func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
@@ -131,17 +132,35 @@ func _current_pilot() -> Dictionary:
 
 
 func _rebuild_preview(p: Dictionary) -> void:
+	var wpns := CampaignDatabase.get_weapons()
+	var bp := GameState.get_pilot_backpack(p)
+	var r_key := (wpns[String(p["r_wpn"])] as WeaponData).arm_sprite_key if wpns.has(String(p["r_wpn"])) else "arm_rifle"
+	var l_key := "arm_shield" if bool(p["shield"]) else ((wpns[String(p["l_wpn"])] as WeaponData).arm_sprite_key if wpns.has(String(p["l_wpn"])) else "arm_empty")
+	var use_3d := (String(SaveMgr.settings.get("graphics_mode", "3D_PS1")) == "3D_PS1")
+	if _turntable_3d != null:
+		_turntable_3d.visible = use_3d
+		if use_3d:
+			_turntable_3d.set_mech_config({
+				"palette_key": String(p["palette"]),
+				"body_key": String(p["body_key"]),
+				"legs_key": String(p["legs_key"]),
+				"leg_class": String(p["leg_class"]),
+				"backpack_key": String(bp.get("sprite_key", "backpack_std")),
+				"r_arm_key": r_key,
+				"l_arm_key": l_key,
+			})
+	_preview_root.visible = not use_3d
+	if use_3d:
+		return
 	for c in _preview_root.get_children():
 		c.queue_free()
 	FactionPalette.apply_to_material(_shader_mat, String(p["palette"]))
-	var wpns := CampaignDatabase.get_weapons()
 	var layers: Array[String] = []
 	if bool(p["shield"]):
 		layers.append("arm_shield")
 	elif wpns.has(String(p["l_wpn"])):
 		layers.append((wpns[String(p["l_wpn"])] as WeaponData).arm_sprite_key)
 	layers.append(String(p["legs_key"]))
-	var bp := GameState.get_pilot_backpack(p)
 	layers.append(String(bp.get("sprite_key", "backpack_std")))
 	layers.append(String(p["body_key"]))
 	if wpns.has(String(p["r_wpn"])):

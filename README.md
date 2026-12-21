@@ -1,6 +1,6 @@
 # Misi Wawasan 2035
 
-An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (2035)**, engineered natively for **Allwinner H700 Linux handhelds** (Anbernic RG35XX series / muOS / PortMaster) at crisp **`640×480`** resolution and **`<300 MB` RAM** (`~115 MB` total process `VmRSS` measured).
+An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (2035)**, engineered natively for **Allwinner H700 Linux handhelds** (Anbernic RG35XX series / muOS / PortMaster) at crisp **`640×480`** resolution and **`<300 MB` RAM** (`~140 MB` total process `VmRSS` measured in 3D PS1 mode).
 
 ---
 
@@ -18,7 +18,13 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
 - **Dual-Route Campaign (42 Total Missions) + Full Story Script, Mech Dossier & 14-Track BGM Jukebox (`v1.9.0`):** Act I shared opening (`M1–M4`) → **Route Split** (*Route A: Perisai Daulat* `M5A–M11A` vs. *Route B: Gema Rimba* `M5B–M11B`) → Act III convergence (`M12–M16`) with expanded multi-speaker dialogues across all **23 Main Missions**, Dual Endings, New Game+, live procedural Brunei 4-District map + progress tracker, per-mission **S-Rank Medal Tracking**, **Mission Replay Board**, **11-Chassis Mech Encyclopedia** (live `96×96` palette-swapped silhouette preview!), **14-Track Sound Test / Jukebox**, **7 Side Operations (`S1–S7`)**, and all **12 VR Combat Simulator Trials (`SIM1–SIM12`)**.
 - **B-NET 2035 Sovereign Intranet & Mobile Hangar:** 100% D-Pad-native terminal (progressive `SURAT-E`, `SUARA BRUNEI`, `ARKIB PERISAI` 6-char Passcode Vault, `SIMULASI`, `GLOSARI`), Modular Garage + **8-Palette Live Paint Shop** + Hull/Limb Shop Tuning + 16-Skill Core Computer Slotting, Teh Tarik Lounge squad banter, 10 JSON save slots, and Mid-Battle Quick-Suspend.
 - **Tactical Clarity & FM3 Depth:** Isometric **Facing Direction Chevrons** (`ROTATE FACING (0AP)` + auto-face on Hold), high-contrast **Weapon Range & Valid Target Highlighting** (plus red pipeline, gold salvage, and movement-reach previews), **FM3 Squad Link Fire Support** (nearby ready allies with `≥3 AP` coordinate an automatic `-2 AP` follow-up volley), ejected-mech **`FIELD HIJACK (3AP)`** (convert enemy frame into a live mid-battle ally!), **`SCAVENGE CORE (2AP)`**, **`FIELD CAPTURE (4AP)`**, **Stranded Pilot 2-Turn Re-Board Threat**, flank-seeking & hazard-aware AI with Boss Emergency Repair, **In-Battle Combat Log / Intel**, custom visual sprites for all 5 Backpacks, and 2.5D cutaway parallax camera panning.
-- **Authentic Front Mission 3 Tactical UI & Painterly PS1 Portraits (`v2.2.0`):** Full-bleed battlefield with brushed-silver translucent top info & action bars (`Select Action`), **slanted parallelogram Blue-Cyan vs. Red-Gold gradient HP bars** (`Body`, split `Arm L | R`, `Leg`, `Hex / AP`), floating over-unit **`AP 12 -4`** map ribbon with emerald cursor, luminous cyan/orange tactical grid tiles, **FM3 top dialogue bar**, **full-screen 2.5D cutaway with bottom mirrored dual HUD**, **9 painterly 1999 PS1-era illustrated cast portraits (`96×112`)**, real color-coded **console button glyphs** (`PromptBar`), **18 pixel-art tactical icons**, true geographic **Brunei Darussalam 4-District Map**, and **56 rebuilt modular mech sprites**.
+- **Gritty 1999 PS1 Low-Poly 3D Tactical Engine & Live 3D Cutaways (`v3.0.0`):**
+  - **3D Isometric Brunei Battlefields (`BattleStage3D`):** Extruded `12×12` 3D maps across all 4 Brunei districts using 12 weathered nearest-filtered `64×64` PS1 textures (Kampong Ayer timber stilts over animated river water, Golden Mosque Pillars & Domes, Solar Rooftops, Belait destructible Hydrogen Pipelines, Temburong rainforest canopies) with district-specific fog & lighting.
+  - **Articulated Low-Poly 3D Modular Wanzers (`MechRig3D`):** Distinct procedural low-poly silhouettes for all **11 chassis bodies**, 4 leg classes (`Biped`, `Hover`, `Heavy`, `Broken`), 5 backpacks, and 8 weapons/shields (including glowing Vibro-Keris blades, twin railguns, missile pods, and Hex Shield energy cages).
+  - **90° Isometric 3D Camera Rotation (`L2` / `R2`):** Smooth 4-quadrant tactical camera orbiting with automatic D-Pad directional remapping so navigation always feels natural.
+  - **Dynamic Low-Angle Over-the-Shoulder 3D Combat Cutaways:** Camera swoops straight down onto the 3D battlefield behind the attacker's shoulder with 3D muzzle flashes, tracer projectiles, PS1 fireball bursts, **animated crimson-red trailing damage bars**, and **bold white black-outlined stacked multi-hit numbers (`14`, `14`, `13`)**.
+  - **Live 3D Rotating Turntable Bays & Cohesive FM3 Chrome:** Rotating 3D Wanzer turntables (`MechTurntable3D`) in the **Title Screen**, **Mobile Hangar** (live part/paint swap), and **11-Chassis Mech Encyclopedia**, paired with `fm3_mono.ttf` military monospace typography, FM3 brushed-silver hardware panels across every screen, and an instant **`GRAPHICS ENGINE: 3D_PS1 / 2D_PIXEL`** switch in Options & Pause Menu!
+- **Authentic Front Mission 3 Tactical UI & Painterly PS1 Portraits (`v2.2.0`):** Full-bleed battlefield with brushed-silver translucent top info & action bars (`Select Action`), **slanted parallelogram Blue-Cyan vs. Red-Gold gradient HP bars** (`Body`, split `Arm L | R`, `Leg`, `Hex / AP`), floating over-unit **`AP 12 -4`** map ribbon with emerald cursor, luminous cyan/orange tactical grid tiles, **FM3 top dialogue bar**, **9 painterly 1999 PS1-era illustrated cast portraits (`96×112`)**, real color-coded **console button glyphs** (`PromptBar`), **18 pixel-art tactical icons**, true geographic **Brunei Darussalam 4-District Map**, and **56 rebuilt modular mech sprites**.
 
 ---
 
@@ -49,6 +55,7 @@ godot4 --main-pack path/to/game.pck
 | Full Unit Inspection (Coating & Skills) | `X` (North) | `C` |
 | Enemy Threat Overlay / Skip Cutaway / Hangar Tab | `Y` (West) | `V` |
 | Cycle Ready Units / Tabs | `L1` / `R1` | `Q` / `E` |
+| Rotate 3D Isometric Camera 90° | `L2` / `R2` | `[` / `]` |
 | Tactical Command / Quick-Suspend / Skip Briefing | `Start` | `Space` |
 | Toggle Live RAM/FPS Telemetry vs. Minimap | `Select` | `Tab` |
 
@@ -59,6 +66,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`92/92` checks passing):
+- Automated headless Godot 4.4 verification suites (`97/97` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

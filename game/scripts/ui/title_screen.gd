@@ -5,8 +5,7 @@ extends Control
 var _items: Array[Dictionary] = []
 var _idx: int = 0
 var _menu_list: MenuList
-var _hero_mech: Node2D
-var _hero_t: float = 0.0
+var _hero_turntable: MechTurntable3D
 var _status_lbl: PromptBar
 var _load_mode: bool = false
 var _slot_idx: int = 1
@@ -46,13 +45,13 @@ func _build_ui() -> void:
 	mid.position = Vector2(0, 46)
 	add_child(mid)
 
-	# Title Crest Panel (v2.0 Mecha Chrome)
-	var header := UiTheme.make_panel(Vector2(38, 28), Vector2(564, 112), UiTheme.GOLD, "// WAWASAN DARUSSALAM DEFENSE NETWORK", 0.90)
+	# Title Crest Panel (v3.0 FM3 Brushed-Silver Hardware Chrome)
+	var header := UiTheme.make_fm3_panel(Vector2(38, 24), Vector2(564, 118), "// WAWASAN DARUSSALAM DEFENSE NETWORK", UiTheme.GOLD, 0.90)
 	add_child(header)
 
 	var title := Label.new()
 	title.text = "MISI WAWASAN 2035"
-	title.position = Vector2(0, 22)
+	title.position = Vector2(0, 24)
 	title.size = Vector2(564, 38)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", Color("#E6B84C"))
@@ -63,7 +62,7 @@ func _build_ui() -> void:
 
 	var sub := Label.new()
 	sub.text = "TACTICAL MECH RPG  //  BRUNEI DARUSSALAM 2035"
-	sub.position = Vector2(0, 62)
+	sub.position = Vector2(0, 64)
 	sub.size = Vector2(564, 22)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", Color("#4CE0D2"))
@@ -71,38 +70,34 @@ func _build_ui() -> void:
 	header.add_child(sub)
 
 	var tag := Label.new()
-	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 EDITION  ·  v2.2"
-	tag.position = Vector2(0, 84)
+	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 PS1 3D EDITION  ·  v3.0"
+	tag.position = Vector2(0, 88)
 	tag.size = Vector2(564, 18)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_color_override("font_color", Color("#94A3B8"))
+	tag.add_theme_color_override("font_color", Color("#CBD5E1"))
 	tag.add_theme_font_size_override("font_size", 10)
 	header.add_child(tag)
 
-	# Hero Keris-01 Mk.II Live 96x96 Showcase Bay on Left
-	var bay := UiTheme.make_panel(Vector2(38, 174), Vector2(168, 246), UiTheme.CYAN, "// KERIS-01 MK.II", 0.86)
+	# Hero Keris-01 Mk.II Live 3D Rotating Turntable Showcase Bay on Left!
+	var bay := UiTheme.make_fm3_panel(Vector2(38, 162), Vector2(180, 266), "// KERIS-01 MK.II [3D]", UiTheme.CYAN, 0.92)
 	add_child(bay)
-	_hero_mech = Node2D.new()
-	_hero_mech.position = Vector2(84, 134)
-	bay.add_child(_hero_mech)
-	var h_mat := ShaderMaterial.new()
-	h_mat.shader = load("res://shaders/mech_palette_swap.gdshader")
-	FactionPalette.apply_to_material(h_mat, "hadi")
-	for p_key in ["arm_shield", "legs_biped", "backpack_std", "body_keris", "arm_melee"]:
-		var sp := Sprite2D.new()
-		sp.texture = load("res://assets/sprites/%s_96.png" % p_key)
-		sp.material = h_mat
-		sp.scale = Vector2(1.45, 1.45)
-		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_hero_mech.add_child(sp)
+	_hero_turntable = MechTurntable3D.new()
+	_hero_turntable.position = Vector2(6, 22)
+	_hero_turntable.size = Vector2(168, 238)
+	bay.add_child(_hero_turntable)
+	_hero_turntable.set_mech_config({
+		"palette_key": "hadi", "body_key": "body_keris", "legs_key": "legs_biped",
+		"leg_class": "BIPED", "backpack_key": "backpack_std",
+		"r_arm_key": "arm_keris", "l_arm_key": "arm_shield"
+	})
 
-	# Menu Card (v2.1.1 Pixel-Exact MenuList — highlight & text locked to same row!)
-	var card := UiTheme.make_panel(Vector2(218, 174), Vector2(384, 246), UiTheme.CYAN, "// OPERATION SELECT", 0.93)
+	# Menu Card (FM3 Brushed-Silver Window + Pixel-Exact MenuList!)
+	var card := UiTheme.make_fm3_panel(Vector2(228, 162), Vector2(374, 266), "// OPERATION SELECT", UiTheme.CYAN, 0.93)
 	add_child(card)
 
 	_menu_list = MenuList.new()
-	_menu_list.position = Vector2(10, 24)
-	_menu_list.size = Vector2(364, 214)
+	_menu_list.position = Vector2(8, 24)
+	_menu_list.size = Vector2(358, 234)
 	card.add_child(_menu_list)
 
 	# Footer bar with real console button glyphs
@@ -132,10 +127,8 @@ func _build_ui() -> void:
 	_manual_box.add_child(_manual_body)
 
 
-func _process(delta: float) -> void:
-	_hero_t += delta
-	if _hero_mech != null:
-		_hero_mech.position.y = 134.0 + roundf(sin(_hero_t * 2.4) * 2.0)
+func _process(_delta: float) -> void:
+	pass
 
 
 func _border(r: ColorRect, col: Color) -> void:
@@ -176,14 +169,14 @@ func _refresh() -> void:
 		var slot_rows: Array[Dictionary] = []
 		for s in range(1, SaveMgr.MAX_SLOTS + 1):
 			slot_rows.append({"label": SaveMgr.get_slot_summary(s), "enabled": true})
-		_menu_list.configure("SELECT SAVE SLOT TO LOAD:", slot_rows, _slot_idx - 1, 18.5, 10, false, UiTheme.GOLD)
+		_menu_list.configure("Select Save Slot", slot_rows, _slot_idx - 1, 20.0, 10, false, UiTheme.GOLD, true)
 		_status_lbl.text = "[D-Pad] Choose Slot    [A] Load    [B] Back"
 		return
 
 	var rows: Array[Dictionary] = []
 	for it in _items:
 		rows.append({"label": String(it["label"]), "enabled": true})
-	_menu_list.configure("SELECT OPERATION MODE:", rows, _idx, 26.0, 11, false, UiTheme.GOLD)
+	_menu_list.configure("Select Operation Mode", rows, _idx, 28.0, 11, false, UiTheme.CYAN, true)
 	_status_lbl.text = "[D-Pad] Navigate    [A] Confirm"
 
 

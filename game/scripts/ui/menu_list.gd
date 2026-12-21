@@ -12,11 +12,12 @@ var font_size: int = 11
 var accent_col: Color = UiTheme.CYAN
 var show_icons: bool = false
 var fm3_silver_header: bool = false
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = UiTheme.get_font()
 
 
 func configure(p_title: String, p_items: Array[Dictionary], p_selected: int, p_row_h: float = 19.0, p_font_sz: int = 11, p_icons: bool = false, p_accent: Color = UiTheme.CYAN, p_fm3_header: bool = false) -> void:

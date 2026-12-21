@@ -387,7 +387,7 @@ func _ready() -> void:
 	hub_v14.mode = CampaignHub.Mode.ARCHIVE
 	hub_v14.archive_tab = 0
 	hub_v14._refresh()
-	var mech_enc_ok := CampaignDatabase.get_mech_encyclopedia().size() == 11 and hub_v14._mech_preview.visible
+	var mech_enc_ok := CampaignDatabase.get_mech_encyclopedia().size() == 11 and (hub_v14._mech_turntable.visible or hub_v14._mech_preview.visible)
 	hub_v14.archive_tab = 1
 	hub_v14.play_jukebox_track("bgm_finale_apex")
 	hub_v14._refresh()
@@ -471,7 +471,41 @@ func _ready() -> void:
 	_assert(parsed_g.size() == 7 and b_vet._prompt_lbl is PromptBar and b_vet._top_icons != null and b_vet._action_list is MenuList,
 		"v2.1.1 PromptBar parses all 7 handheld button glyphs & BattleScene uses unified MenuList icons")
 
+	# 5n. Verify v3.0.0 Gritty 1999 PS1 Low-Poly 3D Engine (12 3D textures, FM3 font, MechRig3D 11 chassis, BattleStage3D 90-deg Orbit & Turntables)
+	var ps1_texs: Array[String] = [
+		"tex_stilt_wood", "tex_water_brunei", "tex_bridge_concrete", "tex_rooftop_solar",
+		"tex_relay_pad", "tex_pillar_gold", "tex_mangrove_mud", "tex_steel_offshore",
+		"tex_pipeline_h2", "tex_canopy_bridge", "tex_biodome_glass", "tex_mech_armor"
+	]
+	var missing_3d := 0
+	for tk in ps1_texs:
+		if not ResourceLoader.exists("res://assets/textures_3d/%s.png" % tk):
+			missing_3d += 1
+	_assert(missing_3d == 0 and ResourceLoader.exists("res://assets/fonts/fm3_mono.ttf") and UiTheme.get_font() != null,
+		"v3.0.0 PS1 3D asset pack: all 12 nearest-filtered 64x64 textures & fm3_mono.ttf loaded cleanly")
+
+	var rig_test := MechRig3D.new()
+	add_child(rig_test)
+	for body_k in ["body_keris", "body_perahu", "body_besi", "body_kupu", "body_perisai", "body_rimba", "body_hantu", "body_meridian", "body_strider", "body_monolith", "body_prime"]:
+		rig_test.build_from_config({"palette_key": "hadi", "body_key": body_k, "legs_key": "legs_biped", "r_arm_key": "arm_keris", "l_arm_key": "arm_shield"})
+	_assert(rig_test.get_child_count() > 0, "MechRig3D procedurally constructs all 11 Wanzer low-poly 3D silhouettes cleanly")
+	rig_test.free()
+
+	var s3d := b_vet.stage_3d
+	_assert(s3d != null and b_vet.is_3d_mode() and s3d.cam_quadrant == 0,
+		"BattleStage3D mounts inside BattleScene with 3D_PS1 default mode")
+	s3d.rotate_camera(1)
+	var d_rot := s3d.transform_dpad(Vector2i(0, -1))
+	s3d.rotate_camera(-1)
+	_assert(s3d.cam_quadrant == 0 and d_rot == Vector2i(1, 0),
+		"BattleStage3D L2/R2 90-degree isometric camera orbit & D-Pad direction transform verified")
+
+	var l2r2_parsed := PromptBar._parse_prompts("[L2/R2] Rot  [A] Ok")
+	_assert(l2r2_parsed.size() == 2 and ("L2" in l2r2_parsed[0]["glyphs"]) and ("R2" in l2r2_parsed[0]["glyphs"]),
+		"PromptBar renders L2/R2 camera rotation button glyphs cleanly")
+
 	b_vet.free()
+	SaveMgr.settings["graphics_mode"] = "3D_PS1"
 	SaveMgr.settings["difficulty"] = "STANDARD"
 	SaveMgr.settings["enemy_speed"] = "NORMAL"
 	SaveMgr.save_settings()

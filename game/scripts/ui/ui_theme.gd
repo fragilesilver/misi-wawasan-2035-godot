@@ -15,6 +15,17 @@ const VIOLET: Color = Color("#A855F7")
 const TEXT_MAIN: Color = Color("#F1F5F9")
 const TEXT_DIM: Color = Color("#94A3B8")
 
+static var _fm3_font: Font = null
+
+
+static func get_font() -> Font:
+	if _fm3_font == null:
+		if ResourceLoader.exists("res://assets/fonts/fm3_mono.ttf"):
+			_fm3_font = load("res://assets/fonts/fm3_mono.ttf")
+		if _fm3_font == null:
+			_fm3_font = ThemeDB.fallback_font
+	return _fm3_font
+
 
 static func make_panel(pos: Vector2, sz: Vector2, accent: Color = GOLD, header_tag: String = "", bg_alpha: float = 0.94) -> ColorRect:
 	var r := ColorRect.new()
@@ -154,7 +165,7 @@ static func glyph_width(glyph_id: String) -> float:
 	match glyph_id:
 		"A", "B", "X", "Y": return 14.0
 		"DPAD", "DPAD_LR": return 15.0
-		"L1", "R1": return 19.0
+		"L1", "R1", "L2", "R2": return 19.0
 		"START": return 34.0
 		"SELECT": return 36.0
 		"HOLD": return 28.0
@@ -162,7 +173,7 @@ static func glyph_width(glyph_id: String) -> float:
 
 
 static func draw_button_glyph(canvas: CanvasItem, left_mid: Vector2, glyph_id: String) -> void:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = get_font()
 	match glyph_id:
 		"A", "B", "X", "Y":
 			var fill := Color("#22C55E") if glyph_id == "A" else (Color("#E63946") if glyph_id == "B" else (Color("#3B82F6") if glyph_id == "X" else Color("#E6B84C")))
@@ -182,12 +193,12 @@ static func draw_button_glyph(canvas: CanvasItem, left_mid: Vector2, glyph_id: S
 			canvas.draw_rect(Rect2(c + Vector2(-5.5, -1.5), Vector2(11, 3)), arm_col)
 			canvas.draw_rect(Rect2(c + Vector2(-1.5, -5.5), Vector2(3, 11)), dim_col if glyph_id == "DPAD_LR" else arm_col)
 			canvas.draw_rect(Rect2(c + Vector2(-1, -1), Vector2(2, 2)), Color("#1E293B"))
-		"L1", "R1":
+		"L1", "R1", "L2", "R2":
 			var r := Rect2(left_mid + Vector2(0, -5.5), Vector2(19, 11))
-			canvas.draw_rect(r, Color("#1E293B"))
-			canvas.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color("#64748B"))
-			canvas.draw_rect(r, Color("#94A3B8"), false, 1.0)
-			canvas.draw_string(font, r.position + Vector2(3.5, 8.5), glyph_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#F8FAFC"))
+			canvas.draw_rect(r, Color("#1E293B") if glyph_id.ends_with("1") else Color("#172554"))
+			canvas.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color("#64748B") if glyph_id.ends_with("1") else CYAN)
+			canvas.draw_rect(r, Color("#94A3B8") if glyph_id.ends_with("1") else CYAN_HI, false, 1.0)
+			canvas.draw_string(font, r.position + Vector2(3.0, 8.5), glyph_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#F8FAFC"))
 		"START", "SELECT", "HOLD":
 			var w := glyph_width(glyph_id)
 			var r := Rect2(left_mid + Vector2(0, -5.5), Vector2(w, 11))
@@ -301,9 +312,9 @@ static func draw_icon(canvas: CanvasItem, pos: Vector2, icon_id: String, col: Co
 # =========================================================================
 
 static func draw_shadow_text(canvas: CanvasItem, pos: Vector2, txt: String, fsize: int, col: Color = TEXT_MAIN, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	var f: Font = ThemeDB.fallback_font
-	canvas.draw_string(f, pos + Vector2(1, 1), txt, align, width, fsize, Color(0.0, 0.0, 0.0, 0.92))
-	canvas.draw_string(f, pos + Vector2(-1, 1), txt, align, width, fsize, Color(0.0, 0.0, 0.0, 0.72))
+	var f: Font = get_font()
+	canvas.draw_string(f, pos + Vector2(1, 1), txt, align, width, fsize, Color(0.0, 0.0, 0.0, 0.94))
+	canvas.draw_string(f, pos + Vector2(-1, 1), txt, align, width, fsize, Color(0.0, 0.0, 0.0, 0.78))
 	canvas.draw_string(f, pos, txt, align, width, fsize, col)
 
 
@@ -327,9 +338,53 @@ static func make_fm3_silver_bar(pos: Vector2, sz: Vector2, bg_alpha: float = 0.8
 	return r
 
 
-static func draw_fm3_bar(canvas: CanvasItem, pos: Vector2, sz: Vector2, ratio: float, is_enemy: bool = false, mirror_left: bool = false, custom_violet: bool = false) -> void:
-	# Iconic Front Mission 3 slanted parallelogram gradient HP bar (Blue->Cyan for Player, Red->Gold for Enemy)
+static func make_fm3_panel(pos: Vector2, sz: Vector2, header_title: String = "", accent: Color = GOLD, bg_alpha: float = 0.92) -> ColorRect:
+	# Cohesive FM3 v3.0 Brushed-Silver Window Frame (metallic silver title bar + double silver bevel)
+	var r := ColorRect.new()
+	r.color = Color(0.048, 0.065, 0.105, bg_alpha)
+	r.position = pos
+	r.size = sz
+	var has_hdr := not header_title.is_empty()
+	var deco := Control.new()
+	deco.size = sz
+	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deco.draw.connect(func() -> void:
+		var w := deco.size.x
+		var h := deco.size.y
+		# Subtle dark scanlines
+		var sy := 22.0 if has_hdr else 4.0
+		while sy < h - 3.0:
+			deco.draw_line(Vector2(3, sy), Vector2(w - 3, sy), Color(0.0, 0.0, 0.0, 0.10), 1.0)
+			sy += 4.0
+		# Brushed metallic silver header strip
+		if has_hdr:
+			deco.draw_rect(Rect2(2, 2, w - 4, 17), Color("#334155"))
+			deco.draw_rect(Rect2(2, 2, w - 4, 6), Color("#64748B"))
+			deco.draw_rect(Rect2(2, 2, 4, 17), accent)
+			deco.draw_line(Vector2(2, 19), Vector2(w - 2, 19), Color("#CBD5E1"), 1.0)
+		# Crisp FM3 double brushed-silver bevel
+		deco.draw_rect(Rect2(0.5, 0.5, w - 1.0, h - 1.0), Color("#CBD5E1"), false, 1.5)
+		deco.draw_rect(Rect2(2.5, 2.5, w - 5.0, h - 5.0), Color("#475569"), false, 1.0)
+		deco.draw_line(Vector2(2, 1.5), Vector2(w - 2, 1.5), Color("#F8FAFC"), 1.0)
+	)
+	r.add_child(deco)
+	if has_hdr:
+		var hl := Label.new()
+		hl.text = header_title
+		hl.position = Vector2(10, 4)
+		hl.size = Vector2(sz.x - 16, 15)
+		hl.add_theme_color_override("font_color", Color("#F8FAFC"))
+		hl.add_theme_color_override("font_outline_color", Color("#000000"))
+		hl.add_theme_constant_override("outline_size", 2)
+		hl.add_theme_font_size_override("font_size", 9)
+		r.add_child(hl)
+	return r
+
+
+static func draw_fm3_bar(canvas: CanvasItem, pos: Vector2, sz: Vector2, ratio: float, is_enemy: bool = false, mirror_left: bool = false, custom_violet: bool = false, trail_ratio: float = -1.0) -> void:
+	# Iconic Front Mission 3 slanted parallelogram gradient HP bar + animated red trailing damage segment
 	var r := clampf(ratio, 0.0, 1.0)
+	var tr := clampf(trail_ratio, r, 1.0) if trail_ratio > r + 0.005 else r
 	var x := pos.x
 	var y := pos.y
 	var w := sz.x
@@ -344,7 +399,20 @@ static func draw_fm3_bar(canvas: CanvasItem, pos: Vector2, sz: Vector2, ratio: f
 	])
 	canvas.draw_colored_polygon(bg_pts, Color(0.04, 0.06, 0.11, 0.88))
 
-	# Smooth 12-band horizontal gradient inside parallelogram
+	# Iconic FM3 crimson-red trailing damage wedge between current HP (r) and recent HP (tr)!
+	if tr > r + 0.005:
+		var tx0 := (x + w - w * tr) if mirror_left else (x + w * r)
+		var tx1 := (x + w - w * r) if mirror_left else (x + w * tr)
+		var trail_pts := PackedVector2Array([
+			Vector2(tx0 + skew, y + 1.0),
+			Vector2(tx1 + skew, y + 1.0),
+			Vector2(tx1, y + h - 1.0),
+			Vector2(tx0, y + h - 1.0),
+		])
+		canvas.draw_colored_polygon(trail_pts, Color("#DC2626"))
+		canvas.draw_line(Vector2(tx0 + skew, y + 1.5), Vector2(tx1 + skew, y + 1.5), Color("#FCA5A5"), 1.0)
+
+	# Smooth 10-band horizontal gradient inside parallelogram
 	if r > 0.005:
 		var c0 := Color("#4C1D95") if custom_violet else (Color("#B91C1C") if is_enemy else Color("#1E3A8A"))
 		var c1 := Color("#A855F7") if custom_violet else (Color("#F59E0B") if is_enemy else Color("#06B6D4"))
@@ -375,71 +443,79 @@ static func draw_fm3_bar(canvas: CanvasItem, pos: Vector2, sz: Vector2, ratio: f
 	canvas.draw_polyline(outline, Color(0.76, 0.84, 0.94, 0.78), 1.0)
 
 
-static func draw_fm3_part_stack(canvas: CanvasItem, origin: Vector2, unit: MechUnit, mirror_left: bool = false) -> void:
+static func draw_fm3_part_stack(canvas: CanvasItem, origin: Vector2, unit: MechUnit, mirror_left: bool = false, display_hp: Dictionary = {}, trail_hp: Dictionary = {}) -> void:
 	# Authentic FM3 4-Row Status Stack: Body / Arm L + R / Leg / Hex(or AP)
-	# Fits cleanly in 216 x 66 px with zero overlap!
+	# Supports live animated hit-by-hit HP + red trailing damage drain during cutaways!
 	if unit == null:
 		return
 	var is_en := (unit.team == MechUnit.Team.ENEMY)
 	var ox := origin.x
 	var oy := origin.y
-	var bdy_hp: int = int(unit.parts["body"]["hp"])
+	var bdy_hp: int = int(display_hp.get("body", unit.parts["body"]["hp"]))
 	var bdy_m: int = maxi(1, int(unit.parts["body"]["max_hp"]))
-	var la_hp: int = int(unit.parts["l_arm"]["hp"])
+	var bdy_tr: float = float(trail_hp.get("body", bdy_hp)) / float(bdy_m)
+
+	var la_hp: int = int(display_hp.get("l_arm", unit.parts["l_arm"]["hp"]))
 	var la_m: int = maxi(1, int(unit.parts["l_arm"]["max_hp"]))
-	var ra_hp: int = int(unit.parts["r_arm"]["hp"])
+	var la_tr: float = float(trail_hp.get("l_arm", la_hp)) / float(la_m)
+
+	var ra_hp: int = int(display_hp.get("r_arm", unit.parts["r_arm"]["hp"]))
 	var ra_m: int = maxi(1, int(unit.parts["r_arm"]["max_hp"]))
-	var lg_hp: int = int(unit.parts["legs"]["hp"])
+	var ra_tr: float = float(trail_hp.get("r_arm", ra_hp)) / float(ra_m)
+
+	var lg_hp: int = int(display_hp.get("legs", unit.parts["legs"]["hp"]))
 	var lg_m: int = maxi(1, int(unit.parts["legs"]["max_hp"]))
+	var lg_tr: float = float(trail_hp.get("legs", lg_hp)) / float(lg_m)
+
+	var hex_hp: int = int(display_hp.get("hex", unit.hex_shield_hp))
+	var hex_tr: float = float(trail_hp.get("hex", hex_hp)) / maxf(1.0, float(unit.hex_shield_max))
 	var lbl_col := Color("#E2E8F0")
 
 	if not mirror_left:
 		# LEFT-ALIGNED STACK (Player Bottom HUD / Top-Left Exchange HUD)
-		# Row 0: Body
-		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 2), Vector2(138, 10), float(bdy_hp) / float(bdy_m), is_en, false)
+		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 2), Vector2(138, 10), float(bdy_hp) / float(bdy_m), is_en, false, false, bdy_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 11), "Body", 10, lbl_col)
 		draw_shadow_text(canvas, Vector2(ox + 185, oy + 11), "%3d" % bdy_hp, 10, Color("#FFFFFF"))
-		# Row 1: Arm L | R (FM3 split-arm row!)
-		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 18), Vector2(60, 10), float(la_hp) / float(la_m), is_en, false)
-		draw_fm3_bar(canvas, Vector2(ox + 116, oy + 18), Vector2(60, 10), float(ra_hp) / float(ra_m), is_en, false)
+
+		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 18), Vector2(48, 10), float(la_hp) / float(la_m), is_en, false, false, la_tr)
+		draw_fm3_bar(canvas, Vector2(ox + 128, oy + 18), Vector2(48, 10), float(ra_hp) / float(ra_m), is_en, false, false, ra_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 27), "Arm L", 10, lbl_col)
-		draw_shadow_text(canvas, Vector2(ox + 82, oy + 27), "%3d" % la_hp, 10, Color("#FFFFFF") if la_hp > 0 else CRIMSON)
-		draw_shadow_text(canvas, Vector2(ox + 106, oy + 27), "R", 10, GOLD)
+		draw_shadow_text(canvas, Vector2(ox + 90, oy + 27), "%3d" % la_hp, 10, Color("#FFFFFF") if la_hp > 0 else CRIMSON)
+		draw_shadow_text(canvas, Vector2(ox + 116, oy + 27), "R", 10, GOLD)
 		draw_shadow_text(canvas, Vector2(ox + 185, oy + 27), "%3d" % ra_hp, 10, Color("#FFFFFF") if ra_hp > 0 else CRIMSON)
-		# Row 2: Leg
-		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 34), Vector2(138, 10), float(lg_hp) / float(lg_m), is_en, false)
+
+		draw_fm3_bar(canvas, Vector2(ox + 38, oy + 34), Vector2(138, 10), float(lg_hp) / float(lg_m), is_en, false, false, lg_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 43), "Leg", 10, lbl_col)
 		draw_shadow_text(canvas, Vector2(ox + 185, oy + 43), "%3d" % lg_hp, 10, Color("#FFFFFF") if lg_hp > 0 else CRIMSON)
-		# Row 3: Hex Shield (if unit has Hex Shield) OR AP Gauge
+
 		if unit.hex_shield_max > 0:
-			draw_fm3_bar(canvas, Vector2(ox + 38, oy + 50), Vector2(138, 10), float(unit.hex_shield_hp) / float(unit.hex_shield_max), false, false, true)
+			draw_fm3_bar(canvas, Vector2(ox + 38, oy + 50), Vector2(138, 10), float(hex_hp) / float(unit.hex_shield_max), false, false, true, hex_tr)
 			draw_shadow_text(canvas, Vector2(ox, oy + 59), "Hex", 10, Color("#E9D5FF"))
-			draw_shadow_text(canvas, Vector2(ox + 185, oy + 59), "%3d" % unit.hex_shield_hp, 10, Color("#E9D5FF"))
+			draw_shadow_text(canvas, Vector2(ox + 185, oy + 59), "%3d" % hex_hp, 10, Color("#E9D5FF"))
 		else:
 			draw_fm3_bar(canvas, Vector2(ox + 38, oy + 50), Vector2(138, 10), float(unit.current_ap) / maxf(1.0, float(unit.max_ap)), is_en, false)
 			draw_shadow_text(canvas, Vector2(ox, oy + 59), "AP", 10, CYAN_HI if not is_en else GOLD)
 			draw_shadow_text(canvas, Vector2(ox + 185, oy + 59), "%2d" % unit.current_ap, 10, Color("#FFFFFF"))
 	else:
 		# MIRRORED RIGHT-SIDE STACK (Enemy in Cutaway Bottom HUD — exactly like FM3 Images 2, 5, 6!)
-		# Row 0: Body
-		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 2), Vector2(142, 10), float(bdy_hp) / float(bdy_m), is_en, true)
+		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 2), Vector2(142, 10), float(bdy_hp) / float(bdy_m), is_en, true, false, bdy_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 11), "%3d" % bdy_hp, 10, Color("#FFFFFF"))
 		draw_shadow_text(canvas, Vector2(ox + 178, oy + 11), "Body", 10, lbl_col)
-		# Row 1: Arm L | R
-		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 18), Vector2(64, 10), float(la_hp) / float(la_m), is_en, true)
-		draw_fm3_bar(canvas, Vector2(ox + 110, oy + 18), Vector2(64, 10), float(ra_hp) / float(ra_m), is_en, true)
+
+		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 18), Vector2(64, 10), float(la_hp) / float(la_m), is_en, true, false, la_tr)
+		draw_fm3_bar(canvas, Vector2(ox + 110, oy + 18), Vector2(64, 10), float(ra_hp) / float(ra_m), is_en, true, false, ra_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 27), "%3d" % la_hp, 10, Color("#FFFFFF") if la_hp > 0 else CRIMSON)
 		draw_shadow_text(canvas, Vector2(ox + 98, oy + 27), "L", 10, GOLD)
 		draw_shadow_text(canvas, Vector2(ox + 109, oy + 27), "%3d" % ra_hp, 10, Color("#FFFFFF") if ra_hp > 0 else CRIMSON)
 		draw_shadow_text(canvas, Vector2(ox + 178, oy + 27), "Arm R", 10, lbl_col)
-		# Row 2: Leg
-		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 34), Vector2(142, 10), float(lg_hp) / float(lg_m), is_en, true)
+
+		draw_fm3_bar(canvas, Vector2(ox + 32, oy + 34), Vector2(142, 10), float(lg_hp) / float(lg_m), is_en, true, false, lg_tr)
 		draw_shadow_text(canvas, Vector2(ox, oy + 43), "%3d" % lg_hp, 10, Color("#FFFFFF") if lg_hp > 0 else CRIMSON)
 		draw_shadow_text(canvas, Vector2(ox + 178, oy + 43), "Leg", 10, lbl_col)
-		# Row 3: Hex Shield or AP
+
 		if unit.hex_shield_max > 0:
-			draw_fm3_bar(canvas, Vector2(ox + 32, oy + 50), Vector2(142, 10), float(unit.hex_shield_hp) / float(unit.hex_shield_max), false, true, true)
-			draw_shadow_text(canvas, Vector2(ox, oy + 59), "%3d" % unit.hex_shield_hp, 10, Color("#E9D5FF"))
+			draw_fm3_bar(canvas, Vector2(ox + 32, oy + 50), Vector2(142, 10), float(hex_hp) / float(unit.hex_shield_max), false, true, true, hex_tr)
+			draw_shadow_text(canvas, Vector2(ox, oy + 59), "%3d" % hex_hp, 10, Color("#E9D5FF"))
 			draw_shadow_text(canvas, Vector2(ox + 178, oy + 59), "Hex", 10, Color("#E9D5FF"))
 		else:
 			draw_fm3_bar(canvas, Vector2(ox + 32, oy + 50), Vector2(142, 10), float(unit.current_ap) / maxf(1.0, float(unit.max_ap)), is_en, true)

@@ -37,17 +37,18 @@ func _build_ui() -> void:
 	bg.size = Vector2(640, 480)
 	add_child(bg)
 
-	UiTheme.make_top_bar(self, 34.0, UiTheme.CYAN)
-	_tab_lbl = _lbl(Vector2(10, 8), Vector2(620, 20), Color("#6FFFE9"), 11)
+	var top_bar := UiTheme.make_fm3_silver_bar(Vector2(6, 4), Vector2(628, 30), 0.94)
+	add_child(top_bar)
+	_tab_lbl = _lbl(Vector2(12, 10), Vector2(616, 20), Color("#6FFFE9"), 10)
 	add_child(_tab_lbl)
 
-	var lp := _panel(Vector2(10, 42), Vector2(246, 406), UiTheme.CYAN, "// B-NET DIRECTORY")
+	var lp := _panel(Vector2(10, 40), Vector2(246, 408), UiTheme.CYAN, "// B-NET DIRECTORY")
 	add_child(lp)
-	_left_lbl = _lbl(Vector2(10, 22), Vector2(226, 376), Color("#F1F5F9"), 10)
+	_left_lbl = _lbl(Vector2(10, 24), Vector2(226, 376), Color("#F1F5F9"), 10)
 	_left_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lp.add_child(_left_lbl)
 
-	var rp := _panel(Vector2(266, 42), Vector2(364, 406), UiTheme.GOLD, "// SOVEREIGN DATA STREAM")
+	var rp := _panel(Vector2(266, 40), Vector2(364, 408), UiTheme.GOLD, "// SOVEREIGN DATA STREAM")
 	add_child(rp)
 	_right_lbl = _lbl(Vector2(12, 24), Vector2(340, 374), Color("#F1F5F9"), 11)
 	_right_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -60,7 +61,7 @@ func _build_ui() -> void:
 
 
 func _panel(pos: Vector2, sz: Vector2, col: Color, header_tag: String = "") -> ColorRect:
-	return UiTheme.make_panel(pos, sz, col, header_tag)
+	return UiTheme.make_fm3_panel(pos, sz, header_tag, col)
 
 
 func _lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:

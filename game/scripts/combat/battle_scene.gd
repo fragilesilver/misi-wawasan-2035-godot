@@ -25,6 +25,7 @@ var pilot_stats: Dictionary = {}   # unit_id -> {callsign, dmg, kills, links}
 var prof_rank_ups: Array[String] = []
 
 var grid: TacticalGrid
+var stage_3d: BattleStage3D = null
 var cutaway: CutawayStage
 var units: Array[MechUnit] = []
 var selected_unit: MechUnit = null
@@ -102,7 +103,12 @@ func _ready() -> void:
 	add_child(cutaway)
 	cutaway.set_district_backdrop(String(mission_cfg["district"]))
 
+	stage_3d = BattleStage3D.new()
+	add_child(stage_3d)
+	stage_3d.build_map(grid)
+
 	_spawn_mission_units()
+	_apply_graphics_mode()
 	_build_hud()
 	var w_str := String(mission_cfg["weather"])
 	if w_str == "RAIN":
@@ -367,14 +373,33 @@ func _apply_quick_snapshot(snap: Dictionary) -> void:
 	_sync_unit_transforms()
 
 
+func is_3d_mode() -> bool:
+	return String(SaveMgr.settings.get("graphics_mode", "3D_PS1")) == "3D_PS1"
+
+
+func _apply_graphics_mode() -> void:
+	var use_3d := is_3d_mode()
+	if stage_3d != null:
+		stage_3d.visible = use_3d
+		if use_3d:
+			stage_3d.sync_units(units, true)
+			stage_3d.snap_camera_to_tile(grid.cursor_tile)
+	if grid != null:
+		grid.visible = not use_3d
+	_sync_unit_transforms()
+
+
 func _sync_unit_transforms() -> void:
+	var use_3d := is_3d_mode()
 	for u in units:
-		u.visible = u.is_alive()
-		if not u.visible:
+		u.visible = u.is_alive() and not use_3d
+		if not u.is_alive():
 			continue
 		u.position = grid.grid_to_world(u.grid_pos)
 		u.z_index = (u.grid_pos.x + u.grid_pos.y) * 10 + 5
 		u.refresh_modular_sprites()
+	if use_3d and stage_3d != null:
+		stage_3d.sync_units(units, true)
 
 
 func _spawn_rain_overlay() -> void:
@@ -403,7 +428,11 @@ func _spawn_procedural_weather(w_mode: String) -> void:
 	w_layer.add_child(_weather_overlay)
 
 
-func _spawn_map_popup(world_pos: Vector2, text: String, col: Color) -> void:
+func _spawn_map_popup(world_pos: Vector2, text: String, col: Color, tile_override: Vector2i = Vector2i(-1, -1)) -> void:
+	if is_3d_mode() and stage_3d != null:
+		var t := tile_override if grid.in_bounds(tile_override) else grid.cursor_tile
+		stage_3d.spawn_map_popup_3d(t, text, col)
+		return
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.position = (world_pos + Vector2(-38, -42)).round()
@@ -565,7 +594,7 @@ func _build_hud() -> void:
 	dlg_hint.position = Vector2(452, 74)
 	dlg_hint.size = Vector2(162, 18)
 	dlg_hint.draw.connect(func() -> void:
-		var f: Font = ThemeDB.fallback_font
+		var f: Font = UiTheme.get_font()
 		UiTheme.draw_button_glyph(dlg_hint, Vector2(0, 9), "A")
 		dlg_hint.draw_string(f, Vector2(17, 12.5), "Next", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UiTheme.TEXT_MAIN)
 		UiTheme.draw_button_glyph(dlg_hint, Vector2(56, 9), "START")
@@ -700,6 +729,12 @@ func _input(event: InputEvent) -> void:
 			_inspect_box.visible = false
 			AudioMgr.play_ui("sfx_ui_cancel")
 		return
+
+	if event.is_action_pressed("btn_l2") or event.is_action_pressed("btn_r2"):
+		if is_3d_mode() and stage_3d != null and (state == State.DEPLOY_PHASE or state == State.CURSOR_FREE or state == State.MOVE_PREVIEW or state == State.TARGET_SELECT):
+			stage_3d.rotate_camera(-1 if event.is_action_pressed("btn_l2") else 1)
+			AudioMgr.play_ui("sfx_ui_tab")
+			return
 
 	if event.is_action_pressed("btn_x") and (state == State.DEPLOY_PHASE or state == State.CURSOR_FREE or state == State.MOVE_PREVIEW or state == State.TARGET_SELECT):
 		var target_u := _unit_at(grid.cursor_tile)
@@ -840,6 +875,7 @@ func _pause_options() -> Array[String]:
 		"END PLAYER PHASE",
 		"COMBAT LOG / INTEL",
 		"HOW TO PLAY (MANUAL)",
+		"GRAPHICS: %s" % String(SaveMgr.settings.get("graphics_mode", "3D_PS1")),
 		"CUTAWAY MODE: %s" % String(SaveMgr.settings.get("cutaway_mode", "FULL")),
 		"ENEMY SPEED: %s" % String(SaveMgr.settings.get("enemy_speed", "NORMAL")),
 		"QUICK-SUSPEND & EXIT",
@@ -923,29 +959,35 @@ func _handle_pause_menu(event: InputEvent) -> void:
 				open_tactical_manual(0)
 				AudioMgr.play_ui("sfx_ui_tab")
 			3:
+				SaveMgr.settings["graphics_mode"] = "2D_PIXEL" if is_3d_mode() else "3D_PS1"
+				SaveMgr.save_settings()
+				_apply_graphics_mode()
+				AudioMgr.play_ui("sfx_ui_tab")
+				_render_pause_menu(_pause_options())
+			4:
 				var modes := ["FULL", "FAST", "SKIP"]
 				var ci := modes.find(String(SaveMgr.settings.get("cutaway_mode", "FULL")))
 				SaveMgr.settings["cutaway_mode"] = modes[(ci + 1) % 3]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_render_pause_menu(_pause_options())
-			4:
+			5:
 				var spds := ["NORMAL", "FAST"]
 				var ei := spds.find(String(SaveMgr.settings.get("enemy_speed", "NORMAL")))
 				SaveMgr.settings["enemy_speed"] = spds[(ei + 1) % 2]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_render_pause_menu(_pause_options())
-			5:
+			6:
 				_action_box.visible = false
 				SaveMgr.save_quick_suspend(build_quick_snapshot())
 				AudioMgr.play_ui("sfx_bnet_unlock")
 				SceneRouter.goto("title")
-			6:
+			7:
 				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_cancel")
 				SceneRouter.goto("hub")
-			7:
+			8:
 				_action_box.visible = false
 				state = State.CURSOR_FREE
 				_refresh_hud()
@@ -1117,6 +1159,8 @@ func rotate_unit_facing(u: MechUnit) -> void:
 	var ci := dirs.find(u.facing)
 	u.facing = dirs[(ci + 1) % 4]
 	u.refresh_modular_sprites()
+	if is_3d_mode() and stage_3d != null:
+		stage_3d.sync_units(units, false)
 
 
 func hijack_ejected_mech(actor: MechUnit, target: MechUnit) -> bool:
@@ -1306,17 +1350,20 @@ func detonate_hydrogen_pipeline(pipe_tile: Vector2i) -> int:
 	if blast_tiles.is_empty():
 		return 0
 	AudioMgr.play_sfx("sfx_mech_explode")
-	VfxMgr.spawn_one_shot(self, "big_explosion", grid.grid_to_world(pipe_tile), Vector2(1.5, 1.5))
+	if is_3d_mode() and stage_3d != null:
+		stage_3d.remove_pipeline_3d(pipe_tile)
+	else:
+		VfxMgr.spawn_one_shot(self, "big_explosion", grid.grid_to_world(pipe_tile), Vector2(1.5, 1.5))
 	var hits := 0
 	for u in units:
 		if u.is_alive() and (u.grid_pos in blast_tiles):
 			hits += 1
 			if u.hex_shield_hp > 0:
 				u.hex_shield_hp = maxi(0, u.hex_shield_hp - 55)
-				_spawn_map_popup(u.position, "HEX -55 BLAST!", Color("#A855F7"))
+				_spawn_map_popup(u.position, "HEX -55 BLAST!", Color("#A855F7"), u.grid_pos)
 			else:
 				u.parts["body"]["hp"] = maxi(0, int(u.parts["body"]["hp"]) - 55)
-				_spawn_map_popup(u.position, "-55 PIPELINE!", Color("#FF6B35"))
+				_spawn_map_popup(u.position, "-55 PIPELINE!", Color("#FF6B35"), u.grid_pos)
 				if int(u.parts["body"]["hp"]) <= 0:
 					u.destroyed = true
 	return hits
@@ -1326,11 +1373,15 @@ func _handle_target_select(event: InputEvent) -> void:
 	if event.is_action_pressed("move_left") or event.is_action_pressed("move_up") or event.is_action_pressed("btn_l1"):
 		target_idx = (target_idx - 1 + valid_targets.size()) % valid_targets.size()
 		grid.cursor_tile = valid_targets[target_idx].grid_pos
+		if stage_3d != null:
+			stage_3d.focus_tile(grid.cursor_tile)
 		AudioMgr.play_ui("sfx_ui_cursor")
 		_refresh_hud()
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("move_down") or event.is_action_pressed("btn_r1"):
 		target_idx = (target_idx + 1) % valid_targets.size()
 		grid.cursor_tile = valid_targets[target_idx].grid_pos
+		if stage_3d != null:
+			stage_3d.focus_tile(grid.cursor_tile)
 		AudioMgr.play_ui("sfx_ui_cursor")
 		_refresh_hud()
 	elif event.is_action_pressed("btn_b"):
@@ -1354,6 +1405,9 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 	attacker.facing = _cardinal_dir(defender.grid_pos - attacker.grid_pos)
 	defender.facing = _cardinal_dir(attacker.grid_pos - defender.grid_pos)
 	_sync_unit_transforms()
+
+	var pre_atk_hp := BattleStage3D.snapshot_unit_hp(attacker)
+	var pre_def_hp := BattleStage3D.snapshot_unit_hp(defender)
 
 	var atk_res := CombatCalculator.resolve_attack(attacker, defender, weapon, grid, _rng)
 	var dmg_tot: int = int(atk_res["total_damage"])
@@ -1385,7 +1439,12 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 		if attacker.team == MechUnit.Team.PLAYER:
 			total_player_dmg_taken += int(counter_res["total_damage"])
 
-	await cutaway.play_exchange(attacker, defender, weapon, atk_res, counter_wpn, counter_res, counter_ap)
+	if is_3d_mode() and stage_3d != null:
+		_hud.visible = false
+		await stage_3d.play_exchange_3d(attacker, defender, weapon, atk_res, counter_wpn, counter_res, counter_ap, pre_atk_hp, pre_def_hp)
+		_hud.visible = true
+	else:
+		await cutaway.play_exchange(attacker, defender, weapon, atk_res, counter_wpn, counter_res, counter_ap)
 
 	# FM3-Style Squad Link Fire Support (coordinated ally volley if enemy still standing!)
 	if attacker.team == MechUnit.Team.PLAYER and defender.is_active_combatant():
@@ -1795,7 +1854,10 @@ func _refresh_hud() -> void:
 	if _preview_bars != null:
 		_preview_bars.queue_redraw()
 
-	_prompt_lbl.text = "[D-Pad] Move  [A] Swap Mech  [X] Inspect  [Start/Y] Begin Battle!" if state == State.DEPLOY_PHASE else "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
+	if state == State.DEPLOY_PHASE:
+		_prompt_lbl.text = "[D-Pad] Move  [A] Swap  [L2/R2] Rot  [X] Inspect  [Start] Begin!" if is_3d_mode() else "[D-Pad] Move  [A] Swap Mech  [X] Inspect  [Start/Y] Begin Battle!"
+	else:
+		_prompt_lbl.text = "[D-Pad] Move  [A] Ok  [B] Undo  [X] Info  [Y] Threat  [L1/R1] Unit  [L2/R2] Rot  [Start] Menu" if is_3d_mode() else "[D-Pad] Move  [A] Select  [B] Undo  [X] Inspect  [Y] Threat  [L1/R1] Next  [Start] Menu"
 	if _minimap != null:
 		_minimap.queue_redraw()
 
@@ -1940,6 +2002,8 @@ func _move_cursor(dir: Vector2i) -> void:
 	if grid.in_bounds(nxt):
 		grid.cursor_tile = nxt
 		_camera.position = grid.grid_to_world(nxt)
+		if stage_3d != null:
+			stage_3d.focus_tile(nxt)
 		if state == State.MOVE_PREVIEW and selected_unit != null:
 			grid.highlight_range.clear()
 			if grid.highlight_move.has(nxt):
@@ -1975,11 +2039,14 @@ func _animate_unit_walk(unit: MechUnit, path: Array[Vector2i]) -> void:
 			AudioMgr.play_sfx("sfx_mech_step_wood", 0.06)
 
 		var step_dur := 0.022 if is_fast_enemy_phase() else 0.055
-		var mid_pos := (unit.position + target_pos) * 0.5 + Vector2(0, 0 if unit.leg_class == "HOVER" else -6)
-		var tw := create_tween()
-		tw.tween_property(unit, "position", mid_pos.round(), step_dur)
-		tw.tween_property(unit, "position", target_pos.round(), step_dur)
-		await tw.finished
+		if is_3d_mode() and stage_3d != null:
+			await stage_3d.animate_unit_walk_3d(unit, step_tile, step_dur)
+		else:
+			var mid_pos := (unit.position + target_pos) * 0.5 + Vector2(0, 0 if unit.leg_class == "HOVER" else -6)
+			var tw := create_tween()
+			tw.tween_property(unit, "position", mid_pos.round(), step_dur)
+			tw.tween_property(unit, "position", target_pos.round(), step_dur)
+			await tw.finished
 		unit.grid_pos = step_tile
 	_sync_unit_transforms()
 
@@ -1995,6 +2062,8 @@ func _cycle_ready_player(step: int) -> void:
 			break
 	grid.cursor_tile = ready[idx].grid_pos
 	_camera.position = grid.grid_to_world(grid.cursor_tile)
+	if stage_3d != null:
+		stage_3d.focus_tile(grid.cursor_tile)
 	AudioMgr.play_ui("sfx_ui_tab")
 	_refresh_hud()
 
@@ -2015,11 +2084,14 @@ func _rebuild_threat_overlay() -> void:
 
 
 func _read_dpad(event: InputEvent) -> Vector2i:
-	if event.is_action_pressed("move_up"): return Vector2i(0, -1)
-	if event.is_action_pressed("move_down"): return Vector2i(0, 1)
-	if event.is_action_pressed("move_left"): return Vector2i(-1, 0)
-	if event.is_action_pressed("move_right"): return Vector2i(1, 0)
-	return Vector2i.ZERO
+	var raw := Vector2i.ZERO
+	if event.is_action_pressed("move_up"): raw = Vector2i(0, -1)
+	elif event.is_action_pressed("move_down"): raw = Vector2i(0, 1)
+	elif event.is_action_pressed("move_left"): raw = Vector2i(-1, 0)
+	elif event.is_action_pressed("move_right"): raw = Vector2i(1, 0)
+	if raw != Vector2i.ZERO and is_3d_mode() and stage_3d != null:
+		return stage_3d.transform_dpad(raw)
+	return raw
 
 
 func _cardinal_dir(delta: Vector2i) -> Vector2i:

@@ -16,6 +16,7 @@ var _top_lbl: Label
 var _left_lbl: Label
 var _right_lbl: Label
 var _portrait: TextureRect
+var _mech_turntable: MechTurntable3D
 var _mech_preview: Node2D
 var _mech_mat: ShaderMaterial
 var _mech_layers: Dictionary = {}
@@ -78,27 +79,35 @@ func _build_ui() -> void:
 	bg.size = Vector2(640, 480)
 	add_child(bg)
 
-	UiTheme.make_top_bar(self, 32.0, UiTheme.GOLD)
-	_top_lbl = _lbl(Vector2(12, 7), Vector2(616, 20), Color("#E6B84C"), 12)
+	var top_bar := UiTheme.make_fm3_silver_bar(Vector2(6, 4), Vector2(628, 28), 0.94)
+	add_child(top_bar)
+	_top_lbl = _lbl(Vector2(14, 9), Vector2(612, 20), Color("#FEF08A"), 11)
 	add_child(_top_lbl)
 
-	# Left Menu Panel (v2.0 Mecha Chrome)
-	var lp := _panel(Vector2(10, 40), Vector2(286, 408), UiTheme.CYAN, "// COMMAND DECK")
+	# Left Menu Panel (FM3 Brushed-Silver Frame)
+	var lp := _panel(Vector2(10, 38), Vector2(286, 410), UiTheme.CYAN, "// COMMAND DECK")
 	add_child(lp)
-	_left_lbl = _lbl(Vector2(12, 22), Vector2(262, 378), Color("#F1F5F9"), 11)
+	_left_lbl = _lbl(Vector2(12, 24), Vector2(262, 378), Color("#F1F5F9"), 11)
 	_left_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lp.add_child(_left_lbl)
 
-	# Right Intel / Briefing Panel (v2.0 Mecha Chrome)
-	var rp := _panel(Vector2(306, 40), Vector2(324, 408), UiTheme.GOLD, "// TACTICAL BRIEFING")
+	# Right Intel / Briefing Panel (FM3 Brushed-Silver Frame)
+	var rp := _panel(Vector2(306, 38), Vector2(324, 410), UiTheme.GOLD, "// TACTICAL BRIEFING")
 	add_child(rp)
 
 	_portrait = TextureRect.new()
-	_portrait.position = Vector2(12, 22)
+	_portrait.position = Vector2(12, 24)
 	_portrait.size = Vector2(84, 98)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
 	rp.add_child(_portrait)
+
+	# Live 3D Rotating Wanzer Turntable (shown in Mech Encyclopedia!)
+	_mech_turntable = MechTurntable3D.new()
+	_mech_turntable.position = Vector2(12, 24)
+	_mech_turntable.size = Vector2(84, 98)
+	_mech_turntable.visible = false
+	rp.add_child(_mech_turntable)
 
 	# Live 96x96 Palette-Swapped Mech Silhouette Preview (shown in Mech Encyclopedia!)
 	_mech_preview = Node2D.new()
@@ -133,7 +142,7 @@ func _build_ui() -> void:
 
 
 func _panel(pos: Vector2, sz: Vector2, col: Color, header_tag: String = "") -> ColorRect:
-	return UiTheme.make_panel(pos, sz, col, header_tag)
+	return UiTheme.make_fm3_panel(pos, sz, header_tag, col)
 
 
 func _line(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> void:
@@ -251,8 +260,11 @@ func _refresh() -> void:
 	var pct := mini(100, int(round(float(GameState.completed_missions.size()) * 100.0 / 23.0)))
 	_top_lbl.text = "HANGAR HUB | %s | %d%% | %d BND-C | SLV:%d" % [rt_name, pct, GameState.credits, GameState.total_salvaged]
 	var show_mech := (mode == Mode.ARCHIVE and archive_tab == 0)
+	var use_3d := (String(SaveMgr.settings.get("graphics_mode", "3D_PS1")) == "3D_PS1")
+	if _mech_turntable != null:
+		_mech_turntable.visible = show_mech and use_3d
 	if _mech_preview != null:
-		_mech_preview.visible = show_mech
+		_mech_preview.visible = show_mech and not use_3d
 	if _portrait != null:
 		_portrait.visible = not show_mech
 
@@ -387,6 +399,7 @@ func _refresh() -> void:
 			_prompt_lbl.text = "[Up / Down] Choose Conversation    [B / X] Back to Hub"
 
 		Mode.OPTIONS:
+			var gm := String(SaveMgr.settings.get("graphics_mode", "3D_PS1"))
 			var cm := String(SaveMgr.settings.get("cutaway_mode", "FULL"))
 			var bv := int(round(float(SaveMgr.settings.get("bgm_volume", 1.0)) * 100))
 			var sv := int(round(float(SaveMgr.settings.get("sfx_volume", 1.0)) * 100))
@@ -394,6 +407,7 @@ func _refresh() -> void:
 			var df := String(SaveMgr.settings.get("difficulty", "STANDARD"))
 			var es := String(SaveMgr.settings.get("enemy_speed", "NORMAL"))
 			var rows := [
+				"GRAPHICS ENGINE:  < %s >" % gm,
 				"BATTLE CUTAWAYS:  < %s >" % cm,
 				"BGM VOLUME:       < %d%% >" % bv,
 				"SFX VOLUME:       < %d%% >" % sv,
@@ -406,7 +420,7 @@ func _refresh() -> void:
 				lines.append((">> " if i == sub_idx else "   ") + rows[i])
 			_left_lbl.text = "\n".join(lines)
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
-			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• CUTAWAYS & ENEMY SPEED: Tune combat pacing (hold [A] in battle to fast-forward anytime!).\n• FACE BUTTONS: South=OK (PortMaster) or East=OK (Nintendo/Anbernic printed 'A').\n• DIFFICULTY: STANDARD (1x), ACE (+25% HP & Credits), VETERAN (+45% HP & +50% Credits).\n\nSaved automatically in user://saves/settings.json."
+			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n• GRAPHICS ENGINE: 3D_PS1 (Gritty 1999 PS1 Low-Poly 3D + L2/R2 Rotation) or 2D_PIXEL (Classic 2.5D Isometric).\n• CUTAWAYS & ENEMY SPEED: Tune combat pacing (hold [A] in battle to fast-forward!).\n• FACE BUTTONS: South=OK (PortMaster) or East=OK (Anbernic printed 'A').\n• DIFFICULTY: STANDARD / ACE / VETERAN.\n\nSaved automatically in user://saves/settings.json."
 			_prompt_lbl.text = "[Up/Down] Setting   [Left/Right/A] Change   [B / X] Save & Back"
 
 		Mode.SAVE_SLOTS:
@@ -601,35 +615,40 @@ func _input(event: InputEvent) -> void:
 
 		Mode.OPTIONS:
 			if event.is_action_pressed("move_up"):
-				sub_idx = (sub_idx - 1 + 6) % 6
+				sub_idx = (sub_idx - 1 + 7) % 7
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_down"):
-				sub_idx = (sub_idx + 1) % 6
+				sub_idx = (sub_idx + 1) % 7
 				AudioMgr.play_ui("sfx_ui_cursor")
 				_refresh()
 			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("btn_a"):
 				var step := -1 if event.is_action_pressed("move_left") else 1
 				if sub_idx == 0:
+					var gmodes := ["3D_PS1", "2D_PIXEL"]
+					var gi := gmodes.find(String(SaveMgr.settings.get("graphics_mode", "3D_PS1")))
+					if gi < 0: gi = 0
+					SaveMgr.settings["graphics_mode"] = gmodes[(gi + step + 2) % 2]
+				elif sub_idx == 1:
 					var modes := ["FULL", "FAST", "SKIP"]
 					var ci := modes.find(String(SaveMgr.settings["cutaway_mode"]))
 					SaveMgr.settings["cutaway_mode"] = modes[(ci + step + 3) % 3]
-				elif sub_idx == 1:
+				elif sub_idx == 2:
 					var vols := [0.0, 0.3, 0.6, 1.0]
 					var bi := vols.find(float(SaveMgr.settings["bgm_volume"]))
 					if bi < 0: bi = 3
 					SaveMgr.settings["bgm_volume"] = vols[(bi + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
-				elif sub_idx == 2:
+				elif sub_idx == 3:
 					var vols2 := [0.0, 0.3, 0.6, 1.0]
 					var si := vols2.find(float(SaveMgr.settings["sfx_volume"]))
 					if si < 0: si = 3
 					SaveMgr.settings["sfx_volume"] = vols2[(si + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
-				elif sub_idx == 3:
+				elif sub_idx == 4:
 					SaveMgr.settings["swap_ab"] = not bool(SaveMgr.settings.get("swap_ab", false))
 					SaveMgr.apply_input_settings()
-				elif sub_idx == 4:
+				elif sub_idx == 5:
 					var diffs := ["STANDARD", "ACE", "VETERAN"]
 					var di := diffs.find(String(SaveMgr.settings.get("difficulty", "STANDARD")))
 					if di < 0: di = 0
@@ -706,6 +725,17 @@ func _input(event: InputEvent) -> void:
 
 
 func _update_mech_dossier_preview(entry: Dictionary) -> void:
+	if _mech_turntable != null and String(SaveMgr.settings.get("graphics_mode", "3D_PS1")) == "3D_PS1":
+		var lk := String(entry.get("legs", "legs_biped"))
+		_mech_turntable.set_mech_config({
+			"palette_key": String(entry.get("pal", "hadi")),
+			"body_key": String(entry.get("body", "body_keris")),
+			"legs_key": lk,
+			"leg_class": "HOVER" if lk == "legs_hover" else ("HEAVY" if lk == "legs_heavy" else "BIPED"),
+			"backpack_key": String(entry.get("bp", "backpack_std")),
+			"r_arm_key": String(entry.get("r_arm", "arm_rifle")),
+			"l_arm_key": String(entry.get("l_arm", "arm_keris")),
+		})
 	if _mech_mat == null or _mech_layers.is_empty():
 		return
 	FactionPalette.apply_to_material(_mech_mat, String(entry.get("pal", "hadi")))

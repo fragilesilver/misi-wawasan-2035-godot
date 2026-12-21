@@ -10,12 +10,13 @@ var text: String:
 	set(v):
 		set_prompt_text(v)
 var _entries: Array[Dictionary] = []
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(640, 24)
+	_font = UiTheme.get_font()
 
 
 func set_prompt_text(txt: String) -> void:
@@ -64,6 +65,13 @@ static func _classify_token(tok: String) -> Array[String]:
 		glyphs.append("L1")
 	elif u.contains("R1"):
 		glyphs.append("R1")
+	if u.contains("L2") and u.contains("R2"):
+		glyphs.append("L2")
+		glyphs.append("R2")
+	elif u.contains("L2"):
+		glyphs.append("L2")
+	elif u.contains("R2"):
+		glyphs.append("R2")
 	if u.contains("START"):
 		glyphs.append("START")
 	if u.contains("SELECT"):
