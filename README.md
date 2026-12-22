@@ -15,6 +15,11 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
   - **Distinct Hero & Enemy Chassis + PortMaster Box Art (`v1.9.0`):** Every Squad Enggang pilot now pilots a unique chassis silhouette (`body_keris`, `body_perahu`, `body_besi`, `body_kupu`, `body_perisai`, `body_rimba` at `48×48` & `96×96`) alongside 4 distinct enemy chassis (`body_meridian`, `body_strider`, `body_monolith`, `body_prime`), plus native `cover.png` & `screenshot.png` launcher artwork and automatic **`muOS-Keys`** controller normalization + in-game `FACE BUTTONS` swap option.
   - **Complete 14-Track OGG Soundtrack + Ambient Weather Audio:** Dedicated themes for every district, rival encounter, briefing, hangar, apex finale, victory/defeat, plus looping rain, coastal gale, and Kampong Ayer river ambience.
   - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets, 3-layer district parallax backdrops, directional recoil & hit-stop (`FULL` / `FAST 2×` / `SKIP` options).
+- **Unified FM3 UI Consistency Overhaul & Interactive 4-District Brunei Tactical Map (`v7.1.0`):**
+  - **Shared Brushed-Silver FM3 Table Chrome (`UiTheme`):** Unified `CampaignHub` (Command Deck, Side Ops, Replay, Endgame Arena, Ribbons, Archive, Banter, Options, Save Slots, Route Split, Finale Choice, Ending View) onto the crisp `v6.0` FM3 brushed-silver table design with teal selection bar, left-edge metallic scrollbar, structured briefing header, and persistent `Money` footer.
+  - **Interactive 4-District Brunei Tactical Map (`[X]` on Command Deck):** Browse `BELAIT`, `TUTONG`, `BRUNEI_MUARA`, and `TEMBURONG` with `[Left/Right]` or `[L1/R1]`, animated radar sweep rings on the active district, and launch any Main, Side, Arena, Replay, or VR operation in that district directly.
+  - **Unified B-NET 2035 Tabbed Terminal & 6 Illuminated Passcode Tumblers:** Rebuilt `BNetTerminal` with a brushed-silver `[L1]/[R1]` tabbed header, active teal pill, directory table, structured document header, and **6 illuminated mechanical character tumbler boxes** on `ARKIB PERISAI`.
+  - **Battle Unit Inspection Coating Badges & Victory Rank Stamp:** Upgraded `BattleScene` Unit Inspection and After-Action Report overlays to unified FM3 brushed-silver frames with color-coded **Armor Coating multiplier badges (`IMP / PRC / THM / EMP`)** and a gold-framed **Readiness Rank stamp (`S / A / B`)**.
 - **Sculpted Low-Poly 3D Mechs, Weapons, Pilots & Panoramic Skyboxes (`v7.0.0`):**
   - **Cached Beveled & Tapered 3D Armor Geometry (`MechMeshLib`):** Rebuilt `MechRig3D` from flat cubes into taller, athletic, faceted low-poly Wanzers using chamfered chest plates, sloped collar cages, narrow dark hydraulic waist spines, glowing optic vent strips, twin back exhaust turbines, flared shin greaves, and 3-toe mechanical clawed feet across 4 distinct role silhouettes (Athletic Vanguard/Sniper, Broad-Collared Heavy Bastion, Sleek Hover Recon, and Faceted Alien Sentinel with hovering Apex wing-fins).
   - **128x128 Weathered Armor & Hydraulic Joint Textures:** Nearest-filtered riveted panel seams, silver edge chipping, exhaust louvers, and ribbed dark gunmetal actuators.
@@ -84,6 +89,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`119/119` checks passing):
+- Automated headless Godot 4.4 verification suites (`120/120` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

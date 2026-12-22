@@ -94,8 +94,12 @@ var _minimap: Control
 var _inspect_box: ColorRect
 var _inspect_portrait: TextureRect
 var _inspect_lbl: Label
+var _inspect_badges: Control
+var _inspect_coating: String = ""
 var _end_box: ColorRect
 var _end_lbl: Label
+var _end_stamp: Control
+var _end_rank: String = ""
 
 
 func _ready() -> void:
@@ -674,26 +678,44 @@ func _build_hud() -> void:
 	_minimap.draw.connect(_draw_minimap)
 	_hud.add_child(_minimap)
 
-	# Full Unit Inspection / Combat Log / Tactical Manual Card
-	_inspect_box = _panel(Vector2(56, 54), Vector2(528, 290), UiTheme.GOLD, "// TACTICAL INTELLIGENCE")
+	# Unified v7.1 FM3 Full Unit Inspection / Combat Log / Tactical Manual Card
+	_inspect_box = UiTheme.make_fm3_panel(Vector2(44, 48), Vector2(552, 314), "// TACTICAL INTELLIGENCE", UiTheme.CYAN, 0.96)
 	_inspect_box.visible = false
 	_hud.add_child(_inspect_box)
+	var ip_frame := ColorRect.new()
+	ip_frame.position = Vector2(12, 26)
+	ip_frame.size = Vector2(100, 116)
+	ip_frame.color = Color("#475569")
+	_inspect_box.add_child(ip_frame)
 	_inspect_portrait = TextureRect.new()
-	_inspect_portrait.position = Vector2(14, 24)
+	_inspect_portrait.position = Vector2(14, 28)
 	_inspect_portrait.size = Vector2(96, 112)
 	_inspect_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_inspect_box.add_child(_inspect_portrait)
-	_inspect_lbl = _lbl(Vector2(124, 22), Vector2(390, 260), Color("#F1F5F9"), 11)
+	_inspect_badges = Control.new()
+	_inspect_badges.position = Vector2(12, 150)
+	_inspect_badges.size = Vector2(100, 152)
+	_inspect_badges.draw.connect(_draw_inspect_badges)
+	_inspect_box.add_child(_inspect_badges)
+	_inspect_lbl = _lbl(Vector2(124, 26), Vector2(416, 278), Color("#F1F5F9"), 11)
 	_inspect_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_inspect_lbl.add_theme_constant_override("line_spacing", 2)
 	_inspect_box.add_child(_inspect_lbl)
 
-	_end_box = _panel(Vector2(44, 54), Vector2(552, 362), UiTheme.GOLD, "// AFTER-ACTION REPORT")
+	# Unified v7.1 FM3 After-Action Report Card with Gold Rank Stamp
+	_end_box = UiTheme.make_fm3_panel(Vector2(40, 48), Vector2(560, 372), "// AFTER-ACTION REPORT", UiTheme.GOLD, 0.96)
 	_end_box.visible = false
 	_hud.add_child(_end_box)
-	_end_lbl = _lbl(Vector2(18, 24), Vector2(516, 330), Color("#F1F5F9"), 11)
+	_end_lbl = _lbl(Vector2(18, 28), Vector2(452, 332), Color("#F1F5F9"), 11)
 	_end_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_end_lbl.add_theme_constant_override("line_spacing", 2)
 	_end_box.add_child(_end_lbl)
+	_end_stamp = Control.new()
+	_end_stamp.position = Vector2(476, 36)
+	_end_stamp.size = Vector2(70, 74)
+	_end_stamp.draw.connect(_draw_end_stamp)
+	_end_box.add_child(_end_stamp)
 
 
 func _panel(pos: Vector2, sz: Vector2, border_col: Color, header_tag: String = "") -> ColorRect:
@@ -1095,6 +1117,9 @@ func open_tactical_manual(page_idx: int = 0) -> void:
 	manual_page = clampi(page_idx, 0, pages.size() - 1)
 	manual_visible = true
 	inspect_visible = true
+	_inspect_coating = ""
+	if _inspect_badges != null:
+		_inspect_badges.queue_redraw()
 	_inspect_box.visible = true
 	_inspect_portrait.texture = load("res://assets/portraits/portrait_rashid.png")
 	_inspect_lbl.text = "%s\n----------------------------------------\n%s\n\n[Left/Right/L1/R1] Flip Page   [B/X] Close" % [
@@ -1110,6 +1135,9 @@ func add_battle_log(entry: String) -> void:
 
 func open_combat_log() -> void:
 	inspect_visible = true
+	_inspect_coating = ""
+	if _inspect_badges != null:
+		_inspect_badges.queue_redraw()
 	_inspect_box.visible = true
 	_inspect_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
 	var w_note := ""
@@ -2026,6 +2054,9 @@ func _check_battle_end() -> bool:
 			if (rid in GameState.unlocked_ribbons) and not (rid in prev_ribbons):
 				new_ribbon_names.append(String(r["name"]))
 		_last_victory = true
+		_end_rank = rank
+		if _end_stamp != null:
+			_end_stamp.queue_redraw()
 		_end_box.visible = true
 		_end_lbl.text = build_after_action_report(rank, earned_credits, escort_bonus, new_ribbon_names)
 		state = State.MISSION_END
@@ -2204,8 +2235,40 @@ func _refresh_hud() -> void:
 		_minimap.queue_redraw()
 
 
+func _draw_inspect_badges() -> void:
+	if _inspect_coating.is_empty():
+		return
+	var c := _inspect_badges
+	var row: Dictionary = CombatCalculator.COATING_MATRIX.get(_inspect_coating, CombatCalculator.COATING_MATRIX["COMPOSITE"])
+	UiTheme.draw_fm3_header(c, Rect2(0, 0, 100, 18))
+	UiTheme.draw_shadow_text(c, Vector2(6, 13), _inspect_coating.substr(0, 12), 9, Color("#FFF0B3"))
+	var labels := ["IMP", "PRC", "THM", "EMP"]
+	for i in range(4):
+		var mult: float = float(row[i])
+		var ry := 22.0 + float(i) * 24.0
+		var col := Color("#4ADE80") if mult < 0.99 else (Color("#F87171") if mult > 1.01 else Color("#CBD5E1"))
+		c.draw_rect(Rect2(0, ry, 100, 20), Color("#111B2B"))
+		c.draw_rect(Rect2(0, ry, 100, 20), col, false, 1.0)
+		UiTheme.draw_shadow_text(c, Vector2(8, ry + 14), labels[i], 10, Color("#E2E8F0"))
+		UiTheme.draw_shadow_text(c, Vector2(54, ry + 14), "x%.2f" % mult, 10, col)
+
+
+func _draw_end_stamp() -> void:
+	if _end_rank.is_empty():
+		return
+	var c := _end_stamp
+	var col := Color("#FDE047") if _end_rank == "S" else (Color("#6FFFE9") if _end_rank == "A" else Color("#CBD5E1"))
+	UiTheme.draw_fm3_frame(c, Rect2(0, 0, 70, 74), Color("#111B2B"))
+	UiTheme.draw_fm3_header(c, Rect2(2, 2, 66, 18))
+	UiTheme.draw_shadow_text(c, Vector2(18, 15), "RANK", 9, Color("#FFF0B3"))
+	UiTheme.draw_shadow_text(c, Vector2(22, 56), _end_rank, 32, col)
+
+
 func open_unit_inspection(u: MechUnit) -> void:
 	inspect_visible = true
+	_inspect_coating = u.coating
+	if _inspect_badges != null:
+		_inspect_badges.queue_redraw()
 	_inspect_box.visible = true
 	if ResourceLoader.exists(u.portrait_path):
 		_inspect_portrait.texture = load(u.portrait_path)

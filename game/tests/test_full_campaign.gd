@@ -698,6 +698,28 @@ func _ready() -> void:
 	var sky_ok := b_v7.stage_3d._env_node.environment.background_mode == Environment.BG_SKY and b_v7.stage_3d._env_node.environment.sky != null
 	b_v7.free()
 	_assert(sky_ok, "v7.0.0 BattleStage3D mounts panoramic PS1 Brunei skybox dome (BG_SKY)")
+
+	# 5v. Verify v7.1.0 Unified FM3 UI Consistency (CampaignHub Table + Interactive 4-District Brunei Map, B-NET Tumblers & Battle Inspect Badges)
+	var hub_v71: CampaignHub = hub_ps.instantiate()
+	add_child(hub_v71)
+	var dist_ops_ok := true
+	for dk in CampaignHub.DISTRICTS:
+		if hub_v71.get_district_operations(dk).is_empty():
+			dist_ops_ok = false
+	hub_v71.mode = CampaignHub.Mode.WORLD_MAP
+	hub_v71.district_idx = 0
+	hub_v71._refresh()
+	var hub_ui_ok := hub_v71._list_canvas != null and hub_v71._right_canvas != null and dist_ops_ok and hub_v71._map_district == "BELAIT"
+	hub_v71.free()
+	var bnet_ps: PackedScene = load(SceneRouter.SCENES["bnet"])
+	var bnet_v71: BNetTerminal = bnet_ps.instantiate()
+	add_child(bnet_v71)
+	bnet_v71.tab_idx = 2
+	bnet_v71._refresh()
+	var bnet_ui_ok := bnet_v71._tab_canvas != null and bnet_v71._left_canvas != null and bnet_v71._right_canvas != null and bnet_v71._current_code_str() == "KERIS0"
+	bnet_v71.free()
+	_assert(hub_ui_ok and bnet_ui_ok,
+		"v7.1.0 Unified FM3 CampaignHub (Interactive 4-District Brunei Map) & B-NET Tabbed Passcode Tumbler UI verified")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()

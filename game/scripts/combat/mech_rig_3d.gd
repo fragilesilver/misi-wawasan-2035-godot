@@ -390,7 +390,7 @@ func _build_body(body_key: String) -> void:
 				_add_box(_torso, Vector3(0.04, 0.36, 0.05), Vector3(-0.38, 0.58, -0.18), _mat_optic, Vector3(-20, 0, 26))
 				_add_box(_torso, Vector3(0.04, 0.36, 0.05), Vector3(0.38, 0.58, -0.18), _mat_optic, Vector3(-20, 0, -26))
 		_:
-			# Athletic Vanguard & Sniper (body_keris, body_rimba, body_meridian — Ref 3, 5 & 8!)
+			# Athletic Vanguard & Sniper (body_keris, body_rimba, body_meridian - Ref 3, 5 & 8!)
 			_head.position = Vector3(0.0, 0.48, 0.04)
 			_l_arm.position = Vector3(-0.44, 0.34, 0.0)
 			_r_arm.position = Vector3(0.44, 0.34, 0.0)

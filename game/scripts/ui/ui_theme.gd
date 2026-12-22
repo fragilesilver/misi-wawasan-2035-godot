@@ -583,3 +583,105 @@ static func draw_fm3_floating_ap(canvas: CanvasItem, anchor: Vector2, cur_ap: in
 	])
 	canvas.draw_colored_polygon(tri, Color("#22C55E"))
 	canvas.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color("#DCFCE7"), 1.0)
+
+
+# =========================================================================
+# UNIFIED v7.1 FM3 BRUSHED-SILVER TABLE & PANEL PRIMITIVES (ALL SCREENS!)
+# =========================================================================
+
+static func draw_fm3_frame(c: CanvasItem, r: Rect2, fill: Color = Color(0.055, 0.082, 0.128, 0.96)) -> void:
+	c.draw_rect(r, fill)
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color("#CBD5E1"))
+	c.draw_rect(Rect2(r.position, Vector2(2, r.size.y)), Color("#94A3B8"))
+	c.draw_rect(Rect2(Vector2(r.position.x, r.end.y - 2), Vector2(r.size.x, 2)), Color("#334155"))
+	c.draw_rect(Rect2(Vector2(r.end.x - 2, r.position.y), Vector2(2, r.size.y)), Color("#334155"))
+	c.draw_rect(r, Color("#0F172A"), false, 1.0)
+
+
+static func draw_fm3_header(c: CanvasItem, r: Rect2) -> void:
+	c.draw_rect(r, Color("#566374"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.45)), Color("#7B8A9C"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 1.5)), Color("#E2E8F0"))
+	c.draw_rect(Rect2(Vector2(r.position.x, r.end.y - 1.5), Vector2(r.size.x, 1.5)), Color("#1E293B"))
+
+
+static func draw_fm3_teal_row(c: CanvasItem, r: Rect2) -> void:
+	c.draw_rect(r, Color("#1F6270"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.48)), Color("#2D8796"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 1.0)), Color("#7DD3FC"))
+	c.draw_rect(Rect2(Vector2(r.position.x, r.end.y - 1.0), Vector2(r.size.x, 1.0)), Color("#0F3540"))
+
+
+static func draw_fm3_table(
+	c: CanvasItem, r: Rect2, title: String, left_hdr: String, right_hdr: String,
+	rows: Array[Dictionary], sel_idx: int, max_rows: int = 12,
+	footer_left: String = "", footer_right: String = "",
+	l_tag: String = "", r_tag: String = ""
+) -> void:
+	draw_fm3_frame(c, r)
+	# 1. Brushed-Silver Title Bar
+	draw_fm3_header(c, Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, 24))
+	if not l_tag.is_empty():
+		draw_shadow_text(c, Vector2(r.position.x + 8, r.position.y + 18), l_tag, 10, Color("#E2E8F0"))
+	draw_shadow_text(c, Vector2(r.position.x + r.size.x * 0.5 - float(title.length()) * 3.5, r.position.y + 18), title, 11, Color("#FFF0B3"))
+	if not r_tag.is_empty():
+		draw_shadow_text(c, Vector2(r.end.x - 8 - float(r_tag.length()) * 6.4, r.position.y + 18), r_tag, 10, Color("#E2E8F0"))
+
+	# 2. Column Subheader
+	var sub_y := r.position.y + 26.0
+	c.draw_rect(Rect2(r.position.x + 2, sub_y, r.size.x - 4, 18), Color("#253344"))
+	c.draw_line(Vector2(r.position.x + 2, sub_y + 18), Vector2(r.end.x - 2, sub_y + 18), Color("#64748B"), 1.0)
+	draw_shadow_text(c, Vector2(r.position.x + 18, sub_y + 13), left_hdr, 10, Color("#CBD5E1"))
+	if not right_hdr.is_empty():
+		draw_shadow_text(c, Vector2(r.end.x - 10 - float(right_hdr.length()) * 6.4, sub_y + 13), right_hdr, 10, Color("#CBD5E1"))
+
+	# 3. Rows + Left-Edge Scrollbar
+	var foot_h := 26.0 if (not footer_left.is_empty() or not footer_right.is_empty()) else 4.0
+	var list_top := sub_y + 20.0
+	var list_h := r.size.y - (list_top - r.position.y) - foot_h - 2.0
+	var total := rows.size()
+	var win_sz := maxi(1, max_rows)
+	var row_h := minf(26.0, list_h / float(win_sz))
+	var s0 := clampi(sel_idx - int(win_sz / 2), 0, maxi(0, total - win_sz))
+	var s1 := mini(total, s0 + win_sz)
+
+	var sb_rect := Rect2(r.position.x + 4, list_top, 8, list_h - 2.0)
+	c.draw_rect(sb_rect, Color("#182230"))
+	c.draw_rect(sb_rect, Color("#475569"), false, 1.0)
+	if total > 0:
+		var thumb_h := clampf(sb_rect.size.y * float(mini(win_sz, total)) / float(total), 20.0, maxf(20.0, sb_rect.size.y - 4.0))
+		var max_s := maxf(1.0, float(total - win_sz))
+		var thumb_y := sb_rect.position.y + 2.0 + maxf(0.0, sb_rect.size.y - thumb_h - 4.0) * (float(s0) / max_s)
+		c.draw_rect(Rect2(sb_rect.position.x + 1.5, thumb_y, 5, thumb_h), Color("#94A3B8"))
+
+	var ry := list_top
+	var max_chars := maxi(14, int((r.size.x - 78.0) / 6.6))
+	for i in range(s0, s1):
+		var it: Dictionary = rows[i]
+		var is_sel := (i == sel_idx)
+		var rr := Rect2(r.position.x + 14, ry, r.size.x - 18, row_h - 1.0)
+		if is_sel:
+			draw_fm3_teal_row(c, rr)
+		elif (i - s0) % 2 == 1:
+			c.draw_rect(rr, Color(0.08, 0.12, 0.18, 0.55))
+
+		var name_col := Color("#FFF0B3") if is_sel else Color(it.get("col", Color("#E2E8F0")))
+		var left_txt := String(it.get("left", ""))
+		var right_txt := String(it.get("right", ""))
+		var avail_c := max_chars if not right_txt.is_empty() else (max_chars + 9)
+		if left_txt.length() > avail_c:
+			left_txt = left_txt.substr(0, avail_c - 1) + "."
+		var ty := ry + row_h * 0.68
+		draw_shadow_text(c, Vector2(r.position.x + 20, ty), left_txt, 11 if row_h >= 22.0 else 10, name_col)
+		if not right_txt.is_empty():
+			var rcol := Color(it.get("rcol", Color("#F8FAFC")))
+			draw_shadow_text(c, Vector2(r.end.x - 10 - float(right_txt.length()) * 6.3, ty), right_txt, 10, rcol)
+		ry += row_h
+
+	# 4. Optional Brushed-Silver Footer
+	if foot_h > 10.0:
+		draw_fm3_header(c, Rect2(r.position.x + 2, r.end.y - 28, r.size.x - 4, 26))
+		if not footer_left.is_empty():
+			draw_shadow_text(c, Vector2(r.position.x + 10, r.end.y - 11), footer_left, 10, Color("#FDE047"))
+		if not footer_right.is_empty():
+			draw_shadow_text(c, Vector2(r.end.x - 10 - float(footer_right.length()) * 6.5, r.end.y - 11), footer_right, 10, Color("#FFFFFF"))
