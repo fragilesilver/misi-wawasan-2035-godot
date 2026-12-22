@@ -116,9 +116,9 @@ func _build_viewport() -> void:
 	_world.add_child(_sun)
 
 	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-25.0, -142.0, 0.0)
+	fill.rotation_degrees = Vector3(-22.0, -142.0, 0.0)
 	fill.light_color = Color("#7DD3FC")
-	fill.light_energy = 0.45
+	fill.light_energy = 0.65
 	fill.shadow_enabled = false
 	_world.add_child(fill)
 
@@ -499,35 +499,52 @@ func _add_tile_block(center: Vector3, w: float, h: float, mat: Material) -> Mesh
 
 func _configure_district_environment(district: String, weather: String) -> void:
 	var env := _env_node.environment
-	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_energy = 0.72
 	env.fog_enabled = true
-	env.fog_density = 0.014
+	env.fog_density = 0.012
 
+	var sky_file := "tex_sky_brunei_muara.png"
 	match district:
 		"TUTONG":
+			sky_file = "tex_sky_tutong.png"
 			env.background_color = Color("#1B2D34")
 			env.ambient_light_color = Color("#86A8A2")
-			env.fog_light_color = Color("#2C474C")
-			env.fog_density = 0.022 if weather == "MIST" else 0.015
-			_sun.light_color = Color("#D8ECE4")
+			env.fog_light_color = Color("#4B7375")
+			env.fog_density = 0.019 if weather == "MIST" else 0.013
+			_sun.light_color = Color("#E6F4EC")
 		"BELAIT":
+			sky_file = "tex_sky_belait.png"
 			env.background_color = Color("#1C1D28")
-			env.ambient_light_color = Color("#9EA8BE")
-			env.fog_light_color = Color("#342C36")
-			_sun.light_color = Color("#F5CFA0")
+			env.ambient_light_color = Color("#A8AEBE")
+			env.fog_light_color = Color("#5A3E42")
+			_sun.light_color = Color("#FFD6A5")
 		"TEMBURONG":
+			sky_file = "tex_sky_temburong.png"
 			env.background_color = Color("#12241E")
-			env.ambient_light_color = Color("#7FB896")
-			env.fog_light_color = Color("#1E3C2F")
-			env.fog_density = 0.020
-			_sun.light_color = Color("#CCF0D6")
-		_: # BRUNEI_MUARA (Gritty PS1 coastal dusk over Kampong Ayer & Bandar Seri Begawan)
+			env.ambient_light_color = Color("#86C29E")
+			env.fog_light_color = Color("#2C5846")
+			env.fog_density = 0.016
+			_sun.light_color = Color("#D6F5DE")
+		_: # BRUNEI_MUARA (Golden equatorial dusk panoramic sky over Kampong Ayer & Bandar Seri Begawan!)
+			sky_file = "tex_sky_brunei_muara.png"
 			env.background_color = Color("#162234")
-			env.ambient_light_color = Color("#8EA6C2")
-			env.fog_light_color = Color("#203248")
+			env.ambient_light_color = Color("#94AEC8")
+			env.fog_light_color = Color("#485068")
 			_sun.light_color = Color("#FFE4BE")
+
+	var sky_path := "res://assets/textures_3d/" + sky_file
+	if ResourceLoader.exists(sky_path):
+		var pmat := PanoramaSkyMaterial.new()
+		pmat.panorama = load(sky_path)
+		pmat.filter = false
+		var sky := Sky.new()
+		sky.sky_material = pmat
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.fog_sky_affect = 0.25
+	else:
+		env.background_mode = Environment.BG_COLOR
 
 
 func _build_horizon_props(district: String) -> void:

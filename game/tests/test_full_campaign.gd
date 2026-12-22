@@ -677,6 +677,27 @@ func _ready() -> void:
 				if String(line_d.get("t", "")).contains("—"):
 					em_dash_found += 1
 	_assert(em_dash_found == 0, "v6.0.0 Zero em-dashes remain across all 44 mission dialogues")
+
+	# 5u. Verify v7.0.0 Sculpted Low-Poly 3D Mechs (MechMeshLib), Weathered Armor/Joint Textures & 4 Panoramic Skyboxes
+	var v7_texs: Array[String] = [
+		"tex_mech_armor_v7", "tex_mech_joint",
+		"tex_sky_brunei_muara", "tex_sky_belait", "tex_sky_tutong", "tex_sky_temburong"
+	]
+	var missing_v7 := 0
+	for tk7 in v7_texs:
+		if not ResourceLoader.exists("res://assets/textures_3d/%s.png" % tk7):
+			missing_v7 += 1
+	var m_chamf := MechMeshLib.chamfer_box(Vector3(0.5, 0.4, 0.4), 0.05)
+	var m_taper := MechMeshLib.taper_box(Vector2(0.4, 0.4), Vector2(0.3, 0.3), 0.4)
+	var m_blade := MechMeshLib.blade_mesh(0.76, 0.18, 0.05)
+	_assert(missing_v7 == 0 and m_chamf.get_surface_count() > 0 and m_taper.get_surface_count() > 0 and m_blade.get_surface_count() > 0,
+		"v7.0.0 MechMeshLib beveled/tapered/cleaver ArrayMeshes & all 6 armor/joint/skybox textures verified")
+	GameState.active_mission_id = "M16"
+	var b_v7: BattleScene = battle_ps.instantiate()
+	add_child(b_v7)
+	var sky_ok := b_v7.stage_3d._env_node.environment.background_mode == Environment.BG_SKY and b_v7.stage_3d._env_node.environment.sky != null
+	b_v7.free()
+	_assert(sky_ok, "v7.0.0 BattleStage3D mounts panoramic PS1 Brunei skybox dome (BG_SKY)")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()

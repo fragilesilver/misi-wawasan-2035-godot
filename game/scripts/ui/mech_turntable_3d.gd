@@ -44,24 +44,24 @@ func _build_scene() -> void:
 	_world.add_child(env_node)
 
 	var key_light := DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-38.0, 34.0, 0.0)
-	key_light.light_color = Color("#FFF0D6")
-	key_light.light_energy = 1.35
+	key_light.rotation_degrees = Vector3(-34.0, 36.0, 0.0)
+	key_light.light_color = Color("#FFF4DE")
+	key_light.light_energy = 1.45
 	key_light.shadow_enabled = false
 	_world.add_child(key_light)
 
 	var rim_light := DirectionalLight3D.new()
-	rim_light.rotation_degrees = Vector3(-16.0, -140.0, 0.0)
-	rim_light.light_color = Color("#4CE0D2")
-	rim_light.light_energy = 0.80
+	rim_light.rotation_degrees = Vector3(-18.0, -142.0, 0.0)
+	rim_light.light_color = Color("#5EEAD4")
+	rim_light.light_energy = 0.95
 	rim_light.shadow_enabled = false
 	_world.add_child(rim_light)
 
 	_cam = Camera3D.new()
-	_cam.fov = 34.0
-	_cam.position = Vector3(0.0, 1.32, 3.40)
+	_cam.fov = 36.0
+	_cam.position = Vector3(0.0, 1.62, 4.35)
 	_world.add_child(_cam)
-	_cam.look_at(Vector3(0.0, 0.56, 0.0), Vector3.UP)
+	_cam.look_at(Vector3(0.0, 0.74, 0.0), Vector3.UP)
 
 	# Illuminated industrial hangar pedestal turntable (dark steel top + crisp glowing cyan rim!)
 	_turntable = Node3D.new()
