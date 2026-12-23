@@ -720,6 +720,26 @@ func _ready() -> void:
 	bnet_v71.free()
 	_assert(hub_ui_ok and bnet_ui_ok,
 		"v7.1.0 Unified FM3 CampaignHub (Interactive 4-District Brunei Map) & B-NET Tabbed Passcode Tumbler UI verified")
+
+	# 5w. Verify v7.2.0 Textured 3D Weapon VFX Engine (10 procedural textures + crossed-quad meshes + live spawn)
+	var v72_tex_ok := true
+	for vk in Vfx3DLib.VFX_TEXTURES.keys():
+		if Vfx3DLib.get_tex(vk) == null:
+			v72_tex_ok = false
+	var v72_meshes_ok := Vfx3DLib.get_crossed_forward_mesh().get_surface_count() > 0 \
+		and Vfx3DLib.get_crossed_center_mesh().get_surface_count() > 0
+	var vfx_holder := Node3D.new()
+	add_child(vfx_holder)
+	var w_test: WeaponData = CampaignDatabase.get_weapons()["sg12"]
+	Vfx3DLib.spawn_muzzle_flash(vfx_holder, Vector3.ZERO, Vector3(0, 0, -4), w_test, 2.0)
+	Vfx3DLib.spawn_rail_beam(vfx_holder, Vector3.ZERO, Vector3(0, 0, -4), 2.0)
+	Vfx3DLib.spawn_emp_discharge(vfx_holder, Vector3.ZERO, Vector3(0, 0, -4), 2.0)
+	Vfx3DLib.spawn_keris_slash(vfx_holder, Vector3(0, 0, -2), Vector3.ZERO, 2.0)
+	Vfx3DLib.spawn_impact_explosion(vfx_holder, Vector3(0, 0, -4), 1.2, Color("#FB923C"), 2.0, true)
+	var v72_spawn_ok := vfx_holder.get_child_count() >= 12
+	vfx_holder.free()
+	_assert(v72_tex_ok and v72_meshes_ok and v72_spawn_ok,
+		"v7.2.0 Vfx3DLib 10 procedural 3D weapon VFX textures, crossed-quad meshes & live bursts verified")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()
