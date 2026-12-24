@@ -1780,10 +1780,11 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 			elif shielded:
 				target_disp_hp["l_arm"] = maxi(0, int(target_disp_hp.get("l_arm", 0)) - dmg)
 				AudioMgr.play_sfx("sfx_hit_shield_metal")
-				_spawn_3d_explosion(t_pos, 0.62)
+				AudioMgr.play_sfx("sfx_hit_ricochet", 0.08, 0.06)
+				Vfx3DLib.spawn_armor_ricochet(_vfx_3d_root, t_pos, t_pos - m_pos, true, _speed())
 				_spawn_3d_ring(t_pos, Color("#6FFFE9"), 0.85)
-				_spawn_3d_debris(t_pos, Color("#6FFFE9"), 6)
-				_flash_fx_light(t_pos, Color("#6FFFE9"), 3.5, 0.16)
+				_spawn_3d_debris(t_pos, Color("#6FFFE9"), 5)
+				_flash_fx_light(t_pos, Color("#FEF08A"), 4.2, 0.16)
 				_add_stacked_popup(stack_pt, "%d" % dmg, Color("#6FFFE9"), 15)
 				t_rig.pose_shield_brace(_speed())
 			else:
@@ -1792,7 +1793,13 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 				AudioMgr.play_sfx("sfx_hit_armor")
 				var is_plasma := (weapon.sfx_fire == "sfx_wpn_plasma_invader")
 				var is_electric := (weapon.family == WeaponData.Family.RAIL or weapon.family == WeaponData.Family.EMP)
-				_spawn_3d_explosion(t_pos, 1.32 if is_heavy_wpn else 0.88, Color("#C084FC") if is_plasma else Color("#FB923C"), is_electric)
+				var is_kinetic_bullet := (not is_plasma) and (weapon.family == WeaponData.Family.ASSAULT or weapon.family == WeaponData.Family.RAIL)
+				if is_kinetic_bullet:
+					var heavy_armor_ping: bool = (dmg <= 18 or target.coating == "STEEL" or i % 2 == 0)
+					Vfx3DLib.spawn_armor_ricochet(_vfx_3d_root, t_pos, t_pos - m_pos, heavy_armor_ping, _speed())
+					if dmg <= 18 or target.coating == "STEEL":
+						AudioMgr.play_sfx("sfx_hit_ricochet", 0.10, -0.04)
+				_spawn_3d_explosion(t_pos, 1.32 if is_heavy_wpn else 0.72, Color("#C084FC") if is_plasma else Color("#FB923C"), is_electric)
 				_spawn_3d_debris(t_pos, Color("#E9D5FF") if is_plasma else (Color("#6FFFE9") if weapon.family == WeaponData.Family.MELEE or is_electric else Color("#FDE047")), 9 if is_heavy_wpn else 5)
 				_flash_fx_light(t_pos, Color("#C084FC") if is_plasma else (Color("#38BDF8") if is_electric else Color("#FDBA74")), 5.6 if is_heavy_wpn else 3.8, 0.22)
 				# Iconic FM3 crisp bold white black-outlined stacked damage numbers ("14", "14", "13" - Images 2 & 6!)
@@ -1807,7 +1814,14 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 			t_rig.set_hit_flash(false)
 			await _wait(0.18 if is_heavy_wpn else 0.095)
 		else:
-			AudioMgr.play_sfx("sfx_hit_miss_whiz")
+			var is_ballistic_miss := (weapon.sfx_fire != "sfx_wpn_plasma_invader") and (weapon.family == WeaponData.Family.ASSAULT or weapon.family == WeaponData.Family.RAIL)
+			if is_ballistic_miss:
+				AudioMgr.play_sfx("sfx_hit_ricochet", 0.12, 0.10)
+				var glance_pt := t_pos + Vector3(_rng.randf_range(-0.36, 0.36), _rng.randf_range(-0.18, 0.28), _rng.randf_range(-0.26, 0.26))
+				Vfx3DLib.spawn_armor_ricochet(_vfx_3d_root, glance_pt, glance_pt - m_pos, false, _speed())
+				_flash_fx_light(glance_pt, Color("#FEF08A"), 3.2, 0.12)
+			else:
+				AudioMgr.play_sfx("sfx_hit_miss_whiz")
 			_add_stacked_popup(stack_pt, "MISS", Color("#CBD5E1"), 13)
 			await _wait(0.14)
 

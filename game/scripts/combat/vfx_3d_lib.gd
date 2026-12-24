@@ -18,6 +18,7 @@ const VFX_TEXTURES := {
 	"ring": "vfx_shockwave_ring.png",
 	"thruster_plasma": "vfx_thruster_plasma.png",
 	"thruster_fire": "vfx_thruster_fire.png",
+	"ricochet": "vfx_ricochet_needle.png",
 }
 
 static var _tex_cache: Dictionary = {}
@@ -674,3 +675,93 @@ static func spawn_thruster_wake(root: Node3D, pos: Vector3, back_dir: Vector3, i
 	var smoke_col := Color(0.58, 0.86, 1.0, 0.34) if is_plasma else Color(0.84, 0.80, 0.76, 0.42)
 	spawn_spark_shower(root, pos, spark_col, 3, dir * 1.15 + Vector3(0, -0.18, 0), 0.36, speed)
 	spawn_smoke_puff(root, pos + dir * 0.24, smoke_col, 0.42, speed)
+
+
+static func spawn_armor_ricochet(root: Node3D, hit_pos: Vector3, incoming_dir: Vector3, heavy_deflect: bool = false, speed: float = 1.0) -> void:
+	_ensure_rng()
+	# Directional white-hot metallic spark fan + bouncing deflected tracer bullet + crisp dust wisp!
+	var in_d := incoming_dir.normalized() if incoming_dir.length_squared() > 0.001 else Vector3(0, 0, 1)
+	var side := Vector3(-in_d.z, 0.0, in_d.x)
+	if side.length_squared() < 0.01:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var s_sign := -1.0 if _rng.randf() < 0.5 else 1.0
+	var plate_nrm := (-in_d * 0.85 + side * (s_sign * _rng.randf_range(0.35, 0.78)) + Vector3(0.0, _rng.randf_range(0.18, 0.52), 0.0)).normalized()
+	var bounce_dir := in_d.bounce(plate_nrm).normalized()
+	if bounce_dir.dot(-in_d) < -0.15:
+		bounce_dir = (-in_d * 0.5 + side * s_sign * 0.75 + Vector3(0.0, 0.42, 0.0)).normalized()
+	var spd := maxf(0.4, speed)
+
+	# 1. Blinding white-hot pinpoint contact flash right on the armor plate
+	var flash := MeshInstance3D.new()
+	flash.mesh = get_quad_mesh()
+	var fm := _make_mat("muzzle_front", Color(1.0, 0.96, 0.82, 1.0), true, true, 6)
+	flash.material_override = fm
+	root.add_child(flash)
+	flash.global_position = hit_pos
+	var fs0 := 0.42 if heavy_deflect else 0.30
+	flash.scale = Vector3(fs0, fs0, fs0)
+	var ftw := root.create_tween()
+	ftw.tween_property(flash, "scale", Vector3(fs0 * 3.1, fs0 * 3.1, fs0 * 3.1), 0.16 / spd).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	ftw.parallel().tween_property(fm, "albedo_color:a", 0.0, 0.19 / spd)
+	ftw.finished.connect(flash.queue_free)
+
+	# 2. Razor-thin directional metallic needle spark cone (tight inner hot cluster + long outward needles!)
+	var spark_cnt := 24 if heavy_deflect else 16
+	for i in range(spark_cnt):
+		var is_inner := (i < 8)
+		var cone_dir := (bounce_dir * _rng.randf_range(0.70, 1.25)
+			+ side * _rng.randf_range(-0.62, 0.62)
+			+ Vector3(0.0, _rng.randf_range(-0.24, 0.65), 0.0)
+			- in_d * _rng.randf_range(0.10, 0.55)).normalized()
+		var dist := (_rng.randf_range(0.45, 1.15) if is_inner else _rng.randf_range(1.25, 2.85)) * (1.18 if heavy_deflect else 0.95)
+		var mid_p := hit_pos + cone_dir * (dist * 0.52) + Vector3(0.0, 0.08, 0.0)
+		var end_p := hit_pos + cone_dir * dist + Vector3(0.0, -0.38, 0.0)
+
+		var mi := MeshInstance3D.new()
+		mi.mesh = get_crossed_center_mesh()
+		var tint := Color(1.0, 0.99, 0.92, 1.0) if (is_inner or i % 3 == 0) else (Color(1.0, 0.88, 0.54, 0.98) if i % 3 == 1 else Color(1.0, 0.64, 0.28, 0.96))
+		var sm := _make_mat("ricochet", tint, true, false, 5)
+		mi.material_override = sm
+		root.add_child(mi)
+		mi.global_position = hit_pos
+		_safe_look_at(mi, mid_p)
+		var w := _rng.randf_range(0.048, 0.086) if is_inner else _rng.randf_range(0.040, 0.072)
+		var ln := (_rng.randf_range(0.32, 0.64) if is_inner else _rng.randf_range(0.50, 1.05)) * (1.18 if heavy_deflect else 1.0)
+		mi.scale = Vector3(w, w, ln)
+		var dur := _rng.randf_range(0.20, 0.38) / spd
+		var tw := root.create_tween()
+		tw.tween_property(mi, "global_position", mid_p, dur * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(mi, "scale", Vector3(w * 0.85, w * 0.85, ln * 0.88), dur * 0.45)
+		tw.tween_property(mi, "global_position", end_p, dur * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(mi, "scale", Vector3(w * 0.30, w * 0.30, ln * 0.35), dur * 0.55)
+		tw.parallel().tween_property(sm, "albedo_color:a", 0.0, dur * 0.55)
+		tw.finished.connect(mi.queue_free)
+
+	# 3. High-velocity deflected ricochet tracer round(s) whining away at sharp oblique angle!
+	var tracer_cnt := 2 if heavy_deflect else 1
+	for k in range(tracer_cnt):
+		var t_dir := (bounce_dir + side * (s_sign * float(k) * 0.35) + Vector3(0.0, _rng.randf_range(0.18, 0.55), 0.0)).normalized()
+		var t_dst := hit_pos + t_dir * _rng.randf_range(3.6, 5.4)
+		var holder := Node3D.new()
+		root.add_child(holder)
+		holder.global_position = hit_pos
+		_safe_look_at(holder, t_dst)
+		var bolt := MeshInstance3D.new()
+		bolt.mesh = get_crossed_center_mesh()
+		var bm := _make_mat("ricochet", Color(1.0, 0.96, 0.78, 1.0), true, false, 6)
+		bolt.material_override = bm
+		bolt.scale = Vector3(0.12, 0.12, 1.18)
+		holder.add_child(bolt)
+		var tdur := 0.18 / spd
+		var ttw := root.create_tween()
+		ttw.tween_property(holder, "global_position", t_dst, tdur)
+		ttw.parallel().tween_property(bm, "albedo_color:a", 0.0, tdur)
+		ttw.finished.connect(holder.queue_free)
+		spawn_spark_mote(root, hit_pos.lerp(t_dst, 0.28), Color("#FDE047"), 0.18, 0.14 / spd)
+
+	# 4. Crisp small off-white metallic dust / gunpowder wisp curling up from armor plate!
+	var dust_cnt := 2 if heavy_deflect else 1
+	for d_i in range(dust_cnt):
+		var d_off := Vector3(_rng.randf_range(-0.10, 0.10), float(d_i) * 0.12, _rng.randf_range(-0.10, 0.10))
+		spawn_smoke_puff(root, hit_pos + d_off, Color(0.84, 0.86, 0.90, 0.56), 0.38 if heavy_deflect else 0.28, spd)

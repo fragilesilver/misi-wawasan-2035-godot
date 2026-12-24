@@ -15,6 +15,8 @@ An original **tactical mech RPG** set in eco-futuristic **Brunei Darussalam (203
   - **Distinct Hero & Enemy Chassis + PortMaster Box Art (`v1.9.0`):** Every Squad Enggang pilot now pilots a unique chassis silhouette (`body_keris`, `body_perahu`, `body_besi`, `body_kupu`, `body_perisai`, `body_rimba` at `48×48` & `96×96`) alongside 4 distinct enemy chassis (`body_meridian`, `body_strider`, `body_monolith`, `body_prime`), plus native `cover.png` & `screenshot.png` launcher artwork and automatic **`muOS-Keys`** controller normalization + in-game `FACE BUTTONS` swap option.
   - **Complete 14-Track OGG Soundtrack + Ambient Weather Audio:** Dedicated themes for every district, rival encounter, briefing, hangar, apex finale, victory/defeat, plus looping rain, coastal gale, and Kampong Ayer river ambience.
   - **2.5D Side-Angle Cinematic Battle Cutaways** powered by palette-swapped `pixelfx` VFX sheets, 3-layer district parallax backdrops, directional recoil & hit-stop (`FULL` / `FAST 2×` / `SKIP` options).
+- **Armor Bullet Ricochet VFX & Metallic Ping SFX (`v7.4.0`):**
+  - **Directional Metallic Needle Spark Cones (`Vfx3DLib.spawn_armor_ricochet`):** Added procedural `vfx_ricochet_needle.png` + synthesized metallic ping-whine SFX (`sfx_hit_ricochet.wav`, `15 KB`). Shield deflections, kinetic ballistic armor hits (`ASSAULT` / `RAIL` / `STEEL` coating), and ballistic `MISS` grazes now burst into blinding white-hot pinpoint contact flashes, 16-to-24 razor-thin arcing white-gold/amber spark needles reflected off angled armor plates, high-velocity bouncing ricochet tracer bolts, and crisp metallic dust wisps!
 - **Upgraded Mech Thruster VFX, Dynamic Random Battle Camera Angles & Live Zoom (`v7.3.0`):**
   - **Dual-Class Textured Afterburner Thrusters (`MechRig3D` + `Vfx3DLib`):** Hover, Turbo, Recon, and Alien Hantu Wanzers fire **4-jet Electric Plasma/Ion thrusters** (`vfx_thruster_plasma.png` with violet Mach diamonds, cyan outer cones, glowing nozzle cores, and idle hover shimmer); Vanguard Bipeds and Heavy Bastions fire **twin/triple-nozzle Chemical Fire Afterburners** (`vfx_thruster_fire.png` with Mach-diamond flame jets) whenever moving across tiles or boost-dashing, trailing real 3D thruster wake sparks and vapor puffs!
   - **6 Dynamic Random Combat Camera Angles & Live Cutaway Zoom:** Every combat exchange automatically rotates through 6 cinematic FM3 angles (`OVER-SHOULDER L`, `OVER-SHOULDER R`, `LOW HERO`, `HIGH TACTICAL`, `SIDE DUEL`, `REVERSE IMPACT`), plus live mid-combat **`[X]` Angle Switch** and **`[L2]/[R2]` Zoom In/Out** (`0.68x` to `1.36x`)!
@@ -96,6 +98,6 @@ godot4 --main-pack path/to/game.pck
 - Master production documentation (Phases 0–4): [docs/README.md](docs/README.md)
 - Reproducible PortMaster build script: `bash tools/build_portmaster.sh`
 - Automated GitHub Actions CI & Tag Release pipeline: [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Automated headless Godot 4.4 verification suites (`122/122` checks passing):
+- Automated headless Godot 4.4 verification suites (`123/123` checks passing):
   - `godot4 --headless --path game res://tests/test_vertical_slice.tscn`
   - `godot4 --headless --path game res://tests/test_full_campaign.tscn`

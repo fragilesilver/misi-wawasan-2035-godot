@@ -405,4 +405,30 @@ function fireRamp(t) {
   writePng('vfx_thruster_fire.png', W, H, buf);
 }
 
-console.log('Generated 12 v7.2/v7.3 procedural 3D weapon & thruster VFX textures in', OUT);
+// 13. vfx_ricochet_needle.png (128x32) - Razor-sharp white-hot metallic ricochet spark needle streak
+{
+  const W = 128, H = 32, buf = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);          // 0 trailing amber tail -> 1 white-hot leading tip
+      const v = (y / (H - 1)) * 2 - 1; // -1..1 vertically
+      // Taper sharply toward tail and crisp pin-point at leading tip
+      const lenEnv = u < 0.86 ? Math.pow(u / 0.86, 0.72) : clamp01((1.0 - u) / 0.14);
+      const thick = 0.11 + 0.16 * lenEnv;
+      const core = Math.exp(-Math.pow(v / Math.max(0.05, thick * 0.55), 2.0)) * lenEnv;
+      const halo = Math.exp(-Math.pow(v / Math.max(0.10, thick * 1.45), 2.0)) * lenEnv * 0.52;
+      const tipHot = Math.exp(-Math.pow((u - 0.86) / 0.12, 2.0) - Math.pow(v / 0.24, 2.0));
+      const vFade = clamp01((0.96 - Math.abs(v)) / 0.12);
+      const e = clamp01((core * 1.15 + halo + tipHot * 0.85) * vFade);
+      // Incandescent white-gold head cooling to warm orange-amber tail (exact ref sheet look!)
+      const r = clamp01(1.0);
+      const g = clamp01(0.46 + 0.54 * Math.pow(clamp01(u * 0.85 + core * 0.35), 0.75));
+      const b = clamp01(0.10 + 0.88 * Math.pow(clamp01(u * core + tipHot * 0.6), 1.25));
+      const a = clamp01(e * 1.25);
+      setPx(buf, W, x, y, r, g, b, a);
+    }
+  }
+  writePng('vfx_ricochet_needle.png', W, H, buf);
+}
+
+console.log('Generated 13 v7.2/v7.4 procedural 3D weapon, thruster & ricochet VFX textures in', OUT);

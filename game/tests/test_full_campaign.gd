@@ -765,6 +765,17 @@ func _ready() -> void:
 		and BattleStage3D.get_zoom_preset_mult("CLOSE") < BattleStage3D.get_zoom_preset_mult("WIDE")
 	_assert(thr_tex_ok and thr_rigs_ok and cam_ok,
 		"v7.3.0 MechRig3D Plasma/Fire thrusters (4-jet hover / 3-jet heavy) & 6-angle Dynamic Camera + Zoom verified")
+
+	# 5y. Verify v7.4.0 Armor Bullet Ricochet VFX (needle texture + metallic ping SFX + live deflected cone burst)
+	var rico_tex_ok := Vfx3DLib.get_tex("ricochet") != null
+	var rico_sfx_ok := ResourceLoader.exists("res://assets/audio/sfx/sfx_hit_ricochet.wav")
+	var rico_holder := Node3D.new()
+	add_child(rico_holder)
+	Vfx3DLib.spawn_armor_ricochet(rico_holder, Vector3(0, 1, 0), Vector3(1, 0, 0), true, 2.0)
+	var rico_spawn_ok := rico_holder.get_child_count() >= 24
+	rico_holder.free()
+	_assert(rico_tex_ok and rico_sfx_ok and rico_spawn_ok,
+		"v7.4.0 Bullet Ricochet VFX (vfx_ricochet_needle.png, sfx_hit_ricochet.wav & deflected needle spark cone) verified")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()
