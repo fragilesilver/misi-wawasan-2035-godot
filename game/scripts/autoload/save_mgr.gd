@@ -13,6 +13,8 @@ var settings: Dictionary = {
 	"difficulty": "STANDARD", # STANDARD / ACE / VETERAN
 	"enemy_speed": "NORMAL",  # NORMAL / FAST (2x enemy phase pacing)
 	"graphics_mode": "3D_PS1", # 3D_PS1 (Gritty PS1 Low-Poly 3D) / 2D_PIXEL (Classic 2.5D)
+	"battle_cam": "DYNAMIC",   # DYNAMIC (Random cinematic combat angles) / CLASSIC (Fixed OTS)
+	"cam_zoom": "NORMAL",      # CLOSE / NORMAL / WIDE (Tactical & Cutaway camera zoom)
 }
 
 

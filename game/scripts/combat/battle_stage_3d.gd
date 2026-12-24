@@ -5,6 +5,14 @@ extends CanvasLayer
 
 const TILE_SIZE: float = 1.6
 const ELEV_STEP: float = 0.55
+const CUTAWAY_ANGLES: Array[String] = [
+	"OVER-SHOULDER L",
+	"OVER-SHOULDER R",
+	"LOW HERO",
+	"HIGH TACTICAL",
+	"SIDE DUEL",
+	"REVERSE IMPACT",
+]
 
 var _svc: SubViewportContainer
 var _vp: SubViewport
@@ -32,6 +40,8 @@ var _cut_right_lbl: Label
 var _cut_banner_bg: ColorRect
 var _cut_banner_portrait: TextureRect
 var _cut_banner_lbl: Label
+var _cut_cam_badge_bg: ColorRect
+var _cut_cam_badge: Label
 var _cut_prompt: PromptBar
 
 var _grid: TacticalGrid = null
@@ -76,6 +86,16 @@ var _map_popups_3d: Array[Dictionary] = []    # {world: Vector3, text: String, c
 var _cam_shake_amp: float = 0.0
 var _cut_cam_base_pos: Vector3 = Vector3.ZERO
 var _cut_cam_look_at: Vector3 = Vector3.ZERO
+var _cut_cam_target_pos: Vector3 = Vector3.ZERO
+var _cut_cam_target_look: Vector3 = Vector3.ZERO
+var _cut_cam_target_fov: float = 42.0
+var _cut_actor: MechUnit = null
+var _cut_target: MechUnit = null
+var _cut_weapon_fam: int = -1
+var _cut_angle_idx: int = -1
+var _cut_zoom_mult: float = 1.0
+var _cut_badge_ttl: float = 0.0
+var _map_zoom_cur: float = 1.0
 
 
 func _ready() -> void:
@@ -227,10 +247,21 @@ func _build_cutaway_hud() -> void:
 	_cut_banner_lbl = _make_lbl(Vector2(46, 7), Vector2(564, 22), Color("#FFF0B3"), 12)
 	_cut_banner_bg.add_child(_cut_banner_lbl)
 
+	# Subtle top-right dynamic Camera Angle & Zoom indicator pill during combat cutaways
+	_cut_cam_badge_bg = ColorRect.new()
+	_cut_cam_badge_bg.color = Color(0.05, 0.08, 0.14, 0.78)
+	_cut_cam_badge_bg.position = Vector2(408, 50)
+	_cut_cam_badge_bg.size = Vector2(222, 20)
+	_cut_cam_badge_bg.visible = false
+	root.add_child(_cut_cam_badge_bg)
+	_cut_cam_badge = _make_lbl(Vector2(6, 2), Vector2(210, 16), Color("#A5F3FC"), 9)
+	_cut_cam_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cut_cam_badge_bg.add_child(_cut_cam_badge)
+
 	_cut_prompt = PromptBar.new()
 	_cut_prompt.position = Vector2(0, 456)
 	_cut_prompt.size = Vector2(640, 24)
-	_cut_prompt.text = "[HOLD A] 2x Fast-Forward    [Y] Skip Cutaway"
+	_cut_prompt.text = "[HOLD A] 2x   [X] Angle   [L2/R2] Zoom   [Y] Skip"
 	root.add_child(_cut_prompt)
 
 
@@ -246,8 +277,19 @@ func _make_lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
 
 
 func _input(event: InputEvent) -> void:
-	if _in_cutaway and event.is_action_pressed("btn_y"):
+	if not _in_cutaway:
+		return
+	if event.is_action_pressed("btn_y"):
 		_cut_skip = true
+	elif event.is_action_pressed("btn_x"):
+		cycle_cutaway_angle()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cam_rot_r") or event.is_action_pressed("ui_up"):
+		adjust_cutaway_zoom(-0.14)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cam_rot_l") or event.is_action_pressed("ui_down"):
+		adjust_cutaway_zoom(0.14)
+		get_viewport().set_input_as_handled()
 
 
 func _tex(fname: String) -> Texture2D:
@@ -1068,13 +1110,23 @@ func animate_unit_walk_3d(u: MechUnit, step_tile: Vector2i, step_dur: float) -> 
 	var dst := grid_to_world_3d(step_tile)
 	focus_tile(step_tile)
 	var total := step_dur * 2.6
+	var back_dir := (rig.position - dst).normalized()
+	if back_dir.length_squared() < 0.01:
+		back_dir = -rig.global_transform.basis.z
+	rig.set_thruster_flare(true, 1.28 if rig._is_hover else 1.08)
 	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(rig, "position", dst, total)
 	var elapsed := 0.0
+	var wake_acc := 0.09
 	while elapsed < total:
 		rig.animate_walk(_time + elapsed)
+		var dt := get_process_delta_time()
+		wake_acc += dt
+		if wake_acc >= 0.11:
+			wake_acc = 0.0
+			Vfx3DLib.spawn_thruster_wake(_vfx_3d_root, rig.get_thruster_world_pos(), back_dir, rig.uses_plasma_thrusters(), 1.15)
 		await get_tree().process_frame
-		elapsed += get_process_delta_time()
+		elapsed += dt
 	rig.position = dst
 	rig.reset_pose()
 	if _grid != null:
@@ -1130,9 +1182,16 @@ func snap_camera_to_tile(c: Vector2i) -> void:
 	_update_tactical_camera()
 
 
+static func get_zoom_preset_mult(zoom_name: String) -> float:
+	match zoom_name:
+		"CLOSE": return 0.78
+		"WIDE": return 1.24
+		_: return 1.0
+
+
 func _update_tactical_camera() -> void:
-	var dist := 14.6
-	var height := 10.6
+	var dist := 14.6 * _map_zoom_cur
+	var height := 10.6 * _map_zoom_cur
 	var offset := Vector3(sin(_cam_yaw) * dist, height, cos(_cam_yaw) * dist)
 	_cam.position = _cam_focus + offset
 	_cam.look_at(_cam_focus + Vector3(0, 0.35, 0), Vector3.UP)
@@ -1173,16 +1232,25 @@ func _process(delta: float) -> void:
 			if changed and _cutaway_bars != null:
 				_cutaway_bars.queue_redraw()
 
-		# Camera shake decay during cutaway hits
+		# Smoothly track live cutaway zoom/angle changes + camera shake decay during hits!
+		_cut_cam_base_pos = _cut_cam_base_pos.lerp(_cut_cam_target_pos, minf(1.0, delta * 9.0))
+		_cut_cam_look_at = _cut_cam_look_at.lerp(_cut_cam_target_look, minf(1.0, delta * 9.0))
+		_cam.fov = lerpf(_cam.fov, _cut_cam_target_fov, minf(1.0, delta * 9.0))
+		var jitter := Vector3.ZERO
 		if _cam_shake_amp > 0.005:
 			_cam_shake_amp = maxf(0.0, _cam_shake_amp - delta * 1.4)
-			var jitter := Vector3(
+			jitter = Vector3(
 				_rng.randf_range(-_cam_shake_amp, _cam_shake_amp),
 				_rng.randf_range(-_cam_shake_amp, _cam_shake_amp),
 				0.0
 			)
-			_cam.position = _cut_cam_base_pos + jitter
+		_cam.position = _cut_cam_base_pos + jitter
+		if _cam.position.distance_squared_to(_cut_cam_look_at) > 0.01:
 			_cam.look_at(_cut_cam_look_at, Vector3.UP)
+		if _cut_badge_ttl > 0.0:
+			_cut_badge_ttl = maxf(0.0, _cut_badge_ttl - delta)
+			if _cut_badge_ttl <= 0.0 and _cut_cam_badge_bg != null:
+				_cut_cam_badge_bg.visible = false
 
 		# Update stacked white multi-hit damage numbers
 		for i in range(_stacked_popups.size() - 1, -1, -1):
@@ -1196,7 +1264,9 @@ func _process(delta: float) -> void:
 		_update_pillar_translucency(delta)
 		return
 
-	# Smooth tactical camera orbit & focus follow
+	# Smooth tactical camera orbit, zoom & focus follow
+	var target_z := get_zoom_preset_mult(String(SaveMgr.settings.get("cam_zoom", "NORMAL")))
+	_map_zoom_cur = lerpf(_map_zoom_cur, target_z, minf(1.0, delta * 8.0))
 	_cam_focus = _cam_focus.lerp(_cam_target_focus, minf(1.0, delta * 9.0))
 	var yaw_diff := wrapf(_cam_target_yaw - _cam_yaw, -PI, PI)
 	_cam_yaw += yaw_diff * minf(1.0, delta * 10.0)
@@ -1414,7 +1484,8 @@ func play_exchange_3d(
 		_cut_right_portrait.texture = load(_cut_right_u.portrait_path)
 	_cutaway_bars.queue_redraw()
 
-	# Save camera and swoop smoothly to weapon-tailored dynamic FM3 cutaway shot!
+	# Save camera and swoop smoothly to dynamic random / weapon-tailored FM3 cutaway shot!
+	_cut_zoom_mult = get_zoom_preset_mult(String(SaveMgr.settings.get("cam_zoom", "NORMAL")))
 	await _swoop_cutaway_camera(attacker, defender, int(weapon.family))
 	await _wait(0.28)
 
@@ -1447,6 +1518,8 @@ func play_exchange_3d(
 		if r_end != null and is_instance_valid(r_end) and r_end.visible:
 			r_end.reset_pose()
 	_cut_banner_bg.visible = false
+	if _cut_cam_badge_bg != null:
+		_cut_cam_badge_bg.visible = false
 	_cutaway_layer.visible = false
 	_overlay_3d_root.visible = true
 	_screen_overlay.visible = true
@@ -1456,7 +1529,109 @@ func play_exchange_3d(
 	snap_camera_to_tile(attacker.grid_pos)
 
 
-func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit, weapon_family: int = -1) -> void:
+func compute_cutaway_camera_pose(a_pos: Vector3, t_pos: Vector3, angle_idx: int, zoom_mult: float, weapon_family: int = -1) -> Dictionary:
+	var flat_dir := Vector3(t_pos.x - a_pos.x, 0.0, t_pos.z - a_pos.z)
+	if flat_dir.length() < 0.01:
+		flat_dir = Vector3(0, 0, 1)
+	flat_dir = flat_dir.normalized()
+	var side := Vector3(-flat_dir.z, 0.0, flat_dir.x)
+	var zm := clampf(zoom_mult, 0.68, 1.36)
+	var cam_pos := a_pos - flat_dir * 2.80 + side * 1.95 + Vector3(0.0, 1.58, 0.0)
+	var look_pos := a_pos.lerp(t_pos, 0.56) + Vector3(0.0, 0.72, 0.0)
+	var fov := 42.0
+
+	match angle_idx:
+		0: # OVER-SHOULDER L (Classic FM3 over attacker's left shoulder)
+			cam_pos = a_pos - flat_dir * (2.75 * zm) + side * (1.98 * zm) + Vector3(0.0, 1.56 * lerpf(0.92, 1.08, zm - 0.68), 0.0)
+			look_pos = a_pos.lerp(t_pos, 0.56) + Vector3(0.0, 0.74, 0.0)
+			fov = 42.0 * lerpf(0.86, 1.12, (zm - 0.68) / 0.68)
+		1: # OVER-SHOULDER R (Mirror over attacker's right weapon arm)
+			cam_pos = a_pos - flat_dir * (2.68 * zm) - side * (2.05 * zm) + Vector3(0.0, 1.52 * lerpf(0.92, 1.08, zm - 0.68), 0.0)
+			look_pos = a_pos.lerp(t_pos, 0.56) + Vector3(0.0, 0.76, 0.0)
+			fov = 42.0 * lerpf(0.86, 1.12, (zm - 0.68) / 0.68)
+		2: # LOW HERO (Monumental low-angle upward shot showcasing mech & weapon silhouette!)
+			var s_sign := 1.0 if weapon_family == WeaponData.Family.RAIL else -1.0
+			cam_pos = a_pos - flat_dir * (2.35 * zm) + side * (2.15 * s_sign * zm) + Vector3(0.0, 1.18, 0.0)
+			look_pos = a_pos.lerp(t_pos, 0.58) + Vector3(0.0, 0.86, 0.0)
+			fov = 40.0 * lerpf(0.88, 1.12, (zm - 0.68) / 0.68)
+		3: # HIGH TACTICAL (Elevated sweeping camera tracking arched missile curves & squad context!)
+			cam_pos = a_pos - flat_dir * (3.55 * zm) + side * (2.60 * zm) + Vector3(0.0, 2.55 * zm, 0.0)
+			look_pos = a_pos.lerp(t_pos, 0.52) + Vector3(0.0, 0.92, 0.0)
+			fov = 47.0 * lerpf(0.88, 1.12, (zm - 0.68) / 0.68)
+		4: # SIDE DUEL (Dramatic anime broadside profile framing attacker & defender face-to-face!)
+			var mid := a_pos.lerp(t_pos, 0.50)
+			var span := maxf(2.4, a_pos.distance_to(t_pos))
+			cam_pos = mid + side * (maxf(3.6, span * 1.18) * zm) + Vector3(0.0, 1.52 * lerpf(0.92, 1.08, zm - 0.68), 0.0)
+			look_pos = mid + Vector3(0.0, 0.82, 0.0)
+			fov = 46.0 * lerpf(0.85, 1.14, (zm - 0.68) / 0.68)
+		5: # REVERSE IMPACT (Angled behind/beside defender looking back toward incoming fire!)
+			cam_pos = t_pos + flat_dir * (2.55 * zm) - side * (2.18 * zm) + Vector3(0.0, 1.54 * lerpf(0.92, 1.08, zm - 0.68), 0.0)
+			look_pos = t_pos.lerp(a_pos, 0.54) + Vector3(0.0, 0.76, 0.0)
+			fov = 42.0 * lerpf(0.86, 1.12, (zm - 0.68) / 0.68)
+
+	return {"pos": cam_pos, "look": look_pos, "fov": clampf(fov, 28.0, 58.0)}
+
+
+func _pick_cutaway_angle(weapon_family: int) -> int:
+	if String(SaveMgr.settings.get("battle_cam", "DYNAMIC")) == "CLASSIC":
+		if weapon_family == WeaponData.Family.RAIL:
+			return 2
+		if weapon_family == WeaponData.Family.MISSILE:
+			return 3
+		if weapon_family == WeaponData.Family.MELEE:
+			return 4
+		return 0
+	var pool: Array[int] = [0, 1, 2, 3, 4, 5]
+	if weapon_family == WeaponData.Family.MISSILE:
+		pool = [3, 4, 0, 1, 5]
+	elif weapon_family == WeaponData.Family.MELEE:
+		pool = [4, 2, 0, 1, 5]
+	if pool.size() > 1 and pool.has(_cut_angle_idx):
+		pool.erase(_cut_angle_idx)
+	return pool[_rng.randi() % pool.size()]
+
+
+func _show_cam_badge() -> void:
+	if _cut_cam_badge_bg == null or _cut_cam_badge == null:
+		return
+	var aname := CUTAWAY_ANGLES[clampi(_cut_angle_idx, 0, CUTAWAY_ANGLES.size() - 1)]
+	_cut_cam_badge.text = "CAM: %s  |  %.2fx" % [aname, 1.0 / maxf(0.5, _cut_zoom_mult)]
+	_cut_cam_badge_bg.visible = true
+	_cut_badge_ttl = 1.8
+
+
+func cycle_cutaway_angle() -> void:
+	if not _in_cutaway or _cut_actor == null or _cut_target == null:
+		return
+	_cut_angle_idx = (_cut_angle_idx + 1) % CUTAWAY_ANGLES.size()
+	_apply_cutaway_cam_targets()
+	_show_cam_badge()
+	AudioMgr.play_ui("sfx_ui_cursor")
+
+
+func adjust_cutaway_zoom(delta_zoom: float) -> void:
+	if not _in_cutaway or _cut_actor == null or _cut_target == null:
+		return
+	_cut_zoom_mult = clampf(_cut_zoom_mult + delta_zoom, 0.68, 1.36)
+	_apply_cutaway_cam_targets()
+	_show_cam_badge()
+
+
+func _apply_cutaway_cam_targets() -> void:
+	var a_rig: MechRig3D = _rigs.get(_cut_actor.unit_id, null)
+	var t_rig: MechRig3D = _rigs.get(_cut_target.unit_id, null)
+	var a_pos := a_rig.position if (a_rig != null and is_instance_valid(a_rig)) else grid_to_world_3d(_cut_actor.grid_pos)
+	var t_pos := t_rig.position if (t_rig != null and is_instance_valid(t_rig)) else grid_to_world_3d(_cut_target.grid_pos)
+	var pose := compute_cutaway_camera_pose(a_pos, t_pos, _cut_angle_idx, _cut_zoom_mult, _cut_weapon_fam)
+	_cut_cam_target_pos = pose["pos"]
+	_cut_cam_target_look = pose["look"]
+	_cut_cam_target_fov = float(pose["fov"])
+
+
+func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit, weapon_family: int = -1, forced_angle: int = -1) -> void:
+	_cut_actor = actor
+	_cut_target = target
+	_cut_weapon_fam = weapon_family
 	var a_rig: MechRig3D = _rigs.get(actor.unit_id, null)
 	var t_rig: MechRig3D = _rigs.get(target.unit_id, null)
 	var a_pos := a_rig.position if (a_rig != null and is_instance_valid(a_rig)) else grid_to_world_3d(actor.grid_pos)
@@ -1472,29 +1647,17 @@ func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit, weapon_family: int
 	if t_rig != null and is_instance_valid(t_rig):
 		t_rig.rotation.y = atan2(-flat_dir.x, -flat_dir.z)
 
-	var side := Vector3(-flat_dir.z, 0.0, flat_dir.x)
-	# Dynamic multi-angle weapon-tailored FM3 cutaway camera!
-	var cam_pos := a_pos - flat_dir * 2.80 + side * 1.95 + Vector3(0.0, 1.58, 0.0)
-	var look_pos := a_pos.lerp(t_pos, 0.56) + Vector3(0.0, 0.72, 0.0)
-	var target_fov := 42.0
-	if weapon_family == WeaponData.Family.RAIL:
-		# Monumental low-angle hero barrel shot framing both Railgun barrel & accelerator beam cleanly!
-		cam_pos = a_pos - flat_dir * 2.55 + side * 2.10 + Vector3(0.0, 1.32, 0.0)
-		look_pos = a_pos.lerp(t_pos, 0.60) + Vector3(0.0, 0.78, 0.0)
-		target_fov = 40.0
-	elif weapon_family == WeaponData.Family.MISSILE:
-		# High wide tracking vantage capturing arching twin smoke-trailed missiles!
-		cam_pos = a_pos - flat_dir * 3.55 + side * 2.55 + Vector3(0.0, 2.38, 0.0)
-		look_pos = a_pos.lerp(t_pos, 0.54) + Vector3(0.0, 0.96, 0.0)
-		target_fov = 48.0
-	elif weapon_family == WeaponData.Family.MELEE:
-		# Tight side-on cleave camera highlighting thruster lunge & Vibro-Keris arc!
-		cam_pos = a_pos - flat_dir * 2.05 + side * 2.28 + Vector3(0.0, 1.34, 0.0)
-		look_pos = a_pos.lerp(t_pos, 0.58) + Vector3(0.0, 0.72, 0.0)
-		target_fov = 44.0
-
+	_cut_angle_idx = forced_angle if forced_angle >= 0 else _pick_cutaway_angle(weapon_family)
+	var pose := compute_cutaway_camera_pose(a_pos, t_pos, _cut_angle_idx, _cut_zoom_mult, weapon_family)
+	var cam_pos: Vector3 = pose["pos"]
+	var look_pos: Vector3 = pose["look"]
+	var target_fov: float = float(pose["fov"])
+	_cut_cam_target_pos = cam_pos
+	_cut_cam_target_look = look_pos
+	_cut_cam_target_fov = target_fov
 	_cut_cam_base_pos = cam_pos
 	_cut_cam_look_at = look_pos
+	_show_cam_badge()
 
 	var dur := 0.36 / _speed()
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -1505,9 +1668,11 @@ func _swoop_cutaway_camera(actor: MechUnit, target: MechUnit, weapon_family: int
 		_cam.look_at(look_pos, Vector3.UP)
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
-	_cam.position = cam_pos
-	_cam.fov = target_fov
-	_cam.look_at(look_pos, Vector3.UP)
+	_cam.position = _cut_cam_target_pos
+	_cam.fov = _cut_cam_target_fov
+	_cut_cam_base_pos = _cut_cam_target_pos
+	_cut_cam_look_at = _cut_cam_target_look
+	_cam.look_at(_cut_cam_look_at, Vector3.UP)
 
 
 func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, res: Dictionary, target_disp_hp: Dictionary) -> void:
@@ -1541,12 +1706,14 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 	if weapon.family == WeaponData.Family.MELEE and not _cut_skip:
 		var dir := (t_rig.position - a_rig.position).normalized()
 		var lunge_pos := t_rig.position - dir * 1.12
-		a_rig.set_thruster_flare(true)
+		a_rig.set_thruster_flare(true, 1.65)
 		AudioMgr.play_sfx("sfx_mech_hover", 0.04, 0.15)
+		Vfx3DLib.spawn_thruster_wake(_vfx_3d_root, a_rig.get_thruster_world_pos(), -dir, a_rig.uses_plasma_thrusters(), _speed())
 		_spawn_3d_smoke_puff(a_rig.position + Vector3(0, 0.15, 0), Color("#CBD5E1"), 0.75)
 		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_property(a_rig, "position", lunge_pos, 0.28 / _speed())
 		await tw.finished
+		Vfx3DLib.spawn_thruster_wake(_vfx_3d_root, a_rig.get_thruster_world_pos(), -dir, a_rig.uses_plasma_thrusters(), _speed())
 		_spawn_3d_smoke_puff(lunge_pos + Vector3(0, 0.12, 0), Color("#94A3B8"), 0.85)
 		a_rig.set_thruster_flare(false)
 		# Heavy melee backswing anticipation before cleave!
@@ -1701,6 +1868,8 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 			var ang := start_ang + frac * 0.68
 			_cut_cam_base_pos = ko_center + Vector3(cos(ang) * orbit_r, lerpf(1.45, 1.95, frac), sin(ang) * orbit_r)
 			_cut_cam_look_at = ko_center
+			_cut_cam_target_pos = _cut_cam_base_pos
+			_cut_cam_target_look = ko_center
 			_cam.position = _cut_cam_base_pos
 			_cam.look_at(ko_center, Vector3.UP)
 			await get_tree().process_frame

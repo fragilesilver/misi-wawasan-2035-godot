@@ -21,6 +21,10 @@ var _thruster_flare: Node3D
 var _pilot_fig: Node3D
 var _pilot_arm: Node3D
 var _pilot_beacon: MeshInstance3D
+var _thruster_jets: Array[Node3D] = []
+var _thruster_intensity: float = 1.0
+var _thruster_active: bool = false
+var _thruster_plasma: bool = true
 var in_combat_pose: bool = false
 
 var _mat_primary: StandardMaterial3D
@@ -98,14 +102,9 @@ func _ensure_rig_nodes() -> void:
 	_rig_root.add_child(_spark_node)
 
 	_thruster_flare = Node3D.new()
-	_thruster_flare.position = Vector3(0.0, 0.18, -0.46)
+	_thruster_flare.position = Vector3(0.0, 0.18, -0.44)
 	_thruster_flare.visible = false
 	_torso.add_child(_thruster_flare)
-	var fl_mat := StandardMaterial3D.new()
-	fl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fl_mat.albedo_color = Color("#6FFFE9")
-	_add_cyl(_thruster_flare, 0.02, 0.12, 0.48, Vector3(-0.16, -0.04, -0.18), fl_mat, Vector3(72, 0, 0), 6)
-	_add_cyl(_thruster_flare, 0.02, 0.12, 0.48, Vector3(0.16, -0.04, -0.18), fl_mat, Vector3(72, 0, 0), 6)
 
 
 func _clear_part_children() -> void:
@@ -119,6 +118,9 @@ func _clear_part_children() -> void:
 	for c in _rig_root.get_children():
 		if c != _pelvis and c != _spark_node:
 			c.queue_free()
+	for c in _thruster_flare.get_children():
+		c.queue_free()
+	_thruster_jets.clear()
 	_hex_bubble = null
 	_pilot_fig = null
 	_pilot_arm = null
@@ -237,8 +239,11 @@ func build_from_config(cfg: Dictionary) -> void:
 	# 4. Sculpted Role-Distinct Chassis Body & Head (all 11 hulls!)
 	_build_body(String(cfg.get("body_key", "body_keris")))
 
-	# 5. Sculpted Backpack & Twin Exhaust Turbines
-	_build_backpack(String(cfg.get("backpack_key", "backpack_std")))
+	# 5. Sculpted Backpack & Twin Exhaust Turbines + Upgraded Textured Afterburner Plumes
+	var body_key := String(cfg.get("body_key", "body_keris"))
+	var bp_key := String(cfg.get("backpack_key", "backpack_std"))
+	_build_backpack(bp_key)
+	_build_thruster_plumes(body_key, bp_key)
 
 	# 6. Redesigned Arms, Cannons, Rifles, Railguns, Missile Pods, Shields & Vibro-Keris Cleaver
 	_build_arm(_r_arm, String(cfg.get("r_arm_key", "arm_rifle")), false)
@@ -621,15 +626,101 @@ func animate_idle(t: float) -> void:
 	if _spark_node != null and _any_broken:
 		_spark_node.visible = (fmod(t * 5.0, 1.0) < 0.35)
 		_spark_node.rotation.y = t * 8.0
+	if _is_hover and not _legs_broken and not _thruster_active and _thruster_flare != null:
+		# Hover Wanzers maintain a subtle pulsing low-idle ion hover glow!
+		_thruster_flare.visible = true
+		_pulse_thruster_jets(t, 0.36)
+	elif _thruster_active:
+		_pulse_thruster_jets(t, _thruster_intensity)
+
+
+func _build_thruster_plumes(body_key: String, bp_key: String) -> void:
+	if _thruster_flare == null:
+		return
+	# Electric Ion/Plasma thrusters for Hover, Turbo, Recon & Alien Hantu; Roaring Fire Afterburners for Vanguard/Heavy!
+	_thruster_plasma = _is_hover or bp_key == "backpack_turbo" or body_key in ["body_perahu", "body_kupu", "body_echo", "body_strider", "body_prime"]
+	var is_heavy_triple := (not _thruster_plasma) and (bp_key == "backpack_reactor" or body_key in ["body_besi", "body_perisai", "body_monolith"])
+	var tex_key := "thruster_plasma" if _thruster_plasma else "thruster_fire"
+	var jet_mesh := Vfx3DLib.get_crossed_forward_mesh()
+	var jet_tex := Vfx3DLib.get_tex(tex_key)
+	var star_tex := Vfx3DLib.get_tex("muzzle_front")
+
+	var jet_mat := StandardMaterial3D.new()
+	jet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	jet_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	jet_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	jet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	jet_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	jet_mat.albedo_texture = jet_tex
+	jet_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	jet_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.96)
+	jet_mat.render_priority = 4
+
+	var nozzle_mat := StandardMaterial3D.new()
+	nozzle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	nozzle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	nozzle_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	nozzle_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	nozzle_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	nozzle_mat.albedo_texture = star_tex
+	nozzle_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	nozzle_mat.billboard_keep_scale = true
+	nozzle_mat.albedo_color = Color(0.68, 0.92, 1.0, 0.95) if _thruster_plasma else Color(1.0, 0.90, 0.72, 0.95)
+	nozzle_mat.render_priority = 5
+
+	var main_specs := [
+		{"pos": Vector3(-0.17, 0.0, -0.02), "rot": Vector3(-16.0, 6.0, 0.0), "w": 0.34, "len": 1.08},
+		{"pos": Vector3(0.17, 0.0, -0.02), "rot": Vector3(-16.0, -6.0, 0.0), "w": 0.34, "len": 1.08},
+	]
+	if _thruster_plasma:
+		# Twin narrow central violet-white Mach vernier jets (Ref Image 1!)
+		main_specs.append({"pos": Vector3(-0.055, -0.02, -0.01), "rot": Vector3(-14.0, 0.0, 0.0), "w": 0.16, "len": 0.86})
+		main_specs.append({"pos": Vector3(0.055, -0.02, -0.01), "rot": Vector3(-14.0, 0.0, 0.0), "w": 0.16, "len": 0.86})
+	elif is_heavy_triple:
+		# Central heavy overdrive booster nozzle (Ref Image 3 triple-nozzle afterburner!)
+		main_specs.append({"pos": Vector3(0.0, 0.05, -0.04), "rot": Vector3(-12.0, 0.0, 0.0), "w": 0.42, "len": 1.28})
+
+	for sp in main_specs:
+		var pivot := Node3D.new()
+		pivot.position = sp["pos"]
+		pivot.rotation_degrees = sp["rot"]
+		_thruster_flare.add_child(pivot)
+		var plume := MeshInstance3D.new()
+		plume.mesh = jet_mesh
+		plume.material_override = jet_mat
+		plume.scale = Vector3(float(sp["w"]), float(sp["w"]), float(sp["len"]))
+		pivot.add_child(plume)
+		var mouth := MeshInstance3D.new()
+		mouth.mesh = Vfx3DLib.get_quad_mesh()
+		mouth.material_override = nozzle_mat
+		var ms := float(sp["w"]) * 0.92
+		mouth.scale = Vector3(ms, ms, ms)
+		pivot.add_child(mouth)
+		_thruster_jets.append(pivot)
+
+
+func _pulse_thruster_jets(t: float, mult: float) -> void:
+	for i in range(_thruster_jets.size()):
+		var j: Node3D = _thruster_jets[i]
+		if not is_instance_valid(j):
+			continue
+		var flick := 0.86 + 0.24 * sin(t * 38.0 + float(i) * 1.9) + 0.10 * cos(t * 63.0 + float(i))
+		var len_s := mult * flick
+		var w_s := lerpf(0.68, 1.12, clampf(mult * 0.72, 0.0, 1.0)) * (0.94 + 0.08 * sin(t * 29.0 + float(i)))
+		j.scale = Vector3(w_s, w_s, len_s)
 
 
 func animate_walk(t: float) -> void:
 	if _l_leg == null or _r_leg == null:
 		return
 	if _is_hover:
-		_torso.rotation.x = 0.18
-		set_thruster_flare(true)
+		_torso.rotation.x = 0.22
+		set_thruster_flare(true, 1.28)
+		_pulse_thruster_jets(t, _thruster_intensity)
 		return
+	# All biped & heavy Wanzers fire dorsal boost-assist thrusters when moving across tiles!
+	set_thruster_flare(true, 1.08)
+	_pulse_thruster_jets(t, _thruster_intensity)
 	var phase := t * 11.0
 	var swing := sin(phase) * 0.48
 	var stomp := absf(cos(phase))
@@ -637,14 +728,28 @@ func animate_walk(t: float) -> void:
 	_r_leg.rotation.x = -swing
 	_l_arm.rotation.x = -swing * 0.38
 	_r_arm.rotation.x = swing * 0.38
-	_torso.rotation.x = 0.11 + stomp * 0.04
+	_torso.rotation.x = 0.15 + stomp * 0.04
 	_torso.rotation.z = sin(phase) * 0.06
 	_pelvis.position.y = -0.04 + (1.0 - stomp) * 0.07
 
 
-func set_thruster_flare(active: bool) -> void:
+func set_thruster_flare(active: bool, intensity: float = 1.0) -> void:
+	_thruster_active = active
+	_thruster_intensity = intensity
 	if _thruster_flare != null:
-		_thruster_flare.visible = active
+		_thruster_flare.visible = active or (_is_hover and not _legs_broken and not _ejected)
+		if active:
+			_pulse_thruster_jets(float(Time.get_ticks_msec()) * 0.001, intensity)
+
+
+func uses_plasma_thrusters() -> bool:
+	return _thruster_plasma
+
+
+func get_thruster_world_pos() -> Vector3:
+	if _thruster_flare != null and is_instance_valid(_thruster_flare):
+		return _thruster_flare.global_position
+	return to_global(Vector3(0.0, 0.92, -0.46))
 
 
 func reset_pose(smooth_dur: float = 0.0) -> void:

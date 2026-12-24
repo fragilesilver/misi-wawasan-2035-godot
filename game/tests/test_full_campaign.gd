@@ -740,6 +740,31 @@ func _ready() -> void:
 	vfx_holder.free()
 	_assert(v72_tex_ok and v72_meshes_ok and v72_spawn_ok,
 		"v7.2.0 Vfx3DLib 10 procedural 3D weapon VFX textures, crossed-quad meshes & live bursts verified")
+
+	# 5x. Verify v7.3.0 Upgraded Mech Thrusters (Plasma/Fire textures + rig plumes) & Dynamic Random Battle Camera + Zoom
+	var thr_tex_ok := Vfx3DLib.get_tex("thruster_plasma") != null and Vfx3DLib.get_tex("thruster_fire") != null
+	var rig_hover := MechRig3D.new()
+	var rig_heavy := MechRig3D.new()
+	add_child(rig_hover)
+	add_child(rig_heavy)
+	rig_hover.build_from_config({"body_key": "body_perahu", "legs_key": "legs_hover", "leg_class": "HOVER", "backpack_key": "backpack_turbo"})
+	rig_heavy.build_from_config({"body_key": "body_besi", "legs_key": "legs_heavy", "leg_class": "HEAVY", "backpack_key": "backpack_reactor"})
+	rig_hover.animate_walk(0.5)
+	rig_heavy.animate_walk(0.5)
+	var thr_rigs_ok := rig_hover.uses_plasma_thrusters() and not rig_heavy.uses_plasma_thrusters() \
+		and rig_hover._thruster_jets.size() == 4 and rig_heavy._thruster_jets.size() == 3 \
+		and rig_hover._thruster_flare.visible and rig_heavy._thruster_flare.visible
+	rig_hover.free()
+	rig_heavy.free()
+	var st_v73 := b_vet.stage_3d
+	var pose_close := st_v73.compute_cutaway_camera_pose(Vector3(0, 0, 0), Vector3(4.8, 0, 0), 4, 0.72, int(WeaponData.Family.RAIL))
+	var pose_wide := st_v73.compute_cutaway_camera_pose(Vector3(0, 0, 0), Vector3(4.8, 0, 0), 4, 1.32, int(WeaponData.Family.RAIL))
+	var cam_ok := BattleStage3D.CUTAWAY_ANGLES.size() == 6 \
+		and float(pose_close["fov"]) < float(pose_wide["fov"]) \
+		and SaveMgr.settings.has("battle_cam") and SaveMgr.settings.has("cam_zoom") \
+		and BattleStage3D.get_zoom_preset_mult("CLOSE") < BattleStage3D.get_zoom_preset_mult("WIDE")
+	_assert(thr_tex_ok and thr_rigs_ok and cam_ok,
+		"v7.3.0 MechRig3D Plasma/Fire thrusters (4-jet hover / 3-jet heavy) & 6-angle Dynamic Camera + Zoom verified")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()

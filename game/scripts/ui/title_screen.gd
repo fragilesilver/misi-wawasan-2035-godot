@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	header.add_child(sub)
 
 	var tag := Label.new()
-	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 PS1 3D EDITION  ·  v7.2"
+	tag.text = "SKUADRON ENGGANG  ·  640x480 H700 PS1 3D EDITION  ·  v7.3"
 	tag.position = Vector2(0, 88)
 	tag.size = Vector2(564, 18)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

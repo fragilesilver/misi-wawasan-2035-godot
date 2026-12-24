@@ -575,16 +575,19 @@ func _refresh() -> void:
 			_tbl_lhdr = "Setting"
 			_tbl_rhdr = "Value"
 			_tbl_sel = sub_idx
+			var bc := String(SaveMgr.settings.get("battle_cam", "DYNAMIC"))
+			var cz := String(SaveMgr.settings.get("cam_zoom", "NORMAL"))
 			var opt_pairs := [
-				["Graphics Engine", gm], ["Battle Cutaways", cm], ["BGM Volume", "%d%%" % bv],
-				["SFX Volume", "%d%%" % sv], ["Face Buttons", ab], ["Difficulty", df], ["Enemy Speed", es]
+				["Graphics Engine", gm], ["Battle Cutaways", cm], ["Battle Camera", bc], ["Camera Zoom", cz],
+				["BGM Volume", "%d%%" % bv], ["SFX Volume", "%d%%" % sv], ["Face Buttons", ab],
+				["Difficulty", df], ["Enemy Speed", es]
 			]
 			for i in range(opt_pairs.size()):
 				var val_s: String = opt_pairs[i][1]
 				_tbl_rows.append({"left": opt_pairs[i][0], "right": "< %s >" % val_s if i == sub_idx else val_s, "rcol": Color("#6FFFE9") if i == sub_idx else Color("#FDE047")})
 			_portrait.texture = load("res://assets/portraits/portrait_hadi.png")
 			_right_meta = "SAVED IN user://saves/settings.json"
-			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n- GRAPHICS: 3D_PS1 (Sculpted 3D Wanzers + L2/R2 Orbit) or 2D_PIXEL.\n- CUTAWAYS & SPEED: Tune pacing (hold [A] in battle to 2x fast-forward).\n- FACE BUTTONS: South=OK (PortMaster) or East=OK (Anbernic printed 'A').\n- DIFFICULTY: STANDARD / ACE / VETERAN."
+			_right_lbl.text = "H700 HANDHELD PREFERENCES\n\n- BATTLE CAM: DYNAMIC (6 random combat angles; press [X] live in battle!) or CLASSIC.\n- CAMERA ZOOM: CLOSE / NORMAL / WIDE (or hold [L2]/[R2] in combat cutaways).\n- GRAPHICS: 3D_PS1 or 2D_PIXEL.\n- FACE BUTTONS: South=OK or East=OK."
 			_prompt_lbl.text = "[Up/Down] Setting  [Left/Right/A] Change  [B] Save & Back"
 
 		Mode.SAVE_SLOTS:
@@ -825,9 +828,9 @@ func _input(event: InputEvent) -> void:
 
 		Mode.OPTIONS:
 			if event.is_action_pressed("move_up"):
-				sub_idx = (sub_idx - 1 + 7) % 7; AudioMgr.play_ui("sfx_ui_cursor"); _refresh()
+				sub_idx = (sub_idx - 1 + 9) % 9; AudioMgr.play_ui("sfx_ui_cursor"); _refresh()
 			elif event.is_action_pressed("move_down"):
-				sub_idx = (sub_idx + 1) % 7; AudioMgr.play_ui("sfx_ui_cursor"); _refresh()
+				sub_idx = (sub_idx + 1) % 9; AudioMgr.play_ui("sfx_ui_cursor"); _refresh()
 			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("btn_a"):
 				var step := -1 if event.is_action_pressed("move_left") else 1
 				if sub_idx == 0:
@@ -839,19 +842,27 @@ func _input(event: InputEvent) -> void:
 					var ci := modes.find(String(SaveMgr.settings["cutaway_mode"]))
 					SaveMgr.settings["cutaway_mode"] = modes[(maxi(0, ci) + step + 3) % 3]
 				elif sub_idx == 2:
+					var cmodes := ["DYNAMIC", "CLASSIC"]
+					var bmi := cmodes.find(String(SaveMgr.settings.get("battle_cam", "DYNAMIC")))
+					SaveMgr.settings["battle_cam"] = cmodes[(maxi(0, bmi) + step + 2) % 2]
+				elif sub_idx == 3:
+					var zmodes := ["CLOSE", "NORMAL", "WIDE"]
+					var zi := zmodes.find(String(SaveMgr.settings.get("cam_zoom", "NORMAL")))
+					SaveMgr.settings["cam_zoom"] = zmodes[(maxi(0, zi) + step + 3) % 3]
+				elif sub_idx == 4:
 					var vols := [0.0, 0.3, 0.6, 1.0]
 					var bi := vols.find(float(SaveMgr.settings["bgm_volume"]))
 					SaveMgr.settings["bgm_volume"] = vols[((bi if bi >= 0 else 3) + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
-				elif sub_idx == 3:
+				elif sub_idx == 5:
 					var vols2 := [0.0, 0.3, 0.6, 1.0]
 					var si := vols2.find(float(SaveMgr.settings["sfx_volume"]))
 					SaveMgr.settings["sfx_volume"] = vols2[((si if si >= 0 else 3) + step + 4) % 4]
 					AudioMgr.apply_volume_settings()
-				elif sub_idx == 4:
+				elif sub_idx == 6:
 					SaveMgr.settings["swap_ab"] = not bool(SaveMgr.settings.get("swap_ab", false))
 					SaveMgr.apply_input_settings()
-				elif sub_idx == 5:
+				elif sub_idx == 7:
 					var diffs := ["STANDARD", "ACE", "VETERAN"]
 					var di := diffs.find(String(SaveMgr.settings.get("difficulty", "STANDARD")))
 					SaveMgr.settings["difficulty"] = diffs[(maxi(0, di) + step + 3) % 3]

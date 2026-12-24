@@ -1104,6 +1104,8 @@ func _pause_options() -> Array[String]:
 		"HOW TO PLAY (MANUAL)",
 		"GRAPHICS: %s" % String(SaveMgr.settings.get("graphics_mode", "3D_PS1")),
 		"CUTAWAY MODE: %s" % String(SaveMgr.settings.get("cutaway_mode", "FULL")),
+		"BATTLE CAM: %s" % String(SaveMgr.settings.get("battle_cam", "DYNAMIC")),
+		"CAM ZOOM: %s" % String(SaveMgr.settings.get("cam_zoom", "NORMAL")),
 		"ENEMY SPEED: %s" % String(SaveMgr.settings.get("enemy_speed", "NORMAL")),
 		"QUICK-SUSPEND & EXIT",
 		"RESTART MISSION",
@@ -1206,34 +1208,48 @@ func _handle_pause_menu(event: InputEvent) -> void:
 				AudioMgr.play_ui("sfx_ui_tab")
 				_render_pause_menu(_pause_options())
 			5:
+				var cmodes := ["DYNAMIC", "CLASSIC"]
+				var bmi := cmodes.find(String(SaveMgr.settings.get("battle_cam", "DYNAMIC")))
+				SaveMgr.settings["battle_cam"] = cmodes[(maxi(0, bmi) + 1) % 2]
+				SaveMgr.save_settings()
+				AudioMgr.play_ui("sfx_ui_tab")
+				_render_pause_menu(_pause_options())
+			6:
+				var zmodes := ["CLOSE", "NORMAL", "WIDE"]
+				var zi := zmodes.find(String(SaveMgr.settings.get("cam_zoom", "NORMAL")))
+				SaveMgr.settings["cam_zoom"] = zmodes[(maxi(0, zi) + 1) % 3]
+				SaveMgr.save_settings()
+				AudioMgr.play_ui("sfx_ui_tab")
+				_render_pause_menu(_pause_options())
+			7:
 				var spds := ["NORMAL", "FAST"]
 				var ei := spds.find(String(SaveMgr.settings.get("enemy_speed", "NORMAL")))
 				SaveMgr.settings["enemy_speed"] = spds[(ei + 1) % 2]
 				SaveMgr.save_settings()
 				AudioMgr.play_ui("sfx_ui_tab")
 				_render_pause_menu(_pause_options())
-			6:
+			8:
 				_action_box.visible = false
 				SaveMgr.save_quick_suspend(build_quick_snapshot())
 				AudioMgr.play_ui("sfx_bnet_unlock")
 				SceneRouter.goto("title")
-			7:
+			9:
 				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_confirm")
 				GameState.pending_quick_state.clear()
 				SceneRouter.goto("battle")
-			8:
+			10:
 				_action_box.visible = false
 				AudioMgr.play_ui("sfx_ui_cancel")
 				SceneRouter.goto("hub")
-			9:
+			11:
 				_action_box.visible = false
 				state = State.CURSOR_FREE
 				_refresh_hud()
 
 
 func _resize_action_box(row_count: int, row_h: float) -> void:
-	var h := clampf(float(row_count) * row_h + 32.0, 92.0, 232.0)
+	var h := clampf(float(row_count) * row_h + 32.0, 92.0, 272.0)
 	_action_box.size.y = h
 	_action_list.size.y = h - 8.0
 	for ch in _action_box.get_children():

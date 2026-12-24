@@ -345,4 +345,64 @@ function fireRamp(t) {
   writePng('vfx_shockwave_ring.png', W, H, buf);
 }
 
-console.log('Generated 10 v7.2 procedural 3D weapon VFX textures in', OUT);
+// 11. vfx_thruster_plasma.png (256x128) - Electric ion/plasma jet with violet Mach diamonds & cyan outer cone (Ref 1 & 2!)
+{
+  const W = 256, H = 128, buf = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);          // 0 nozzle mouth -> 1 trailing tip
+      const v = (y / (H - 1)) * 2 - 1; // -1..1 across jet width
+      const jetW = 0.56 * Math.pow(1.0 - u * 0.65, 0.75) + 0.08;
+      const n = fbm(u * 10.0, v * 6.0 + 1.9, 4, 811);
+      const streak = 0.72 + 0.36 * fbm(u * 18.0, v * 12.0, 3, 823);
+      const radDist = Math.abs(v) / Math.max(0.06, jetW);
+      // Concentric Mach shock diamonds pulsing along the jet axis
+      const diamond = 0.5 + 0.5 * Math.cos(u * Math.PI * 6.5 - 0.5);
+      const machCore = Math.exp(-Math.pow(v / (0.20 * (1.0 - u * 0.55) + 0.04), 2.0)) * (0.45 + 0.55 * diamond) * Math.pow(1.0 - u, 0.75);
+      // Blinding white nozzle mouth glow
+      const nozzle = Math.exp(-Math.pow(u / 0.16, 1.5) - Math.pow(v / 0.36, 2.0));
+      // Smooth cyan outer ionized exhaust cone
+      const outer = Math.exp(-Math.pow(radDist, 1.85)) * Math.pow(1.0 - u, 0.58) * (0.68 + n * 0.45) * streak;
+      const edgeFade = clamp01(Math.min(u / 0.025, (1.0 - u) / 0.12, (1.0 - Math.abs(v)) / 0.10));
+      const sp = (u > 0.45 && u < 0.96 && Math.abs(v) < 0.55 && hash2(x >> 1, y >> 1, 853) > 0.994) ? 0.90 : 0.0;
+      const eCore = clamp01((nozzle * 1.35 + machCore * 0.95) * edgeFade);
+      const eOuter = clamp01((outer * 0.95 + sp) * edgeFade);
+      // Violet inner Mach band transitioning to electric cyan outer cone and blinding white nozzle
+      const violetBand = Math.exp(-Math.pow((Math.abs(v) - 0.18 * (1.0 - u * 0.5)) / 0.14, 2.0)) * Math.pow(1.0 - u, 0.9) * edgeFade;
+      const r = clamp01(0.18 * eOuter + 0.72 * violetBand + 1.0 * eCore);
+      const g = clamp01(0.84 * eOuter + 0.34 * violetBand + 0.98 * eCore);
+      const b = clamp01(1.00 * eOuter + 0.98 * violetBand + 1.0 * eCore);
+      const a = clamp01(Math.max(eCore, eOuter * 0.92, violetBand * 0.85) * 1.15);
+      setPx(buf, W, x, y, r, g, b, a);
+    }
+  }
+  writePng('vfx_thruster_plasma.png', W, H, buf);
+}
+
+// 12. vfx_thruster_fire.png (256x128) - Roaring multi-diamond chemical afterburner jet flame (Ref 3!)
+{
+  const W = 256, H = 128, buf = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);
+      const v = (y / (H - 1)) * 2 - 1;
+      const n1 = fbm(u * 9.0, v * 7.5 + 4.1, 5, 907);
+      const n2 = fbm(u * 18.0, v * 11.0 + n1 * 2.0, 4, 929);
+      const turb = n1 * 0.6 + n2 * 0.4;
+      const jetW = 0.50 * Math.pow(1.0 - u * 0.52, 0.65) + 0.12 * turb;
+      const d = Math.abs(v + (n1 - 0.5) * 0.24 * u) / Math.max(0.06, jetW);
+      const diamond = 0.55 + 0.45 * Math.cos(u * Math.PI * 8.0);
+      const body = clamp01((1.0 - Math.pow(d, 1.45) + (turb - 0.42) * 0.78) * Math.pow(1.0 - u * 0.75, 0.75));
+      const core = Math.exp(-Math.pow(v / 0.22, 2.0)) * Math.pow(1.0 - u, 0.85) * diamond;
+      const nozzle = Math.exp(-Math.pow(u / 0.18, 1.5) - Math.pow(v / 0.32, 2.0));
+      const edgeFade = clamp01(Math.min(u / 0.025, (1.0 - u) / 0.10, (1.0 - Math.abs(v)) / 0.10));
+      const heat = clamp01((body * 0.72 + core * 0.68 + nozzle * 0.95) * edgeFade);
+      const [r, g, b] = fireRamp(Math.pow(heat, 0.84));
+      const a = clamp01(Math.pow(clamp01((body + nozzle) * edgeFade), 0.76) * 1.18);
+      setPx(buf, W, x, y, r, g, b, a);
+    }
+  }
+  writePng('vfx_thruster_fire.png', W, H, buf);
+}
+
+console.log('Generated 12 v7.2/v7.3 procedural 3D weapon & thruster VFX textures in', OUT);

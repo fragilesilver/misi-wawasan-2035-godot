@@ -16,6 +16,8 @@ const VFX_TEXTURES := {
 	"spark": "vfx_spark_streak.png",
 	"slash": "vfx_slash_crescent.png",
 	"ring": "vfx_shockwave_ring.png",
+	"thruster_plasma": "vfx_thruster_plasma.png",
+	"thruster_fire": "vfx_thruster_fire.png",
 }
 
 static var _tex_cache: Dictionary = {}
@@ -663,3 +665,12 @@ static func spawn_spark_mote(root: Node3D, pos: Vector3, col: Color, sz: float =
 	tw.tween_property(mi, "scale", Vector3(sz * 0.25, sz * 0.25, sz * 0.25), dur)
 	tw.parallel().tween_property(m, "albedo_color:a", 0.0, dur)
 	tw.finished.connect(mi.queue_free)
+
+
+static func spawn_thruster_wake(root: Node3D, pos: Vector3, back_dir: Vector3, is_plasma: bool = true, speed: float = 1.0) -> void:
+	_ensure_rng()
+	var dir := back_dir.normalized() if back_dir.length_squared() > 0.001 else Vector3(0, 0, -1)
+	var spark_col := Color("#38BDF8") if is_plasma else Color("#FDBA74")
+	var smoke_col := Color(0.58, 0.86, 1.0, 0.34) if is_plasma else Color(0.84, 0.80, 0.76, 0.42)
+	spawn_spark_shower(root, pos, spark_col, 3, dir * 1.15 + Vector3(0, -0.18, 0), 0.36, speed)
+	spawn_smoke_puff(root, pos + dir * 0.24, smoke_col, 0.42, speed)
