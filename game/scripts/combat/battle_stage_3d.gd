@@ -96,6 +96,12 @@ var _cut_angle_idx: int = -1
 var _cut_zoom_mult: float = 1.0
 var _cut_badge_ttl: float = 0.0
 var _map_zoom_cur: float = 1.0
+var _dmg_smoke_acc: float = 0.0
+var _flyover_active: bool = false
+var _flyover_skip: bool = false
+var _victory_orbit: bool = false
+var _victory_center: Vector3 = Vector3(8.8, 0.8, 8.8)
+var _victory_angle: float = 0.65
 
 
 func _ready() -> void:
@@ -277,6 +283,10 @@ func _make_lbl(pos: Vector2, sz: Vector2, col: Color, fsize: int) -> Label:
 
 
 func _input(event: InputEvent) -> void:
+	if _flyover_active and (event.is_action_pressed("btn_a") or event.is_action_pressed("btn_b") or event.is_action_pressed("btn_start")):
+		_flyover_skip = true
+		get_viewport().set_input_as_handled()
+		return
 	if not _in_cutaway:
 		return
 	if event.is_action_pressed("btn_y"):
@@ -677,6 +687,19 @@ func _build_horizon_props(district: String) -> void:
 				_add_prop_cyl(ja, 0.28, 0.34, 4.8, Vector3(-1.8, 2.4, dz * 1.35), ivory_mat, 6)
 				_add_prop_sphere(ja, 0.36, 0.52, Vector3(-1.8, 4.9, dz * 1.35), gold_dome, 6)
 
+			# 6. Animated Living Brunei: Gliding Kampong Ayer Perahu Tambang Water Taxis!
+			for ti in range(2):
+				var taxi := Node3D.new()
+				taxi.position = Vector3(4.0 + float(ti) * 8.0, 0.10, -2.0 if ti == 0 else 19.6)
+				_map_root.add_child(taxi)
+				_add_prop_box(taxi, Vector3(1.65, 0.24, 0.58), Vector3(0, 0.12, 0), wood_mat)
+				_add_prop_box(taxi, Vector3(0.95, 0.32, 0.54), Vector3(-0.08, 0.38, 0), gold_dome)
+				_add_prop_box(taxi, Vector3(0.14, 0.14, 0.14), Vector3(0.76, 0.26, 0), window_glow)
+				_animated_landmarks.append({
+					"node": taxi, "kind": "taxi", "phase": float(ti) * 3.1,
+					"base_z": -2.0 if ti == 0 else 19.6, "dir": 1.0 if ti == 0 else -1.0
+				})
+
 			# 6. Mercu Dirgahayu 60 Golden Waterfront Monument Arch (South-East Promenade!)
 			var md := Node3D.new()
 			md.position = Vector3(20.4, 0.0, 13.8)
@@ -756,6 +779,14 @@ func _build_horizon_props(district: String) -> void:
 			_add_prop_box(cr, Vector3(0.45, 5.8, 0.45), Vector3(0, 2.9, 1.6), roof_red)
 			_add_prop_box(cr, Vector3(5.6, 0.52, 0.65), Vector3(-1.4, 5.6, 0), gold_dome)
 			_add_prop_box(cr, Vector3(2.2, 1.4, 3.6), Vector3(0.8, 0.7, 0), dark_bldg)
+			# 5. Blinking Aviation Warning Beacons atop Champion-IX Flare Derrick & KB Port Crane!
+			var bcn_mat := StandardMaterial3D.new()
+			bcn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bcn_mat.albedo_color = Color("#EF4444")
+			var b1 := _add_prop_sphere(fl, 0.22, 0.22, Vector3(0, 7.2, 0), bcn_mat, 6)
+			var b2 := _add_prop_sphere(cr, 0.24, 0.24, Vector3(-3.8, 6.0, 0), bcn_mat, 6)
+			_animated_landmarks.append({"node": b1, "kind": "beacon", "phase": 0.0})
+			_animated_landmarks.append({"node": b2, "kind": "beacon", "phase": 1.6})
 
 		"TUTONG":
 			# 1. Tasek Merimbun Heritage Malay Lake Pavilion & Lantern Jetty (North edge!)
@@ -796,10 +827,11 @@ func _build_horizon_props(district: String) -> void:
 			_add_prop_box(tm, Vector3(3.8, 0.85, 5.8), Vector3(0, 2.0, 0), roof_red)
 			_add_prop_box(tm, Vector3(0.14, 0.55, 4.2), Vector3(1.52, 1.0, 0), window_glow)
 
-			# 5. Weeping Peat-Swamp Trees
+			# 5. Weeping Peat-Swamp Trees + Circling Bornean Hornbills (Burung Enggang!)
 			for tp in [Vector3(-4.8, 0, -3.5), Vector3(19.5, 0, -2.0)]:
 				_add_prop_cyl(_map_root, 0.32, 0.52, 3.6, tp + Vector3(0, 1.8, 0), wood_mat, 6)
 				_add_prop_sphere(_map_root, 2.0, 2.2, tp + Vector3(0, 3.8, 0), foliage, 7)
+			_spawn_ambient_hornbills(ivory_mat, dark_bldg, gold_dome, 2)
 
 		"TEMBURONG":
 			# 1. Ulu Temburong Iconic 60m Steel Canopy Observation Tower (North-West!)
@@ -848,11 +880,36 @@ func _build_horizon_props(district: String) -> void:
 			_add_prop_box(ba, Vector3(1.2, 0.85, 5.2), Vector3(0, 4.2, 0), gold_dome)
 			_add_prop_sphere(ba, 0.68, 0.85, Vector3(0, 4.95, 0), gold_dome, 8)
 
-			# 5. Towering Bornean Dipterocarp Rainforest Giants framing the perimeter!
+			# 5. Towering Bornean Dipterocarp Rainforest Giants + Circling Hornbills (Burung Enggang!)
 			for tp in [Vector3(-4.8, 0, -2.5), Vector3(-4.8, 0, 16.5), Vector3(10.5, 0, -5.2), Vector3(21.5, 0, 2.5)]:
 				_add_prop_cyl(_map_root, 0.36, 0.62, 5.0, tp + Vector3(0, 2.5, 0), wood_mat, 6)
 				_add_prop_sphere(_map_root, 2.3, 2.4, tp + Vector3(0, 5.2, 0), foliage, 7)
 				_add_prop_sphere(_map_root, 1.65, 1.7, tp + Vector3(0.9, 6.2, -0.5), foliage_hi, 7)
+			_spawn_ambient_hornbills(ivory_mat, dark_bldg, gold_dome, 3)
+
+
+func _spawn_ambient_hornbills(ivory_mat: Material, dark_mat: Material, gold_mat: Material, count: int) -> void:
+	for hi in range(count):
+		var bird := Node3D.new()
+		_map_root.add_child(bird)
+		# Sleek black body, white tail, golden hornbill casque beak & twin flapping wings
+		_add_prop_box(bird, Vector3(0.18, 0.14, 0.52), Vector3.ZERO, dark_mat)
+		_add_prop_box(bird, Vector3(0.14, 0.08, 0.32), Vector3(0, 0.0, -0.34), ivory_mat)
+		_add_prop_box(bird, Vector3(0.10, 0.14, 0.26), Vector3(0, 0.06, 0.34), gold_mat)
+		var lw := Node3D.new()
+		lw.position = Vector3(-0.08, 0.04, 0.04)
+		bird.add_child(lw)
+		_add_prop_box(lw, Vector3(0.72, 0.04, 0.32), Vector3(-0.36, 0, 0), dark_mat)
+		_add_prop_box(lw, Vector3(0.28, 0.042, 0.16), Vector3(-0.48, 0, -0.06), ivory_mat)
+		var rw := Node3D.new()
+		rw.position = Vector3(0.08, 0.04, 0.04)
+		bird.add_child(rw)
+		_add_prop_box(rw, Vector3(0.72, 0.04, 0.32), Vector3(0.36, 0, 0), dark_mat)
+		_add_prop_box(rw, Vector3(0.28, 0.042, 0.16), Vector3(0.48, 0, -0.06), ivory_mat)
+		_animated_landmarks.append({
+			"node": bird, "kind": "hornbill", "lw": lw, "rw": rw,
+			"phase": float(hi) * 2.1, "radius": 6.4 + float(hi) * 2.2, "alt": 6.0 + float(hi) * 0.7
+		})
 
 
 func _add_prop_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -1017,11 +1074,35 @@ func _update_3d_landmarks_and_weather(delta: float) -> void:
 		if not is_instance_valid(n):
 			continue
 		var ph: float = float(lm["phase"])
-		if String(lm["kind"]) == "pumpjack":
+		var kind := String(lm["kind"])
+		if kind == "pumpjack":
 			n.rotation_degrees.z = sin(_time * 1.9 + ph) * 18.0
-		elif String(lm["kind"]) == "flare":
+		elif kind == "flare":
 			var fl_sc := 0.88 + 0.24 * sin(_time * 11.0)
 			n.scale = Vector3(fl_sc, 0.9 + 0.3 * cos(_time * 9.0), fl_sc)
+		elif kind == "taxi":
+			var dir_x := float(lm.get("dir", 1.0))
+			var x_pos := wrapf(8.5 + (_time * 1.35 * dir_x) + ph * 3.0, -3.5, 22.0)
+			n.position = Vector3(x_pos, 0.10 + sin(_time * 3.4 + ph) * 0.04, float(lm.get("base_z", -2.0)))
+			n.rotation.y = 0.0 if dir_x > 0.0 else PI
+		elif kind == "beacon":
+			n.visible = (fmod(_time * 1.8 + ph, 1.0) < 0.45)
+		elif kind == "hornbill":
+			var ang := _time * 0.34 + ph
+			var rad := float(lm.get("radius", 7.0))
+			var alt := float(lm.get("alt", 6.4))
+			var cx := 8.8 + cos(ang) * rad
+			var cz := 8.8 + sin(ang) * rad
+			n.position = Vector3(cx, alt + sin(_time * 1.6 + ph) * 0.35, cz)
+			n.rotation.y = -ang
+			n.rotation.z = -0.18
+			var flap := sin(_time * 7.2 + ph) * 0.46
+			var lw: Node3D = lm.get("lw", null)
+			var rw: Node3D = lm.get("rw", null)
+			if lw != null and is_instance_valid(lw):
+				lw.rotation.z = flap
+			if rw != null and is_instance_valid(rw):
+				rw.rotation.z = -flap
 
 	for wp in _weather_particles:
 		var mi: MeshInstance3D = wp["node"]
@@ -1114,6 +1195,7 @@ func animate_unit_walk_3d(u: MechUnit, step_tile: Vector2i, step_dur: float) -> 
 	if back_dir.length_squared() < 0.01:
 		back_dir = -rig.global_transform.basis.z
 	rig.set_thruster_flare(true, 1.28 if rig._is_hover else 1.08)
+	AudioMgr.play_sfx("sfx_mech_thruster_boost", 0.08, 0.14 if rig._is_hover else -0.06)
 	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(rig, "position", dst, total)
 	var elapsed := 0.0
@@ -1176,10 +1258,61 @@ func focus_tile(c: Vector2i) -> void:
 
 
 func snap_camera_to_tile(c: Vector2i) -> void:
+	_victory_orbit = false
 	_cam_target_focus = grid_to_world_3d(c)
 	_cam_focus = _cam_target_focus
 	_cam_yaw = _cam_target_yaw
 	_update_tactical_camera()
+
+
+func play_intro_flyover(target_tile: Vector2i) -> void:
+	if not visible or String(SaveMgr.settings.get("cutaway_mode", "FULL")) == "SKIP":
+		snap_camera_to_tile(target_tile)
+		return
+	_flyover_active = true
+	_flyover_skip = false
+	var end_focus := grid_to_world_3d(target_tile)
+	var start_pos := Vector3(16.5, 9.2, -1.5)
+	var start_look := Vector3(8.5, 2.2, 2.5)
+	var end_dist := 14.6 * get_zoom_preset_mult(String(SaveMgr.settings.get("cam_zoom", "NORMAL")))
+	var end_h := 10.6 * get_zoom_preset_mult(String(SaveMgr.settings.get("cam_zoom", "NORMAL")))
+	var end_pos := end_focus + Vector3(sin(_cam_yaw) * end_dist, end_h, cos(_cam_yaw) * end_dist)
+	var end_look := end_focus + Vector3(0.0, 0.35, 0.0)
+	var dur := 1.25 / (1.8 if String(SaveMgr.settings.get("cutaway_mode", "FULL")) == "FAST" else 1.0)
+	var el := 0.0
+	while el < dur and not _flyover_skip:
+		var t := clampf(el / maxf(0.01, dur), 0.0, 1.0)
+		var sm := t * t * (3.0 - 2.0 * t)
+		_cam.position = start_pos.lerp(end_pos, sm)
+		_cam.look_at(start_look.lerp(end_look, sm), Vector3.UP)
+		await get_tree().process_frame
+		el += get_process_delta_time()
+	_flyover_active = false
+	snap_camera_to_tile(target_tile)
+
+
+func start_victory_orbit(units: Array[MechUnit]) -> void:
+	var sum := Vector3.ZERO
+	var cnt := 0
+	for u in units:
+		if u.team == MechUnit.Team.PLAYER and u.is_alive():
+			var rig: MechRig3D = _rigs.get(u.unit_id, null)
+			if rig != null and is_instance_valid(rig):
+				rig.pose_victory()
+				sum += rig.position
+				cnt += 1
+	if cnt > 0:
+		_victory_center = sum / float(cnt) + Vector3(0.0, 0.9, 0.0)
+	_victory_angle = _cam_yaw
+	_victory_orbit = true
+	_overlay_3d_root.visible = false
+	_screen_overlay.visible = false
+
+
+func stop_victory_orbit() -> void:
+	_victory_orbit = false
+	_overlay_3d_root.visible = true
+	_screen_overlay.visible = true
 
 
 static func get_zoom_preset_mult(zoom_name: String) -> float:
@@ -1208,11 +1341,26 @@ func _process(delta: float) -> void:
 		wm.uv1_offset.y = fmod(_time * 0.07, 1.0)
 	_update_3d_landmarks_and_weather(delta)
 
-	# Idle animation on all live 3D Wanzer rigs
+	# Idle animation + persistent battle damage smoke & short-circuit sparks on live damaged rigs!
+	_dmg_smoke_acc += delta
+	var emit_dmg := (_dmg_smoke_acc >= 0.46)
+	if emit_dmg:
+		_dmg_smoke_acc = 0.0
 	for uid in _rigs.keys():
 		var rig: MechRig3D = _rigs[uid]
 		if is_instance_valid(rig) and rig.visible:
 			rig.animate_idle(_time + float(uid.hash() % 11) * 0.3)
+			if emit_dmg and rig.is_battle_damaged():
+				Vfx3DLib.spawn_damage_smoke_spark(_vfx_3d_root, rig.get_center_world_pos() + Vector3(0, 0.15, 0), _rng.randf() < 0.42)
+
+	if _flyover_active:
+		return
+
+	if _victory_orbit:
+		_victory_angle += delta * 0.42
+		_cam.position = _victory_center + Vector3(sin(_victory_angle) * 6.8, 3.2, cos(_victory_angle) * 6.8)
+		_cam.look_at(_victory_center, Vector3.UP)
+		return
 
 	if _in_cutaway:
 		# Smoothly drain FM3 crimson-red trailing damage bars after a brief impact hold!
@@ -1683,21 +1831,22 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 	if a_rig == null or t_rig == null:
 		return
 
-	# Skill Chain Cut-In Banner (held long enough to read clearly!)
+	# Skill Chain Cut-In Banner (with expressive pilot radio callout!)
 	var skills: Array = res.get("triggered_skills", [])
 	if not skills.is_empty():
-		var chain_txt := " >> " + " -> ".join(skills) + (" (CHAIN x%d!)" % skills.size() if skills.size() > 1 else "!")
+		var callout := _pilot_chain_callout(actor, skills.size())
+		var chain_txt := " >> " + " -> ".join(skills) + (" (CHAIN x%d!)" % skills.size() if skills.size() > 1 else "!") + callout
 		await _show_cut_banner(actor, chain_txt, Color("#FFF0B3"))
 		AudioMgr.play_sfx("sfx_ui_skill_chain", 0.02, float(skills.size() - 1) * 0.12)
 		_spawn_3d_ring(a_rig.get_center_world_pos(), Color("#6FFFE9"), 1.2)
-		await _wait(0.78)
+		await _wait(0.84)
 
 	var is_left_wpn := (actor.l_weapon == weapon and actor.r_weapon != weapon)
 	var is_heavy_wpn := (weapon.family == WeaponData.Family.MELEE or weapon.family == WeaponData.Family.RAIL or weapon.family == WeaponData.Family.MISSILE)
 
-	# Heavy Wanzer Pre-Shot Aiming Stance & Hydraulic Brace (authentic FM3 anticipation!)
+	# Heavy Wanzer Pre-Shot Aiming Stance & Hydraulic Servo Lock!
 	a_rig.pose_aim_stance(is_left_wpn, int(weapon.family), 0.32 / _speed())
-	AudioMgr.play_sfx("sfx_mech_step_wood", 0.04, -0.18)
+	AudioMgr.play_sfx("sfx_mech_servo_aim", 0.06, -0.06 if is_heavy_wpn else 0.06)
 	if weapon.family == WeaponData.Family.RAIL:
 		_spawn_3d_rail_charge(a_rig.get_muzzle_world_pos(is_left_wpn), t_rig.get_center_world_pos())
 	await _wait(0.42)
@@ -1707,7 +1856,7 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 		var dir := (t_rig.position - a_rig.position).normalized()
 		var lunge_pos := t_rig.position - dir * 1.12
 		a_rig.set_thruster_flare(true, 1.65)
-		AudioMgr.play_sfx("sfx_mech_hover", 0.04, 0.15)
+		AudioMgr.play_sfx("sfx_mech_thruster_boost", 0.04, 0.18)
 		Vfx3DLib.spawn_thruster_wake(_vfx_3d_root, a_rig.get_thruster_world_pos(), -dir, a_rig.uses_plasma_thrusters(), _speed())
 		_spawn_3d_smoke_puff(a_rig.position + Vector3(0, 0.15, 0), Color("#CBD5E1"), 0.75)
 		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1837,23 +1986,31 @@ func _animate_volley_3d(actor: MechUnit, target: MechUnit, weapon: WeaponData, r
 	if t_rig.visible and not bool(res.get("target_destroyed", false)):
 		t_rig.reset_pose(0.22 / _speed())
 
-	# Part Destruction / Ejection / Total Explosion drama (weighty pauses & flying armor debris!)
+	# Part Destruction / Severed Flying 3D Limb / Ejection / Total Explosion drama!
 	var broken: Array = res.get("broken_parts", [])
 	for bp in broken:
+		var bp_str := String(bp)
+		AudioMgr.play_sfx("sfx_limb_shear")
 		AudioMgr.play_sfx("sfx_part_break")
-		_spawn_3d_explosion(t_rig.get_center_world_pos(), 1.35)
-		_spawn_3d_debris(t_rig.get_center_world_pos(), Color("#94A3B8"), 10)
+		var limb_off := Vector3(-0.48 if bp_str == "l_arm" else (0.48 if bp_str == "r_arm" else 0.0), 0.18 if bp_str != "legs" else -0.35, 0.0)
+		var limb_origin := t_rig.get_center_world_pos() + limb_off
+		Vfx3DLib.spawn_severed_limb(_vfx_3d_root, limb_origin, t_rig.get_primary_color(), t_rig.get_dark_color(), _speed())
+		_spawn_3d_explosion(limb_origin, 1.35)
+		_spawn_3d_debris(limb_origin, Color("#94A3B8"), 10)
+		# Immediately rebuild rig so the severed arm/legs visibly detach right as the chunk flies away!
+		t_rig.build_from_unit(target)
 		t_rig.play_heavy_knockback(true, _speed())
 		var sp := _cam.unproject_position(t_rig.get_center_world_pos())
-		_add_stacked_popup(sp + Vector2(-46, -52), "%s DESTROYED!" % String(bp).to_upper(), Color("#EF4444"), 13)
-		_cam_shake_amp = 0.22
-		await _wait(0.55)
+		_add_stacked_popup(sp + Vector2(-46, -52), "%s SEVERED!" % bp_str.to_upper(), Color("#EF4444"), 13)
+		_cam_shake_amp = 0.24
+		await _wait(0.58)
 
 	if bool(res.get("pilot_ejected", false)):
 		AudioMgr.play_sfx("sfx_pilot_eject")
 		t_rig.build_from_unit(target)
 		_spawn_3d_ring(t_rig.get_center_world_pos() + Vector3(0, 0.8, 0), Color("#E6B84C"), 1.4)
-		await _show_cut_banner(target, "PILOT EJECTED!  INTACT FRAME READY FOR SALVAGE!", Color("#E6B84C"))
+		var ej_note := _pilot_eject_callout(actor)
+		await _show_cut_banner(target, "PILOT EJECTED!  INTACT SALVAGE READY!%s" % ej_note, Color("#E6B84C"))
 		await _wait(0.95)
 
 	if bool(res.get("target_destroyed", false)):
@@ -1999,6 +2156,32 @@ func _spawn_3d_explosion(pos: Vector3, scale_mult: float = 1.0, tint: Color = Co
 
 func _spawn_3d_ring(pos: Vector3, col: Color, scale_mult: float) -> void:
 	Vfx3DLib.spawn_shockwave_ring(_vfx_3d_root, pos, col, scale_mult, true, _speed())
+
+
+func _pilot_chain_callout(u: MechUnit, chain_n: int) -> String:
+	if chain_n < 2 or u.team != MechUnit.Team.PLAYER:
+		return ""
+	match u.unit_id:
+		"hadi": return "  'Locking in the chain!'"
+		"nura": return "  'Keeping the pressure on!'"
+		"surya": return "  'Steel on steel, full salvo!'"
+		"meiling": return "  'Harmonic sync confirmed!'"
+		"iskandar": return "  'Royal Guard precision!'"
+		"zaki": return "  'Canopy sightline locked!'"
+	return ""
+
+
+func _pilot_eject_callout(u: MechUnit) -> String:
+	if u.team != MechUnit.Team.PLAYER:
+		return ""
+	match u.unit_id:
+		"hadi": return "  [Hadi: 'Clean disable!']"
+		"nura": return "  [Nura: 'Salvage claw ready!']"
+		"surya": return "  [Surya: 'Chassis intact!']"
+		"meiling": return "  [Mei-Ling: 'No casualties!']"
+		"iskandar": return "  [Iskandar: 'Secured!']"
+		"zaki": return "  [Zaki: 'Target neutralized!']"
+	return ""
 
 
 func _show_cut_banner(unit: MechUnit, msg: String, col: Color) -> void:

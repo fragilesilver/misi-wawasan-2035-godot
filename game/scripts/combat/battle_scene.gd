@@ -1027,6 +1027,8 @@ func _finish_dialogue() -> void:
 		grid.highlight_deploy = deploy_zone.duplicate()
 		_show_phase_banner("PRE-BATTLE DEPLOY - SWAP SQUAD / [START] BEGIN", Color("#60A5FA"), 12, 0.95)
 		_refresh_hud()
+		if is_3d_mode() and stage_3d != null and DisplayServer.get_name() != "headless":
+			stage_3d.call_deferred("play_intro_flyover", grid.cursor_tile)
 		return
 	state = State.CURSOR_FREE
 	_show_phase_banner("TURN %02d - PLAYER PHASE" % turn_number, Color("#4CE0D2"))
@@ -1733,6 +1735,7 @@ func _execute_combat(attacker: MechUnit, defender: MechUnit, weapon: WeaponData)
 				AudioMgr.play_sfx(sup_w.sfx_fire)
 				VfxMgr.spawn_one_shot(self, sup_w.vfx_impact, defender.position + Vector2(0, -14))
 				_spawn_map_popup(defender.position, "LINK %s -%d!" % [sup_u.callsign, ldmg], Color("#6FFFE9"))
+				_show_phase_banner("LINK FIRE! %s: '%s' (-%d DMG)" % [sup_u.pilot_name, _pilot_link_callout(sup_u.unit_id), ldmg], Color("#6FFFE9"), 12, 1.05)
 				add_battle_log("LINK SUPPORT %s -> %s: -%d dmg" % [sup_u.callsign, defender.callsign, ldmg])
 
 	_sync_unit_transforms()
@@ -2076,6 +2079,8 @@ func _check_battle_end() -> bool:
 		_end_box.visible = true
 		_end_lbl.text = build_after_action_report(rank, earned_credits, escort_bonus, new_ribbon_names)
 		state = State.MISSION_END
+		if is_3d_mode() and stage_3d != null:
+			stage_3d.start_victory_orbit(units)
 		AudioMgr.stop_ambience()
 		AudioMgr.play_bgm("bgm_victory")
 		AudioMgr.play_ui("sfx_field_capture")
@@ -2208,13 +2213,15 @@ func _refresh_hud() -> void:
 		if ResourceLoader.exists(tgt.portrait_path):
 			_enemy_portrait.texture = load(tgt.portrait_path)
 		var prev := CombatCalculator.preview_exchange(selected_unit, tgt, active_weapon, grid)
-		var ctr_txt := "COUNTER: YES (%d AP)" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "COUNTER: NO COUNTER!"
+		var ctr_txt := "CTR:%dAP!" % int(prev["counter_ap"]) if bool(prev["can_counter"]) else "NO CTR"
 		var link_info := CombatCalculator.find_link_supporter(selected_unit, tgt, units)
-		var link_txt := "  LINK:+%s" % (link_info["unit"] as MechUnit).callsign if not link_info.is_empty() else ""
-		_preview_lbl.text = "%s (%s)%s\nHIT: %d%%   EST: %dx%d   ELEV:%+d%% FLANK:+%d%%\n%s   SHIELD: %d%%" % [
+		var link_txt := " +LINK:%s" % (link_info["unit"] as MechUnit).callsign if not link_info.is_empty() else ""
+		var coat_mult := CombatCalculator.get_coating_mult(tgt.coating, int(active_weapon.damage_type), tgt.hex_shield_hp > 0)
+		var coat_tag := " [WEAK x%.2f!]" % coat_mult if coat_mult > 1.05 else (" [RES x%.2f]" % coat_mult if coat_mult < 0.95 else "")
+		_preview_lbl.text = "%s (%s)%s\nHIT:%d%%  EST:%dx%d%s  ELV:%+d%% FLK:+%d%%\n%s  SHD:%d%%  COAT:%s" % [
 			tgt.callsign, tgt.pilot_name, link_txt, int(prev["hit_pct"]),
-			int(prev["est_per_hit"]), int(prev["hits"]), int(prev["elev_mod"]), int(prev["flank_mod"]),
-			ctr_txt, int(prev["shield_chance"])
+			int(prev["est_per_hit"]), int(prev["hits"]), coat_tag, int(prev["elev_mod"]), int(prev["flank_mod"]),
+			ctr_txt, int(prev["shield_chance"]), tgt.coating
 		]
 	elif state == State.ACTION_MENU:
 		var act_rows: Array[Dictionary] = []
@@ -2267,6 +2274,17 @@ func _draw_inspect_badges() -> void:
 		c.draw_rect(Rect2(0, ry, 100, 20), col, false, 1.0)
 		UiTheme.draw_shadow_text(c, Vector2(8, ry + 14), labels[i], 10, Color("#E2E8F0"))
 		UiTheme.draw_shadow_text(c, Vector2(54, ry + 14), "x%.2f" % mult, 10, col)
+
+
+func _pilot_link_callout(uid: String) -> String:
+	match uid:
+		"hadi": return "On your mark, firing!"
+		"nura": return "Covering your flank!"
+		"surya": return "Adding heavy fire!"
+		"meiling": return "Syncing follow-up pulse!"
+		"iskandar": return "Squadron volley, fire!"
+		"zaki": return "Taking the opening!"
+	return "Supporting fire!"
 
 
 func _draw_end_stamp() -> void:

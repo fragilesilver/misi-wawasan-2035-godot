@@ -26,7 +26,9 @@ const SKILL_IDS: Array[String] = [
 	"salvo", "brace", "guard", "revenge", "shatter", "snipe", "rush", "siphon"
 ]
 const PAINT_PALETTES: Array[String] = [
-	"hadi", "nura", "surya", "meiling", "iskandar", "zaki", "meridian", "hantu"
+	"hadi", "nura", "surya", "meiling", "iskandar", "zaki",
+	"diraja_gold", "temburong_camo", "seria_desert", "obsidian_spec", "kampong_teal", "crimson_ace",
+	"meridian", "hantu"
 ]
 const EQUIP_SLOTS: Array[Dictionary] = [
 	{"id": "BODY", "label": "Body Hull"},
@@ -378,7 +380,7 @@ func _build_list_rows(p: Dictionary) -> Array[Dictionary]:
 			String(ch["name"]), coat_name, rw_name, lw_name,
 			String(p["leg_class"]), String(bp["name"]),
 			"ON" if bool(p["shield"]) else "OFF",
-			String(p["palette"]).to_upper(),
+			FactionPalette.get_palette_label(String(p["palette"])),
 			"%d/%d" % [(p.get("skills", []) as Array).size(), 6 if bool(GameState.story_flags.get("choir_handshake", false)) else 4]
 		]
 		for i in range(EQUIP_SLOTS.size()):
@@ -531,6 +533,8 @@ func _draw_stat_table() -> void:
 			info_line = "Coating: " + String(cc.get(String(p.get("coating", "COMPOSITE")), cc["COMPOSITE"])["desc"])
 		elif row_idx == 5:
 			info_line = "Pack: " + String(GameState.get_pilot_backpack(p)["desc"])
+		elif row_idx == 7:
+			info_line = "Paint Shop: 14 Brunei & tactical liveries live on 3D turntable & battle!"
 	elif tab_mode == 1:
 		var sk_db := CampaignDatabase.get_skills()
 		var sd: SkillData = sk_db[SKILL_IDS[clampi(row_idx, 0, SKILL_IDS.size() - 1)]]

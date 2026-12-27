@@ -765,3 +765,61 @@ static func spawn_armor_ricochet(root: Node3D, hit_pos: Vector3, incoming_dir: V
 	for d_i in range(dust_cnt):
 		var d_off := Vector3(_rng.randf_range(-0.10, 0.10), float(d_i) * 0.12, _rng.randf_range(-0.10, 0.10))
 		spawn_smoke_puff(root, hit_pos + d_off, Color(0.84, 0.86, 0.90, 0.56), 0.38 if heavy_deflect else 0.28, spd)
+
+
+static func spawn_severed_limb(root: Node3D, origin: Vector3, col_primary: Color, col_dark: Color, speed: float = 1.0) -> void:
+	_ensure_rng()
+	# Sheared low-poly 3D shoulder pauldron + forearm chunk tumbling outward on a parabolic arc with trailing smoke & sparks!
+	var spd := maxf(0.4, speed)
+	var chunk := Node3D.new()
+	root.add_child(chunk)
+	chunk.global_position = origin
+
+	var m_pri := StandardMaterial3D.new()
+	m_pri.albedo_color = col_primary
+	m_pri.roughness = 0.65
+	m_pri.metallic = 0.32
+	var m_dk := StandardMaterial3D.new()
+	m_dk.albedo_color = col_dark
+	m_dk.roughness = 0.78
+	m_dk.metallic = 0.45
+
+	var pauldron := MeshInstance3D.new()
+	pauldron.mesh = MechMeshLib.chamfer_box(Vector3(0.26, 0.22, 0.28), 0.03)
+	pauldron.material_override = m_pri
+	chunk.add_child(pauldron)
+
+	var forearm := MeshInstance3D.new()
+	forearm.mesh = MechMeshLib.chamfer_box(Vector3(0.15, 0.16, 0.42), 0.025)
+	forearm.material_override = m_dk
+	forearm.position = Vector3(0.0, -0.22, 0.18)
+	forearm.rotation_degrees = Vector3(24.0, 0.0, 0.0)
+	chunk.add_child(forearm)
+
+	var out_dir := Vector3(_rng.randf_range(-1.4, 1.4), 0.0, _rng.randf_range(-1.4, 1.4))
+	if out_dir.length() < 0.45:
+		out_dir = Vector3(1.1, 0.0, 0.7)
+	out_dir = out_dir.normalized() * _rng.randf_range(1.5, 2.3)
+	var peak := origin + out_dir * 0.50 + Vector3(0.0, 1.05, 0.0)
+	var land := Vector3(origin.x + out_dir.x, maxf(0.14, origin.y - 0.75), origin.z + out_dir.z)
+	var dur := 0.68 / spd
+
+	spawn_spark_shower(root, origin, Color("#FDE047"), 12, Vector3(0.0, 0.6, 0.0), 1.35, spd)
+	spawn_smoke_puff(root, origin, Color(0.18, 0.18, 0.22, 0.72), 0.78, spd)
+	spawn_smoke_puff(root, peak, Color(0.20, 0.20, 0.24, 0.56), 0.62, spd)
+
+	var tw := root.create_tween()
+	tw.tween_property(chunk, "global_position", peak, dur * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(chunk, "rotation_degrees", Vector3(_rng.randf_range(260, 480), _rng.randf_range(180, 360), _rng.randf_range(-320, 320)), dur)
+	tw.tween_property(chunk, "global_position", land, dur * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(chunk, "scale", Vector3(0.05, 0.05, 0.05), 0.22 / spd)
+	tw.finished.connect(chunk.queue_free)
+
+
+static func spawn_damage_smoke_spark(root: Node3D, pos: Vector3, with_spark: bool = false) -> void:
+	_ensure_rng()
+	var off := Vector3(_rng.randf_range(-0.22, 0.22), _rng.randf_range(0.0, 0.24), _rng.randf_range(-0.22, 0.22))
+	spawn_smoke_puff(root, pos + off, Color(0.16, 0.17, 0.21, 0.54), _rng.randf_range(0.38, 0.58), 0.85)
+	if with_spark:
+		var scol := Color("#38BDF8") if _rng.randf() < 0.45 else Color("#FDE047")
+		spawn_spark_shower(root, pos + off, scol, 4, Vector3(0.0, 0.45, 0.0), 0.62, 1.15)

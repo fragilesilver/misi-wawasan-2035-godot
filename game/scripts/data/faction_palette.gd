@@ -44,11 +44,52 @@ static func get_palette(key: String) -> Dictionary:
 				"ramp": [Color("#0C0818"), Color("#21153B"), Color("#3D2466"), Color("#7B4BB8"), Color("#C79EFF")],
 				"trim": Color("#A855F7"), "optic": Color("#6FFFE9"),
 			}
+		"diraja_gold":
+			return {
+				"ramp": [Color("#2B210B"), Color("#5C4414"), Color("#9A7422"), Color("#E6B84C"), Color("#FFF7D6")],
+				"trim": Color("#F8FAFC"), "optic": Color("#38BDF8"),
+			}
+		"temburong_camo":
+			return {
+				"ramp": [Color("#0B1D14"), Color("#183E2A"), Color("#2C6B47"), Color("#549A6E"), Color("#A7E3BC")],
+				"trim": Color("#D4A359"), "optic": Color("#6FFFE9"),
+			}
+		"seria_desert":
+			return {
+				"ramp": [Color("#291D12"), Color("#583E26"), Color("#966E46"), Color("#C9A273"), Color("#EFE0C4")],
+				"trim": Color("#FB923C"), "optic": Color("#38BDF8"),
+			}
+		"obsidian_spec":
+			return {
+				"ramp": [Color("#090B10"), Color("#171C26"), Color("#2A3342"), Color("#475569"), Color("#94A3B8")],
+				"trim": Color("#38BDF8"), "optic": Color("#22D3EE"),
+			}
+		"kampong_teal":
+			return {
+				"ramp": [Color("#082026"), Color("#0F4C5C"), Color("#1B7F8C"), Color("#48B8C0"), Color("#BFF4F6")],
+				"trim": Color("#E6B84C"), "optic": Color("#FDE047"),
+			}
+		"crimson_ace":
+			return {
+				"ramp": [Color("#24090E"), Color("#591521"), Color("#991B2E"), Color("#DC2638"), Color("#FCA5A5")],
+				"trim": Color("#FACC15"), "optic": Color("#6FFFE9"),
+			}
 		_:
 			return {
 				"ramp": [Color("#1A2230"), Color("#3B4B61"), Color("#7A8EA3"), Color("#CBD5E1"), Color("#F8FAFC")],
 				"trim": Color("#E6B84C"), "optic": Color("#4CE0D2"),
 			}
+
+
+static func get_palette_label(key: String) -> String:
+	match key:
+		"diraja_gold": return "DIRAJA GOLD"
+		"temburong_camo": return "TEMBURONG CAMO"
+		"seria_desert": return "SERIA DESERT"
+		"obsidian_spec": return "OBSIDIAN SPEC"
+		"kampong_teal": return "KAMPONG TEAL"
+		"crimson_ace": return "CRIMSON ACE"
+		_: return key.to_upper()
 
 
 static func apply_to_material(mat: ShaderMaterial, key: String) -> void:

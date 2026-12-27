@@ -15,7 +15,8 @@ var show_full_archive: bool = false
 # Passcode Wheel state for ARKIB PERISAI (6-char D-Pad wheel)
 var code_chars: Array[int] = [10, 4, 17, 8, 18, 26]  # K-E-R-I-S-0
 var code_cursor: int = 0
-var vault_msg: String = "Enter 6-char passcode from SURAT-E mail clues using D-Pad, then press [A]!"
+var _autofill_idx: int = 0
+var vault_msg: String = "Dial 6-char passcode with D-Pad (or press [Y] to auto-fill from SURAT-E mail), then [A]!"
 
 var _tab_canvas: Control
 var _left_canvas: Control
@@ -97,6 +98,39 @@ func _current_code_str() -> String:
 	for c in code_chars:
 		s += CHARSET.substr(c % CHARSET.length(), 1)
 	return s
+
+
+func autofill_next_mail_code() -> String:
+	var vaults := CampaignDatabase.get_bnet_vaults()
+	var mails := CampaignDatabase.get_unlocked_bnet_mail(GameState.completed_missions, GameState.ng_plus_count, show_full_archive)
+	var pool: Array[String] = []
+	for v in vaults:
+		var code := String(v["code"])
+		var found_in_mail := show_full_archive or (GameState.ng_plus_count > 0)
+		if not found_in_mail:
+			for m in mails:
+				if String(m["body"]).contains(code):
+					found_in_mail = true
+					break
+		if found_in_mail and not (code in GameState.bnet_unlocked_vaults):
+			pool.append(code)
+	if pool.is_empty():
+		for v in vaults:
+			var code2 := String(v["code"])
+			for m in mails:
+				if String(m["body"]).contains(code2):
+					pool.append(code2)
+					break
+	if pool.is_empty():
+		pool.append("KERIS0")
+	var chosen := pool[_autofill_idx % pool.size()]
+	_autofill_idx = (_autofill_idx + 1) % pool.size()
+	for i in range(6):
+		var ci := CHARSET.find(chosen.substr(i, 1))
+		if ci >= 0:
+			code_chars[i] = ci
+	vault_msg = "Auto-filled [%s] from SURAT-E mail! Press [A] to Decrypt." % chosen
+	return chosen
 
 
 func _draw_tab_bar() -> void:
@@ -217,8 +251,8 @@ func _refresh() -> void:
 			_doc_hdr = "Passcode Decryption Terminal"
 			_doc_sub = "INPUT CODE: %s" % _current_code_str()
 			_right_lbl.position = Vector2(288, 198)
-			_right_lbl.text = "STATUS:\n%s\n\nTIP: Check SURAT-E mail threads for 6-character passcodes (KERIS0, TAMOI4, RIG09X, GEMA04, VALK77, WAWAS5, ACE235)!" % vault_msg
-			_prompt_lbl.text = "[Left/Right] Digit  [Up/Down] Char  [A] Decrypt  [L1/R1] Tab  [B] Hub"
+			_right_lbl.text = "STATUS:\n%s\n\nQUICK-FILL: Press [Y] to cycle unlocked SURAT-E mail passcodes directly into the 6 tumblers, then press [A] to Decrypt!" % vault_msg
+			_prompt_lbl.text = "[D-Pad] Dial  [A] Decrypt  [Y] Mail-Fill  [L1/R1] Tab  [B] Hub"
 
 		3: # SIMULASI TEMPUR (12-TRIAL VR SIM)
 			var sims: Array[String] = ["SIM1", "SIM2", "SIM3", "SIM4", "SIM5", "SIM6", "SIM7", "SIM8", "SIM9", "SIM10", "SIM11", "SIM12"]
@@ -292,6 +326,10 @@ func _input(event: InputEvent) -> void:
 			code_chars[code_cursor] = (code_chars[code_cursor] + 1) % CHARSET.length(); AudioMgr.play_ui("sfx_ui_cursor"); _refresh()
 		elif event.is_action_pressed("move_down"):
 			code_chars[code_cursor] = (code_chars[code_cursor] - 1 + CHARSET.length()) % CHARSET.length(); AudioMgr.play_ui("sfx_ui_cursor"); _refresh()
+		elif event.is_action_pressed("btn_y"):
+			autofill_next_mail_code()
+			AudioMgr.play_ui("sfx_ui_tab")
+			_refresh()
 		elif event.is_action_pressed("btn_a"):
 			var res := GameState.try_unlock_vault(_current_code_str())
 			vault_msg = String(res["msg"])

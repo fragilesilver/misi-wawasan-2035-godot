@@ -776,6 +776,36 @@ func _ready() -> void:
 	rico_holder.free()
 	_assert(rico_tex_ok and rico_sfx_ok and rico_spawn_ok,
 		"v7.4.0 Bullet Ricochet VFX (vfx_ricochet_needle.png, sfx_hit_ricochet.wav & deflected needle spark cone) verified")
+
+	# 5z. Verify v7.5.0 Live 3D Battle Damage (Severed Limb + Limp + Damage Smoke), Living Brunei Ambient Life, Paint Shop & B-NET Mail Quick-Fill + New SFX
+	var v75_sfx_ok := ResourceLoader.exists("res://assets/audio/sfx/sfx_mech_thruster_boost.wav") \
+		and ResourceLoader.exists("res://assets/audio/sfx/sfx_mech_servo_aim.wav") \
+		and ResourceLoader.exists("res://assets/audio/sfx/sfx_limb_shear.wav")
+	var v75_paint_ok := FactionPalette.get_palette_label("diraja_gold") == "DIRAJA GOLD" \
+		and FactionPalette.get_palette_label("temburong_camo") == "TEMBURONG CAMO" \
+		and HangarScreen.PAINT_PALETTES.size() == 14
+	var rig_dmg := MechRig3D.new()
+	add_child(rig_dmg)
+	rig_dmg.build_from_config({"palette_key": "diraja_gold", "body_key": "body_keris", "legs_key": "legs_broken", "damaged": true})
+	rig_dmg.animate_walk(0.5)
+	rig_dmg.pose_victory(0.05)
+	var v75_dmg_ok := rig_dmg.is_battle_damaged()
+	rig_dmg.free()
+	var limb_holder := Node3D.new()
+	add_child(limb_holder)
+	Vfx3DLib.spawn_severed_limb(limb_holder, Vector3(0, 1, 0), Color("#E6B84C"), Color("#334155"), 2.0)
+	Vfx3DLib.spawn_damage_smoke_spark(limb_holder, Vector3(0, 1, 0), true)
+	var v75_limb_ok := limb_holder.get_child_count() >= 6
+	limb_holder.free()
+	var bnet_v75: BNetTerminal = bnet_ps.instantiate()
+	add_child(bnet_v75)
+	bnet_v75.tab_idx = 2
+	var filled := bnet_v75.autofill_next_mail_code()
+	var v75_bnet_ok := (filled == "KERIS0" and bnet_v75._current_code_str() == "KERIS0")
+	bnet_v75.free()
+	var v75_ambient_ok := b_vet.stage_3d._animated_landmarks.size() >= 2
+	_assert(v75_sfx_ok and v75_paint_ok and v75_dmg_ok and v75_limb_ok and v75_bnet_ok and v75_ambient_ok,
+		"v7.5.0 Live 3D Damage (severed limb/limp/smoke), Living Brunei Ambient Life, 14-Livery Paint Shop, B-NET Mail Quick-Fill & 3 Mech SFX verified")
 	GameState.reset_new_campaign(false)
 
 	b_vet.free()

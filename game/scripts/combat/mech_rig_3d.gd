@@ -41,6 +41,7 @@ var _mat_hex: StandardMaterial3D
 var _is_hover: bool = false
 var _legs_broken: bool = false
 var _any_broken: bool = false
+var _is_damaged: bool = false
 var _ejected: bool = false
 var _l_muzzle_local: Vector3 = Vector3(-0.52, 0.92, 0.72)
 var _r_muzzle_local: Vector3 = Vector3(0.52, 0.92, 0.72)
@@ -182,6 +183,7 @@ func build_from_unit(u: MechUnit) -> void:
 		"has_hex": u.hex_shield_hp > 0,
 		"ejected": u.pilot_ejected,
 		"any_broken": u.is_part_broken("l_arm") or u.is_part_broken("r_arm") or u.is_part_broken("legs"),
+		"damaged": (int(u.parts["body"]["hp"]) * 2 < int(u.parts["body"]["max_hp"])) or u.is_part_broken("l_arm") or u.is_part_broken("r_arm") or u.is_part_broken("legs"),
 	}
 	build_from_config(cfg)
 
@@ -196,6 +198,7 @@ func build_from_config(cfg: Dictionary) -> void:
 	_base_secondary_col = Color(ramp[1]).lerp(Color(ramp[2]), 0.35)
 	_ejected = bool(cfg.get("ejected", false))
 	_any_broken = bool(cfg.get("any_broken", false))
+	_is_damaged = bool(cfg.get("damaged", _any_broken))
 
 	var dim := 0.52 if _ejected else 1.0
 	var a_tex := _get_armor_tex()
@@ -713,6 +716,20 @@ func _pulse_thruster_jets(t: float, mult: float) -> void:
 func animate_walk(t: float) -> void:
 	if _l_leg == null or _r_leg == null:
 		return
+	if _legs_broken:
+		# Visibly limping / hobbling gait with lopsided torso roll & sputtering uneven thrusters!
+		var sputter := 0.25 + 0.55 * absf(sin(t * 17.0))
+		set_thruster_flare(fmod(t * 6.5, 1.0) < 0.62, sputter)
+		if _thruster_active:
+			_pulse_thruster_jets(t, sputter)
+		var l_phase := t * 7.2
+		var limp := maxf(0.0, sin(l_phase))
+		_l_leg.rotation.x = sin(l_phase) * 0.24 + 0.14
+		_r_leg.rotation.x = -sin(l_phase) * 0.12 - 0.18
+		_torso.rotation.x = 0.22 + limp * 0.08
+		_torso.rotation.z = -0.20 + limp * 0.14
+		_pelvis.position.y = -0.18 + limp * 0.05
+		return
 	if _is_hover:
 		_torso.rotation.x = 0.22
 		set_thruster_flare(true, 1.28)
@@ -921,6 +938,30 @@ func set_hit_flash(active: bool) -> void:
 	_mat_secondary.emission_enabled = active
 	_mat_secondary.emission = Color("#FF9F1C")
 	_mat_secondary.emission_energy_multiplier = 1.2 if active else 0.0
+
+
+func is_battle_damaged() -> bool:
+	return _is_damaged and not _ejected
+
+
+func get_primary_color() -> Color:
+	return _base_primary_col
+
+
+func get_dark_color() -> Color:
+	return _base_secondary_col
+
+
+func pose_victory(dur: float = 0.42) -> void:
+	if _torso == null or _ejected:
+		return
+	in_combat_pose = true
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_torso, "rotation", Vector3(-0.08, -0.18, 0.0), dur)
+	tw.tween_property(_r_arm, "rotation", Vector3(-1.32, 0.18, 0.28), dur)
+	tw.tween_property(_l_arm, "rotation", Vector3(-0.24, 0.24, -0.18), dur)
+	tw.tween_property(_head, "rotation", Vector3(-0.08, 0.16, 0.0), dur)
+	set_thruster_flare(true, 0.55)
 
 
 func get_muzzle_world_pos(is_left: bool) -> Vector3:
